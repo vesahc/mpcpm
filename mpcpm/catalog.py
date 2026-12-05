@@ -9,6 +9,7 @@ no install steps.
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -45,12 +46,13 @@ class Entry:
     hosts: list[str] = field(default_factory=list)
     runs_on: list[str] = field(default_factory=list)
     price: str | None = None
+    devices: list[str] = field(default_factory=list)
 
 
 def parse_firmware_string(text: str) -> list[dict]:
     """'1.3.0.12, 1.4.0.8 (v0.8.0+)' → [{version: 1.3.0.12}, {version: 1.4.0.8, min: 0.8.0}]"""
     out: list[dict] = []
-    for chunk in str(text or "").split(","):
+    for chunk in re.split(r",|\bor\b", str(text or "")):
         chunk = chunk.strip()
         if not chunk:
             continue
@@ -119,7 +121,7 @@ def to_recipe(entry: Entry) -> dict:
         "summary": entry.description[:160] or f"{entry.name} for the MPC Sample.",
         "catalog": f"https://samplemods.com ({CATALOG_REPO})",
         "catalog_id": entry.id,
-        "device": "mpc-sample",
+        "device": entry.devices or ["mpc-sample"],
         "runs_on": entry.runs_on or ["device"],
         "source": ({"type": "github", "repo": entry.repo, "asset": r"\.zip$"}
                    if entry.repo else {"type": "manual"}),
@@ -142,15 +144,21 @@ def to_recipe(entry: Entry) -> dict:
 
 
 def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = None,
-                 force: bool = False, existing_ids: set[str] | None = None) -> dict:
+                 force: bool = False, existing_ids: set[str] | None = None,
+                 existing_repos: set[str] | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     existing_ids = existing_ids or set()
+    existing_repos = set(existing_repos or set())
     written, kept, no_repo = [], [], []
     for entry in entries:
         if only and entry.id not in only:
             continue
         if entry.id in existing_ids:
             # A verified (or hand-written) recipe always wins over the catalogue.
+            kept.append(entry.id)
+            continue
+        if entry.repo and entry.repo in existing_repos:
+            # Same project under another slug: the other source owns it.
             kept.append(entry.id)
             continue
         target = out_dir / f"{entry.id}.yaml"
@@ -160,5 +168,51 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
         target.write_text(yaml.safe_dump(to_recipe(entry), sort_keys=False,
                                          width=100, allow_unicode=True))
         written.append(entry.id)
+        if entry.repo:
+            existing_repos.add(entry.repo)
     return {"written": written, "skipped_existing": kept, "no_repo": no_repo,
             "total": len(entries)}
+
+
+# ---------------------------------------------------------------- runmpc.com
+# runmpc publishes its whole catalogue as JSON at /data/items.json. It covers
+# every MPC family, not just the Sample, and carries device ids, install style,
+# firmware and cost — so it works as a second, independent source.
+RUNMPC_KINDS = {
+    "app": "os",
+    "mod": "mod",
+    "plugin": "mod",
+    "boot": "launcher",
+    "game": "mod",
+    "dev-library": "tool",
+    "research": "tool",
+    "guide": "tool",
+}
+
+
+def load_runmpc(path: Path) -> list[Entry]:
+    raw = json.loads(Path(path).read_text())
+    items = raw if isinstance(raw, list) else (raw.get("items") or [])
+    out: list[Entry] = []
+    for item in items:
+        category = item.get("category") or ""
+        if category not in RUNMPC_KINDS:
+            continue
+        links = item.get("links") or {}
+        home = str(links.get("home") or links.get("repo") or "")
+        repo = home.split("github.com/", 1)[1].strip("/") if "github.com/" in home else ""
+        cost = str(item.get("cost") or "").lower()
+        out.append(Entry(
+            id=item["slug"],
+            name=item.get("name") or item["slug"],
+            kind=RUNMPC_KINDS[category],
+            repo=repo,
+            firmware=parse_firmware_string(item.get("firmware") or ""),
+            description=(item.get("summary") or "").strip().replace("\n", " "),
+            website=home,
+            tags=[category],
+            runs_on=["device"],
+            price=("paid" if cost in ("paid", "some-paid") else None),
+            devices=[str(d) for d in item.get("devices") or []],
+        ))
+    return out

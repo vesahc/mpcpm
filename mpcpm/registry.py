@@ -261,6 +261,9 @@ class Registry:
             raise RegistryError(f"no registry at {root}")
         recipes: dict[str, Recipe] = {}
         for path in sorted(root.rglob("*.yaml")):
+            # compat/ holds reference tables, not install recipes.
+            if "compat" in path.relative_to(root).parts[:-1]:
+                continue
             recipe = Recipe.load(path)
             if recipe.id in recipes:
                 raise RegistryError(f"duplicate recipe id {recipe.id} ({path.name})")

@@ -72,10 +72,14 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
         return Row(recipe, State.REVIEW, installed_version, None,
                    f"runs on {', '.join(recipe.runs_on)} — not an SD-card install")
 
-    # Nothing to install from means nothing to resolve.
+    # Nothing to install from means nothing to resolve — but a hand-downloaded
+    # copy can still be installed and recorded.
     if not recipe.repo:
+        if installed_version:
+            return Row(recipe, State.CURRENT, installed_version, None,
+                       "installed from a local file; nothing remote to compare")
         return Row(recipe, State.REVIEW, installed_version, None,
-                   "no public releases to track — listed for reference only")
+                   "manual source — install with 'mpcpm add <id> <archive>'")
 
     try:
         release = github.latest_release(recipe.repo)

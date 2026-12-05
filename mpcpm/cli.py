@@ -9,10 +9,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import catalog, install, resolve
+from . import catalog, compat, install, resolve
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
-from .source import CACHE, GitHub, SourceError, download
+from .source import CACHE, GitHub, SourceError, download, sha256_file
 
 TTY = sys.stdout.isatty()
 
@@ -284,21 +284,33 @@ def cmd_card(args) -> int:
 
 def cmd_import(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
-    root = Path(args.catalog).expanduser() if args.catalog else catalog.clone_catalog(
-        CACHE / "samplemods")
-    entries = catalog.load_catalog(root)
-    out = Path(args.out) if args.out else registry.root / "drafts"
+    if args.runmpc:
+        source_root = Path(args.runmpc).expanduser()
+        entries = catalog.load_runmpc(source_root)
+        default_out = registry.root / "drafts-runmpc"
+    else:
+        source_root = (Path(args.catalog).expanduser() if args.catalog
+                       else catalog.clone_catalog(CACHE / "samplemods"))
+        entries = catalog.load_catalog(source_root)
+        default_out = registry.root / "drafts"
+    out = Path(args.out) if args.out else default_out
     # A verified recipe owns its catalogue entry under either name.
     claimed = {r.id for r in registry if r.verified}
     claimed |= {r.catalog_id for r in registry if r.verified and r.catalog_id}
+    if args.runmpc:
+        # Secondary source: any existing recipe, draft or not, wins.
+        claimed |= {r.id for r in registry}
     result = catalog.write_drafts(
         entries,
         out,
         only={x.strip() for x in args.only.split(",")} if args.only else None,
         force=args.force,
         existing_ids=claimed,
+        # runmpc is the secondary source: if a project already has a recipe under
+        # another slug, it keeps the existing one instead of duplicating it.
+        existing_repos=({r.repo for r in registry if r.repo} if args.runmpc else set()),
     )
-    print(f"  catalogue {root} — {result['total']} entries "
+    print(f"  catalogue {source_root} — {result['total']} entries "
           f"({len([e for e in entries if e.repo])} with a GitHub repo)")
     print(f"  {len(result['written'])} draft(s) written to {out}")
     if result["skipped_existing"]:
@@ -307,6 +319,69 @@ def cmd_import(args) -> int:
     print(c("  drafts carry repo and firmware from the catalogue but no install steps:"
             " download a release, inspect the layout, then promote the recipe to"
             " 'verified'.", DIM))
+    return 0
+
+
+def cmd_add(args) -> int:
+    """Install a hand-downloaded archive for a package with no public releases."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    recipe = registry.get(args.id)
+    if recipe.is_reference:
+        raise RegistryError(f"{recipe.id} is reference data — it is not installed by this tool")
+    if not recipe.install:
+        raise RegistryError(
+            f"{recipe.id} has no install steps yet: download the release, note where its "
+            f"files go, add the steps to the registry, then re-run"
+        )
+    archive = Path(args.archive).expanduser()
+    if not archive.is_file():
+        raise RegistryError(f"no such file: {archive}")
+
+    digest = sha256_file(archive)
+    version = args.version or f"local-{digest[:8]}"
+    changes = install.plan(recipe, archive, card, version)
+    adds = sum(1 for c in changes if c.action == "add")
+    reps = sum(1 for c in changes if c.action == "replace")
+    entry = install.apply(recipe, archive, digest, card, version,
+                          source_url=f"file://{archive}")
+    print(f"\n  {c(recipe.name, BOLD)} {version} — {archive.name}")
+    print(f"  {adds} added, {reps} replaced → {len(entry['files'])} files")
+    print(c(f"  sha256 {digest}", DIM))
+    print(c("  recorded on the card; 'mpcpm check' will show it as installed with no "
+            "remote to compare", DIM))
+    return 0
+
+
+def cmd_compat(args) -> int:
+    """Which software can read files made on another machine."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    readers = compat.load(compat.default_path(registry.root))
+    rows = compat.query(readers, reads=args.reads, device=args.device)
+    if args.json:
+        print(json.dumps([{
+            "id": r.id, "name": r.name, "device": r.device, "reads": r.reads,
+            "formats": r.formats, "writes": r.writes, "source": r.source,
+        } for r in rows], indent=2))
+        return 0
+    if not rows:
+        target = args.reads or args.device or "that"
+        print(f"  nothing documented as reading {target} files")
+        return 0
+    width = max(len(r.name) for r in rows)
+    for r in rows:
+        print(f"\n  {r.name.ljust(width)}  {c(r.device, DIM)}")
+        print(f"  reads   {', '.join(r.reads)}")
+        if r.formats:
+            print(f"  formats {', '.join(r.formats)}")
+        if r.writes:
+            print(f"  writes  {', '.join(r.writes)}")
+        if r.note:
+            for line in r.note.split(". "):
+                if line.strip():
+                    print(c(f"  {line.strip().rstrip('.')}.", DIM))
+        print(c(f"  {r.source}", DIM))
+    print()
     return 0
 
 
@@ -401,12 +476,25 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("id")
     s.set_defaults(func=cmd_remove)
 
-    s = sub.add_parser("import", help="import draft recipes from the samplemods catalogue")
+    s = sub.add_parser("import", help="import draft recipes from a catalogue")
     s.add_argument("--catalog", help="path to a samplemods checkout (cloned if omitted)")
+    s.add_argument("--runmpc", help="path to runmpc's items.json (second source)")
     s.add_argument("--out", help="output directory (default: <registry>/drafts)")
     s.add_argument("--only", help="comma separated catalogue ids")
     s.add_argument("--force", action="store_true", help="overwrite existing drafts")
     s.set_defaults(func=cmd_import)
+
+    s = sub.add_parser("add", help="install a hand-downloaded archive (manual/paid items)")
+    s.add_argument("id")
+    s.add_argument("archive")
+    s.add_argument("--version", help="label to record (default: local-<sha8>)")
+    s.set_defaults(func=cmd_add)
+
+    s = sub.add_parser("compat", help="which software reads files from another machine")
+    s.add_argument("--reads", help="source family: mpc1000, mpc2500, jjos, mpc2000xl…")
+    s.add_argument("--device", help="reader's device family (default: any)")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_compat)
     return p
 
 

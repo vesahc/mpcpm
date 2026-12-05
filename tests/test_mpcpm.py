@@ -318,7 +318,6 @@ def test_paid_and_free_are_distinguishable(tmp_path):
     assert paid.paid and pwyw.paid and not free.paid
 
 
-# ------------------------------------------------ reference entries (JJOS family)
 def test_jjos_reference_recipe_identifies_but_never_installs(card):
     from pathlib import Path
 
@@ -332,6 +331,41 @@ def test_jjos_reference_recipe_identifies_but_never_installs(card):
     row = resolve.evaluate(recipe, card, FakeGitHub({}))
     assert row.state == resolve.REVIEW
     assert "240x128" in row.reason
+
+
+# ------------------------------------------------ cross-device file compatibility
+def test_compat_table_answers_jjos_question():
+    from pathlib import Path
+
+    from mpcpm import compat
+
+    table = Path(__file__).resolve().parent.parent / "registry/compat/compat.yaml"
+    readers = compat.load(table)
+    ids = [r.id for r in compat.query(readers, reads="jjos")]
+    assert "mpc-simple" in ids and "mpc-600-s" in ids
+    assert all(r.device == "mpc-sample" for r in compat.query(readers, device="mpc-sample"))
+    assert compat.query(readers, reads="mpc4000")[0].id == "mpc-simple"
+
+
+def test_runmpc_catalogue_maps_to_entries(tmp_path):
+    import json
+
+    from mpcpm.catalog import load_runmpc
+
+    path = tmp_path / "items.json"
+    path.write_text(json.dumps([{
+        "slug": "thing", "name": "Thing", "category": "app",
+        "summary": "does stuff", "devices": ["mpc-sample", "mpc-live"],
+        "firmware": "1.3.0.12 or 1.4.0.8", "cost": "paid",
+        "links": {"home": "https://github.com/a/b"},
+    }]))
+    entry = load_runmpc(path)[0]
+    assert entry.kind == "os"
+    assert entry.repo == "a/b"
+    assert entry.price == "paid"
+    assert entry.devices == ["mpc-sample", "mpc-live"]
+    assert entry.firmware == [{"version": "1.3.0.12"}, {"version": "1.4.0.8"}]
+
 
 
 
