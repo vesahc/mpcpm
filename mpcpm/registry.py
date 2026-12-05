@@ -106,6 +106,10 @@ class Recipe:
     # Hardware variants that cannot be detected from a card — a screen upgrade,
     # a RAM board. Recorded so the answer to "which build for my machine" is data.
     hardware: list[str] = field(default_factory=list)
+    # No repo, but a page that changes when a new build lands.
+    watch_url: str | None = None
+    watch_pattern: str | None = None
+    known_version: str | None = None
 
     @property
     def verified(self) -> bool:
@@ -223,6 +227,15 @@ class Recipe:
             if not s.claims:
                 raise RegistryError(f"{rid}: step '{s.dst}' declares no claims")
 
+        raw_watch = raw.get("watch")
+        watch_url: str | None = None
+        watch_pattern: str | None = None
+        if isinstance(raw_watch, dict):
+            watch_url = str(raw_watch.get("url") or "") or None
+            watch_pattern = str(raw_watch.get("pattern") or "") or None
+        elif isinstance(raw_watch, str):
+            watch_url = raw_watch or None
+
         return cls(
             id=rid,
             name=raw["name"],
@@ -246,6 +259,9 @@ class Recipe:
             price=(str(raw["price"]) if raw.get("price") is not None else None),
             catalog_id=raw.get("catalog_id"),
             hardware=[str(h) for h in (raw["requires"] or {}).get("hardware") or []],
+            watch_url=watch_url,
+            watch_pattern=watch_pattern,
+            known_version=(str(raw["version"]) if raw.get("version") is not None else None),
         )
 
 

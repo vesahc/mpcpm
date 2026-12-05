@@ -72,6 +72,15 @@ mpcpm recipes --host melodee                                   # plug-ins that r
 Enhancements). It is a deliberate one-time declaration: guessing it from a
 directory listing is the mistake this tool exists to prevent.
 
+**Manual and paid items.** A project with no public repo (`source: type: manual`)
+still gets tracked: the catalogue often publishes a page that changes when a new
+build lands, recorded as `watch:`. `check` then reports the page's state, and once
+you install a hand-downloaded archive with `mpcpm add <id> <file>` the same page
+is compared against what you installed — a change shows up as an update, with the
+archive's sha256 recorded either way. EMBER-8 is the worked example: its watch URL
+is the shop's WordPress endpoint, so `check` prints the product's last-modified
+date rather than a content hash.
+
 Nothing is deleted. Replaced files are copied to `.mpcpm/backup/<package>/<version>/`
 first, and the installed set is recorded in `.mpcpm/state.json` on the card.
 

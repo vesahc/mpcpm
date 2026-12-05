@@ -47,6 +47,9 @@ class Entry:
     runs_on: list[str] = field(default_factory=list)
     price: str | None = None
     devices: list[str] = field(default_factory=list)
+    # Repo-less projects can still publish a page worth polling.
+    watch: str | None = None
+    version: str | None = None
 
 
 def parse_firmware_string(text: str) -> list[dict]:
@@ -107,6 +110,8 @@ def load_catalog(root: Path) -> list[Entry]:
             hosts=[str(h) for h in raw.get("hosts") or []],
             runs_on=[str(r) for r in raw.get("runs_on") or ["device"]],
             price=(str(raw["price"]) if raw.get("price") is not None else None),
+            watch=(str(raw["watch"]) if raw.get("watch") else None),
+            version=(str(raw["version"]) if raw.get("version") is not None else None),
         ))
     return entries
 
@@ -138,6 +143,15 @@ def to_recipe(entry: Entry) -> dict:
         doc["hosts"] = entry.hosts
     if entry.price:
         doc["price"] = entry.price
+    if entry.watch:
+        # WordPress download endpoints return a timestamp field; read it directly
+        # so the display is a date rather than a content hash.
+        if "wp-json" in entry.watch and "modified_gmt" in entry.watch:
+            doc["watch"] = {"url": entry.watch, "pattern": r'"modified_gmt":"([^"]+)"'}
+        else:
+            doc["watch"] = entry.watch
+    if entry.version:
+        doc["version"] = entry.version
     if entry.website:
         doc["homepage"] = entry.website
     return doc

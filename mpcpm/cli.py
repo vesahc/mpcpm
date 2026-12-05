@@ -12,7 +12,7 @@ from pathlib import Path
 from . import catalog, compat, install, resolve
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
-from .source import CACHE, GitHub, SourceError, download, sha256_file
+from .source import CACHE, GitHub, SourceError, download, sha256_file, watch_token
 
 TTY = sys.stdout.isatty()
 
@@ -102,7 +102,7 @@ def cmd_check(args) -> int:
     if not args.all:
         keep = []
         for row in rows:
-            if not row.recipe.verified and not row.installed:
+            if not row.recipe.verified and not row.installed and not row.recipe.watch_url:
                 hidden += 1
                 continue
             keep.append(row)
@@ -294,6 +294,8 @@ def cmd_import(args) -> int:
         entries = catalog.load_catalog(source_root)
         default_out = registry.root / "drafts"
     out = Path(args.out) if args.out else default_out
+    if args.device:
+        entries = [e for e in entries if args.device in (e.devices or ["mpc-sample"])]
     # A verified recipe owns its catalogue entry under either name.
     claimed = {r.id for r in registry if r.verified}
     claimed |= {r.catalog_id for r in registry if r.verified and r.catalog_id}
@@ -345,11 +347,22 @@ def cmd_add(args) -> int:
     reps = sum(1 for c in changes if c.action == "replace")
     entry = install.apply(recipe, archive, digest, card, version,
                           source_url=f"file://{archive}")
+    watched = ""
+    if recipe.watch_url:
+        try:
+            token, display = watch_token(recipe.watch_url, recipe.watch_pattern)
+            state = card.state()
+            state["installed"][recipe.id]["watch"] = token
+            card.save_state(state)
+            watched = display
+        except SourceError as exc:
+            print(c(f"  note: could not record the watched page ({exc})", YELLOW))
     print(f"\n  {c(recipe.name, BOLD)} {version} — {archive.name}")
     print(f"  {adds} added, {reps} replaced → {len(entry['files'])} files")
     print(c(f"  sha256 {digest}", DIM))
-    print(c("  recorded on the card; 'mpcpm check' will show it as installed with no "
-            "remote to compare", DIM))
+    if watched:
+        print(c(f"  watching {recipe.watch_url} at {watched} — 'mpcpm check' will say when "
+                f"it changes", DIM))
     return 0
 
 
@@ -482,6 +495,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="output directory (default: <registry>/drafts)")
     s.add_argument("--only", help="comma separated catalogue ids")
     s.add_argument("--force", action="store_true", help="overwrite existing drafts")
+    s.add_argument("--device", help="only entries for this hardware family")
     s.set_defaults(func=cmd_import)
 
     s = sub.add_parser("add", help="install a hand-downloaded archive (manual/paid items)")

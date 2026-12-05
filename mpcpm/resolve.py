@@ -7,7 +7,7 @@ from enum import Enum
 
 from .card import Card
 from .registry import Recipe, Registry
-from .source import SourceError, compare_versions
+from .source import SourceError, compare_versions, watch_token
 
 CURRENT = "current"
 UPDATE = "update"
@@ -49,6 +49,42 @@ HOST_ALIASES = {"melodee-sample": "melodee", "mpselector": "mpselector",
                 "mpc-sample-tracker": "mpctracker"}
 
 
+def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str | None) -> Row:
+    """A project with no repo: installable by hand, trackable through a page."""
+    add_hint = f"'mpcpm add {recipe.id} <archive>'"
+    if not recipe.watch_url:
+        if installed_version:
+            return Row(recipe, State.CURRENT, installed_version, None,
+                       "installed from a local file; no page to watch")
+        tail = f" — {recipe.known_version}" if recipe.known_version else ""
+        return Row(recipe, State.REVIEW, installed_version, None,
+                   f"manual download{tail}; install with {add_hint}")
+
+    try:
+        token, display = watch_token(recipe.watch_url, recipe.watch_pattern)
+    except SourceError as exc:
+        return Row(recipe, State.ERROR, installed_version, None, str(exc))
+
+    seen = (installed or {}).get("watch")
+    # Without a pattern the token is a content hash: useful to compare, not to read.
+    opaque = bool(token) and token == display and len(token) == 12
+    label = "watched page" if opaque else f"page last changed {display}"
+    if not installed_version:
+        row = Row(recipe, State.REVIEW, None, None,
+                  f"manual download — {label}; install with {add_hint}")
+        row.detail = token
+        return row
+    if seen and token != seen:
+        row = Row(recipe, State.UPDATE, installed_version, None,
+                  f"{label} — grab the new build")
+        row.detail = token
+        return row
+    row = Row(recipe, State.CURRENT, installed_version, None,
+              f"installed; {label}")
+    row.detail = token
+    return row
+
+
 def evaluate(recipe: Recipe, card: Card, github) -> Row:
     installed = card.installed.get(recipe.id)
     installed_version = installed["version"] if installed else None
@@ -60,9 +96,14 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
         return Row(recipe, State.REVIEW, installed_version, None,
                    recipe.notes or "reference only")
 
+    # A watched manual project is trackable even before its install steps exist:
+    # you still want to know a new build landed.
+    if not recipe.repo and recipe.watch_url:
+        return _manual_row(recipe, installed, installed_version)
+
     # A draft has no install steps and can never be installed, so it is not worth
-    # a GitHub request — with a 96-recipe registry that is the difference between
-    # 6 API calls and hitting the hourly limit.
+    # a GitHub request — with a large registry that is the difference between a
+    # handful of API calls and hitting the hourly limit.
     if not recipe.verified:
         return Row(recipe, State.REVIEW, installed_version, None,
                    "draft — no install steps yet, layout needs verifying")
@@ -72,14 +113,9 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
         return Row(recipe, State.REVIEW, installed_version, None,
                    f"runs on {', '.join(recipe.runs_on)} — not an SD-card install")
 
-    # Nothing to install from means nothing to resolve — but a hand-downloaded
-    # copy can still be installed and recorded.
+    # No repo: a hand-downloaded copy plus an optional watched page.
     if not recipe.repo:
-        if installed_version:
-            return Row(recipe, State.CURRENT, installed_version, None,
-                       "installed from a local file; nothing remote to compare")
-        return Row(recipe, State.REVIEW, installed_version, None,
-                   "manual source — install with 'mpcpm add <id> <archive>'")
+        return _manual_row(recipe, installed, installed_version)
 
     try:
         release = github.latest_release(recipe.repo)
@@ -116,7 +152,8 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
     # 4. Version comparison.
     if installed_version is None:
         row.state = State.NEW
-        row.reason = f"not installed ({len(recipe.claims_for(card.detect_launcher()))} path claim(s))"
+        row.reason = (f"not installed "
+                      f"({len(recipe.claims_for(card.detect_launcher()))} path claim(s))")
         return row
     if compare_versions(latest, installed_version) > 0:
         row.state = State.UPDATE
@@ -157,4 +194,3 @@ def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None) -> 
             else:
                 owners[path] = row.recipe.id
     return problems
-

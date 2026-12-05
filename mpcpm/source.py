@@ -273,3 +273,55 @@ def download(asset: Asset, expect: str | None = None, dest_dir: Path | None = No
         raise SourceError(f"{asset.name}: checksum mismatch (expected {expect[:12]}…, got {digest[:12]}…)")
     tmp.replace(target)
     return target, digest
+
+
+# ------------------------------------------------------------ watched pages
+# Some projects publish no releases and no repo — only a shop page that changes
+# when a new build lands. Poll the page, reduce it to one token, and compare.
+# Without a pattern the whole body is hashed, which still answers "did it change".
+
+def watch_token(url: str, pattern: str | None = None,
+                ttl: int | None = None) -> tuple[str, str]:
+    """Return (token, display) for a watched page, cached for `ttl` seconds."""
+    ttl = DEFAULT_TTL if ttl is None else ttl
+    cache_path = CACHE / "watch.json"
+    try:
+        cache = json.loads(cache_path.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    hit = cache.get(url)
+    if hit and time.time() - hit.get("at", 0) < ttl:
+        return hit["token"], hit.get("display", hit["token"])
+
+    if url.startswith("file://") or Path(url).exists():
+        body = Path(url.replace("file://", "")).read_text(errors="replace")
+    else:
+        try:
+            r = httpx.get(url, timeout=25, follow_redirects=True,
+                          headers={"User-Agent": "mpcpm/0.1"})
+        except httpx.HTTPError as exc:
+            raise SourceError(f"watch {url}: {exc}") from None
+        if r.status_code >= 400:
+            raise SourceError(f"watch {url}: HTTP {r.status_code}")
+        body = r.text
+
+    display = ""
+    if pattern:
+        m = re.search(pattern, body)
+        if not m:
+            raise SourceError(f"watch {url}: pattern /{pattern}/ found nothing")
+        token = m.group(1) if m.groups() else m.group(0)
+        display = token.strip()
+    else:
+        token = hashlib.sha256(body.encode()).hexdigest()[:12]
+        display = token
+
+    cache[url] = {"at": time.time(), "token": token, "display": display}
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
+        tmp.replace(cache_path)
+    except OSError:
+        pass
+    return token, display

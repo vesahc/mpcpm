@@ -367,5 +367,42 @@ def test_runmpc_catalogue_maps_to_entries(tmp_path):
     assert entry.firmware == [{"version": "1.3.0.12"}, {"version": "1.4.0.8"}]
 
 
+# ------------------------------------------------ watched manual projects
+def test_watched_manual_item_tracks_its_page(tmp_path, card, monkeypatch):
+    from mpcpm import source
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    page = tmp_path / "shop.html"
+    page.write_text("Ember build 0.15.2 available")
+    path = tmp_path / "ember.yaml"
+    path.write_text(
+        "id: ember\nname: EMBER\nkind: mod\nstatus: draft\n"
+        "source: {type: manual}\n"
+        f"watch: {{url: '{page}', pattern: 'build ([0-9.]+)'}}\n"
+        "requires: {firmware: ['1.4.0.8']}\n"
+    )
+    recipe = Recipe.load(path)
+    assert recipe.watch_url == str(page)
+    assert recipe.watch_pattern == "build ([0-9.]+)"
+
+    gh = FakeGitHub({})
+    fresh = resolve.evaluate(recipe, card, gh)
+    assert fresh.state == resolve.REVIEW
+    assert "page last changed 0.15.2" in fresh.reason
+
+    state = card.state()
+    state["installed"]["ember"] = {"version": "0.15.2", "sha256": "x", "files": [],
+                                   "installed_at": 0, "source_url": "", "watch": "0.15.2"}
+    card.save_state(state)
+    assert resolve.evaluate(recipe, card, gh).state == resolve.CURRENT
+
+    page.write_text("Ember build 0.16.0 available")
+    (tmp_path / "cache" / "watch.json").unlink()
+    moved = resolve.evaluate(recipe, card, gh)
+    assert moved.state == resolve.UPDATE
+    assert "page last changed 0.16.0" in moved.reason
+
+
+
 
 
