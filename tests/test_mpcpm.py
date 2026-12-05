@@ -385,12 +385,15 @@ def test_install_survives_a_filesystem_without_permissions(tmp_path, card, monke
 
 def test_manual_item_without_watch_is_honest_about_it(tmp_path, card):
     path = tmp_path / "x.yaml"
-    path.write_text("id: x\nname: X\nkind: mod\nstatus: draft\nsource: {type: manual}\n"
-                    "requires: {firmware: ['1.4.0.8']}\n")
-    recipe = Recipe.load(path)
-    row = resolve.evaluate(recipe, card, FakeGitHub({}))
+    path.write_text(
+        "id: x\nname: X\nkind: mod\nstatus: verified\nsource: {type: manual}\n"
+        "requires: {firmware: ['1.4.0.8']}\n"
+        "install:\n  - {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}\n"
+    )
+    row = resolve.evaluate(Recipe.load(path), card, FakeGitHub({}))
     assert row.state == resolve.REVIEW
-    assert "no page to watch" in row.reason or "manual download" in row.reason
+    assert "manual download" in row.reason
+    assert "no page to watch" in row.reason or "install with" in row.reason
 
 
 def test_watched_manual_item_tracks_its_page(tmp_path, card, monkeypatch):
