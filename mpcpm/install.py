@@ -37,6 +37,16 @@ def _is_symlink(info: zipfile.ZipInfo) -> bool:
     return (info.external_attr >> 16) & 0o170000 == 0o120000
 
 
+def _try_chmod(path: Path, mode: int) -> None:
+    """exFAT stores no Unix permissions: chmod may no-op or raise. Never fail on it."""
+    if not mode & 0o777:
+        return
+    try:
+        path.chmod(mode & 0o777)
+    except OSError:
+        pass
+
+
 def _render(template: str, recipe: Recipe, version: str) -> str:
     return template.replace("{name}", recipe.name).replace("{version}", version or "")
 
@@ -141,9 +151,7 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
                     target.parent.mkdir(parents=True, exist_ok=True)
                     with zf.open(entry) as src, target.open("wb") as dst:
                         shutil.copyfileobj(src, dst)
-                    mode = zf.getinfo(entry).external_attr >> 16
-                    if mode & 0o777:
-                        target.chmod(mode & 0o777)
+                    _try_chmod(target, zf.getinfo(entry).external_attr >> 16)
                     files.append(str(target.relative_to(card.root)))
             elif step.mode == "file":
                 entry = file_entry(names, step.src)
@@ -151,9 +159,7 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with zf.open(entry) as src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
-                mode = zf.getinfo(entry).external_attr >> 16
-                if mode & 0o777:
-                    target.chmod(mode & 0o777)
+                _try_chmod(target, zf.getinfo(entry).external_attr >> 16)
                 files.append(str(target.relative_to(card.root)))
 
     # 3. Record, in the card's own state file.

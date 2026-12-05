@@ -368,6 +368,31 @@ def test_runmpc_catalogue_maps_to_entries(tmp_path):
 
 
 # ------------------------------------------------ watched manual projects
+def test_install_survives_a_filesystem_without_permissions(tmp_path, card, monkeypatch):
+    """exFAT has no chmod; an install must not die on a permission error mid-write."""
+    from pathlib import Path as _P
+
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.sh": b"#!/bin/sh\n"})
+
+    def boom(self, mode):
+        raise PermissionError("chmod not supported")
+
+    monkeypatch.setattr(_P, "chmod", boom, raising=False)
+    install.apply(recipe, archive, "sha", card, "1.0")
+    assert (card.root / "autorun/a.sh").read_bytes() == b"#!/bin/sh\n"
+
+
+def test_manual_item_without_watch_is_honest_about_it(tmp_path, card):
+    path = tmp_path / "x.yaml"
+    path.write_text("id: x\nname: X\nkind: mod\nstatus: draft\nsource: {type: manual}\n"
+                    "requires: {firmware: ['1.4.0.8']}\n")
+    recipe = Recipe.load(path)
+    row = resolve.evaluate(recipe, card, FakeGitHub({}))
+    assert row.state == resolve.REVIEW
+    assert "no page to watch" in row.reason or "manual download" in row.reason
+
+
 def test_watched_manual_item_tracks_its_page(tmp_path, card, monkeypatch):
     from mpcpm import source
 
