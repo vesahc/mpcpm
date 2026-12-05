@@ -99,14 +99,25 @@ class Recipe:
     # a Knob FX needs the stock app, an OS needs nothing but the card.
     hosts: list[str] = field(default_factory=list)
     # Which hardware family. JJOS-era MPCs are a different family entirely.
-    device: str = "mpc-sample"
+    devices: list[str] = field(default_factory=lambda: ["mpc-sample"])
     runs_on: list[str] = field(default_factory=lambda: ["device"])
     price: str | None = None
     catalog_id: str | None = None
+    # Hardware variants that cannot be detected from a card — a screen upgrade,
+    # a RAM board. Recorded so the answer to "which build for my machine" is data.
+    hardware: list[str] = field(default_factory=list)
 
     @property
     def verified(self) -> bool:
         return self.status == "verified"
+
+    @property
+    def is_reference(self) -> bool:
+        return self.status == "reference"
+
+    @property
+    def device(self) -> str:
+        return self.devices[0] if self.devices else "mpc-sample"
 
     @property
     def paid(self) -> bool:
@@ -229,10 +240,12 @@ class Recipe:
             notes=raw.get("notes"),
             path=path,
             hosts=[str(h) for h in raw.get("hosts") or []],
-            device=str(raw.get("device") or "mpc-sample"),
+            devices=([str(raw["device"])] if isinstance(raw.get("device"), str)
+                     else [str(d) for d in raw.get("device") or ["mpc-sample"]]),
             runs_on=[str(r) for r in raw.get("runs_on") or ["device"]],
             price=(str(raw["price"]) if raw.get("price") is not None else None),
             catalog_id=raw.get("catalog_id"),
+            hardware=[str(h) for h in (raw["requires"] or {}).get("hardware") or []],
         )
 
 

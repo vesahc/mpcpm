@@ -54,6 +54,12 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
     installed_version = installed["version"] if installed else None
     firmware = card.firmware
 
+    # Reference entries identify compatibility; they are never installed by this
+    # tool (JJOS-era machines take an OS image, not an SD-card autorun folder).
+    if recipe.is_reference:
+        return Row(recipe, State.REVIEW, installed_version, None,
+                   recipe.notes or "reference only")
+
     # A draft has no install steps and can never be installed, so it is not worth
     # a GitHub request — with a 96-recipe registry that is the difference between
     # 6 API calls and hitting the hourly limit.

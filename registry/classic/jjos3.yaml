@@ -1,0 +1,17 @@
+id: jjos3
+name: JJOS OS3
+kind: os
+status: reference
+device: [mpc1000, mpc2500]
+summary: Separate JJOS branch with simultaneous sequences, pattern mode, real-time chopping and chord files.
+homepage: https://mpcfirmware.com/mods/jjos3/
+source:
+  type: manual
+requires:
+  firmware: []
+price: paid
+hosts: ["jjos-free"]
+notes: >-
+  A different branch from OS2XL/OS-XL rather than a newer version of it — pick
+  one, do not expect feature parity on both. Switching between OS2XL and OS3 has
+  required a version-specific update step in the past.

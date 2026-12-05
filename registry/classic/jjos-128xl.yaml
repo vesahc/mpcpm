@@ -1,0 +1,18 @@
+id: jjos-128xl
+name: JJOS OS128XL
+kind: os
+status: reference
+device: [mpc1000, mpc2500]
+summary: JJOS for an MPC1000 or MPC2500 fitted with the large 240x128 screen upgrade.
+homepage: https://mpcfirmware.com/mods/jjos-128xl/
+source:
+  type: manual
+requires:
+  firmware: []
+  hardware: [240x128-screen]
+price: paid
+hosts: ["jjos-free"]
+notes: >-
+  Only for machines with the 240x128 screen fitted — on a standard screen it is
+  the wrong build, which is exactly the sort of mistake a version number alone
+  will not catch.

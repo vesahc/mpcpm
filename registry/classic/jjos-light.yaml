@@ -1,0 +1,16 @@
+id: jjos-light
+name: JJOS Light
+kind: os
+status: reference
+device: [mpc1000, mpc2500]
+summary: A simpler JJOS with a few features of its own, like a 2-bar loop edit mode. Free to install.
+homepage: https://mpcfirmware.com/mods/jjos-light/
+source:
+  type: manual
+requires:
+  firmware: []
+price: free
+hosts: ["jjos-free"]
+notes: >-
+  Free to install from JJOS free 3.17 (MPC1000) or OS-XL 3.86+ (MPC2500).
+  Saving is locked without an OS2XL / OS-XL password; everything else works.

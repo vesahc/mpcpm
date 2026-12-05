@@ -1,0 +1,17 @@
+id: jjos-2xl
+name: JJOS OS2XL / OS-XL
+kind: os
+status: reference
+device: [mpc1000, mpc2500]
+summary: JJ's main OS — the same build is OS2XL on the MPC1000 and OS-XL on the MPC2500.
+homepage: https://mpcfirmware.com/mods/jjos-2xl/
+source:
+  type: manual
+requires:
+  firmware: []
+price: paid
+hosts: ["jjos-free"]
+notes: >-
+  One download covers both machines but under different names: OS2XL on the
+  MPC1000, OS-XL on the MPC2500. Installed from the free JJOS 3.17 base.
+  Adding sequencing, sampling and chopping features beyond the Akai OS.

@@ -122,7 +122,7 @@ def cmd_check(args) -> int:
         return 0
     render(rows, card, registry)
     if hidden:
-        print(c(f"  {hidden} draft recipe(s) not shown — 'mpcpm recipes --drafts', "
+        print(c(f"  {hidden} draft/reference recipe(s) not shown — 'mpcpm recipes --drafts', "
                 f"'mpcpm check --all'", DIM))
     for problem in resolve.conflicts(rows, card):
         print(c(f"  clash: {problem}", RED))
@@ -328,18 +328,30 @@ def cmd_recipes(args) -> int:
             names |= {resolve.HOST_ALIASES.get(n, n) for n in list(names)}
             if wanted not in names:
                 continue
+        if args.device and args.device.lower() not in {d.lower() for d in r.devices}:
+            continue
         shown += 1
-        flag = "" if r.verified else c("  [draft]", YELLOW)
+        if r.is_reference:
+            flag = c("  [ref]", CYAN)
+        elif r.verified:
+            flag = ""
+        else:
+            flag = c("  [draft]", YELLOW)
         fw = ", ".join(str(f) for f in r.firmware) or "any"
         if len(fw) > 24:
             fw = fw[:23] + "…"
         host = "".join(c(f"  in {','.join(r.hosts)}", DIM) if r.hosts else "")
+        hw = "".join(c(f"  needs {','.join(r.hardware)}", DIM) if r.hardware else "")
         paid = c("  $", YELLOW) if r.paid else ""
-        print(f"  {r.id.ljust(22)} {r.kind.ljust(8)} {fw:<24} {r.name}{paid}{flag}{host}")
+        fam = "" if r.devices == ["mpc-sample"] else c(f"  on {','.join(r.devices)}", DIM)
+        print(f"  {r.id.ljust(22)} {r.kind.ljust(8)} {fw:<24} {r.name}{paid}{flag}{fam}{host}{hw}")
     verified = sum(1 for r in registry if r.verified)
+    refs = sum(1 for r in registry if r.is_reference)
     total = len(registry)
+    drafts = total - verified - refs
     filtered = "" if shown == total else f" ({shown} shown)"
-    print(c(f"\n  {verified} verified, {total - verified} draft — {registry.root}{filtered}", DIM))
+    print(c(f"\n  {verified} verified, {drafts} draft, {refs} reference — "
+            f"{registry.root}{filtered}", DIM))
     return 0
 
 
@@ -382,6 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--free", action="store_true", help="only free items")
     s.add_argument("--host", help="only items that run inside this software (melodee, mpselector…)")
     s.add_argument("--kind", choices=["launcher", "os", "mod", "tool"])
+    s.add_argument("--device", help="hardware family: mpc-sample, mpc1000, mpc2500")
     s.set_defaults(func=cmd_recipes)
 
     s = sub.add_parser("remove", help="remove only the files we installed")

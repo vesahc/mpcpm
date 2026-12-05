@@ -151,12 +151,33 @@ device: mpc-sample          # hardware family; JJOS-era MPCs are a different fam
 with "runs inside melodee-sample — not on this card" until Melodee is present,
 however it got there.
 
+## JJOS and the classic MPCs
+
+The JJOS family is a different device family — MPC1000 / MPC2500, CF card, OS
+image, no SD-card autorun. It is modelled as **reference** recipes
+(`registry/classic/`): they identify which build fits which machine and are never
+installed by this tool.
+
+```
+$ mpcpm recipes --device mpc2500
+  jjos-free              os       any    JJOS (free)  [ref]  on mpc1000,mpc2500
+  jjos-light             os       any    JJOS Light  [ref]  on mpc1000,mpc2500  in jjos-free
+  jjos-128xl             os       any    JJOS OS128XL  $  [ref]  on mpc1000,mpc2500  in jjos-free  needs 240x128-screen
+  jjos-2xl               os       any    JJOS OS2XL / OS-XL  $  [ref]  on mpc1000,mpc2500  in jjos-free
+  jjos3                  os       any    JJOS OS3  $  [ref]  on mpc1000,mpc2500  in jjos-free
+```
+
+The compatibility facts that make this worth writing down: OS2XL and OS-XL are
+the *same* download under two names (1000 vs 2500); OS3 is a separate branch, not
+a newer OS2XL; OS128XL is only for machines with the 240×128 screen fitted; and
+everything paid installs from the free 3.17 base. `hardware:` carries the
+non-detectable requirements (screen upgrades) so the answer stays in data.
+
 ## Known gaps
 
-- **JJOS-era MPCs (MPC1000/2500).** A different device family with different
-  mechanics (CF card, ROM/OS update, no SD-boot autorun scene). The registry has a
-  `device:` field for it but no profiles or recipes yet, so `mpcpm` cannot say
-  which JJOS build suits which machine.
+- **JJOS-era MPCs (MPC1000/2500).** Identified as reference data, not managed:
+  no CF-card staging, no OS-image verification, no knowledge of which machine a
+  card is currently in.
 - **Extra root folders.** Some systems ship a top-level data folder alongside
   their autorun payload that must sit at the card root (MPC Simple's
   `MPC-Simple`). Not modelled yet, so those recipes stay drafts.

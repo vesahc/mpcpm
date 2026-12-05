@@ -318,3 +318,20 @@ def test_paid_and_free_are_distinguishable(tmp_path):
     assert paid.paid and pwyw.paid and not free.paid
 
 
+# ------------------------------------------------ reference entries (JJOS family)
+def test_jjos_reference_recipe_identifies_but_never_installs(card):
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "registry/classic/jjos-128xl.yaml"
+    recipe = Recipe.load(path)
+    assert recipe.is_reference and not recipe.verified
+    assert recipe.devices == ["mpc1000", "mpc2500"]
+    assert recipe.hardware == ["240x128-screen"]
+    assert recipe.hosts == ["jjos-free"]
+
+    row = resolve.evaluate(recipe, card, FakeGitHub({}))
+    assert row.state == resolve.REVIEW
+    assert "240x128" in row.reason
+
+
+
