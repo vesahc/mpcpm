@@ -1,0 +1,30 @@
+id: melodee
+name: Melodee
+kind: os
+status: verified
+summary: 16-track groovebox that runs in place of the stock app, from the card.
+homepage: https://github.com/keremimo/melodee-sample
+source:
+  type: github
+  repo: keremimo/melodee-sample
+  asset: '^Melodee-MPC-Sample-.*\.zip$'
+  sha256_asset: '\.sha256$'
+requires:
+  firmware: ["1.3.0.12", "1.4.0.8"]
+notes: >-
+  Claims the root autorun.sh AND autorun/, so it is an alternative to a launcher,
+  not an addition. Under a launcher it must go in that launcher's own folder
+  (SampleBoot: autorun/mods/<name>/), which is why Melodee's in-app updater stops
+  working when SampleBoot is installed.
+hosted:
+  mpselector:
+    base: 'firmware/{id}'
+install:
+  - mode: file
+    from: 'autorun.sh'
+    to: 'autorun.sh'
+    claims: ["autorun.sh"]
+  - mode: tree
+    from: 'autorun'
+    to: 'autorun'
+    claims: ["autorun"]

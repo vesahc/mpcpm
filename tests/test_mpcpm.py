@@ -1,0 +1,198 @@
+"""Tests for the parts that decide what lands on a card. No network needed."""
+
+from __future__ import annotations
+
+import json
+import zipfile
+
+import pytest
+
+from mpcpm import install, resolve
+from mpcpm.card import Card
+from mpcpm.registry import Recipe, Registry, RegistryError, tree_entries
+from mpcpm.source import Release, compare_versions
+
+RECIPE = """
+id: {id}
+name: {name}
+kind: {kind}
+status: verified
+summary: test
+source:
+  type: github
+  repo: {repo}
+  asset: '\\.zip$'
+requires:
+  firmware: [{firmware}]
+{extra}
+install:
+{steps}
+"""
+
+
+def write_recipe(tmp_path, id="thing", name="Thing", kind="os", repo="a/b",
+                 firmware='"1.4.0.8"', steps=None, extra=""):
+    steps = steps or ["  - {mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}"]
+    text = RECIPE.format(id=id, name=name, kind=kind, repo=repo,
+                         firmware=firmware, steps="\n".join(steps), extra=extra)
+    path = tmp_path / f"{id}.yaml"
+    path.write_text(text)
+    return Recipe.load(path)
+
+
+def make_zip(path, entries):
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+    return path
+
+
+@pytest.fixture
+def card(tmp_path):
+    root = tmp_path / "CARD"
+    root.mkdir()
+    c = Card(root)
+    c.init("1.4.0.8")
+    return c
+
+
+class FakeGitHub:
+    def __init__(self, versions):
+        self.versions = versions
+
+    def latest_release(self, repo):
+        return Release(repo=repo, tag="v" + self.versions[repo],
+                       version=self.versions[repo], assets=[])
+
+
+# ------------------------------------------------------------------ registry
+def test_tree_entries_handles_archives_without_directory_entries():
+    names = ["GRIDZILLA-1.4/WaveGrid/app/a.bin", "GRIDZILLA-1.4/WaveGrid/app/b.bin",
+             "GRIDZILLA-1.4/README.txt"]
+    prefix, entries = tree_entries(names, "*/WaveGrid")
+    assert prefix == "GRIDZILLA-1.4/WaveGrid/"
+    assert len(entries) == 2
+
+
+def test_tree_entries_missing_pattern_is_an_error():
+    with pytest.raises(RegistryError):
+        tree_entries(["x/y.txt"], "*/nope")
+
+
+def test_recipe_requires_claims(tmp_path):
+    with pytest.raises(RegistryError):
+        write_recipe(tmp_path, steps=["  - {mode: tree, from: '*/autorun', to: 'autorun'}"])
+
+
+def test_hosted_remap_moves_a_root_install_under_the_launcher(tmp_path):
+    recipe = write_recipe(tmp_path, extra="hosted:\n  mpselector:\n    base: 'firmware/{id}'\n")
+    assert recipe.claims_for(None) == {"autorun"}
+    assert recipe.claims_for("mpselector") == {"firmware/thing"}
+    steps = recipe.steps_for("mpselector")
+    assert steps[0].dst == "firmware/thing/autorun"
+
+
+# ------------------------------------------------------------------- install
+def test_install_writes_files_and_records_them(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {
+        "thing-1.0/autorun/autorun.sh": b"#!/bin/sh\n",
+        "thing-1.0/autorun/thing.bin": b"payload",
+    })
+    changes = install.plan(recipe, archive, card)
+    assert {c.action for c in changes} == {"add"}
+
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    assert (card.root / "autorun/thing.bin").read_bytes() == b"payload"
+    state = json.loads((card.root / ".mpcpm/state.json").read_text())
+    assert state["installed"]["thing"]["version"] == "1.0"
+    assert "autorun/thing.bin" in state["installed"]["thing"]["files"]
+
+
+def test_user_data_directory_is_never_overwritten(tmp_path, card):
+    (card.root / "tracker/songs").mkdir(parents=True)
+    (card.root / "tracker/songs/mine.mo3").write_bytes(b"my song")
+
+    recipe = write_recipe(tmp_path, steps=[
+        "  - {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}",
+        "  - {mode: tree, from: 'tracker', to: 'tracker', claims: ['tracker'],"
+        " skip_if_exists: ['tracker']}",
+    ])
+    archive = make_zip(tmp_path / "r.zip", {
+        "autorun/autorun.sh": b"x",
+        "tracker/songs/stock.mo3": b"shipped song",
+    })
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    assert (card.root / "tracker/songs/mine.mo3").read_bytes() == b"my song"
+    assert not (card.root / "tracker/songs/stock.mo3").exists()
+
+
+def test_archive_symlinks_are_refused(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = tmp_path / "r.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        info = zipfile.ZipInfo("thing-1.0/autorun/link")
+        info.external_attr = (0o120777 << 16)
+        zf.writestr(info, "/etc/passwd")
+    with pytest.raises(install.InstallError):
+        install.plan(recipe, archive, card)
+
+
+def test_uninstall_removes_only_installed_paths(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    (card.root / "autorun/user-added.txt").write_text("keep me")
+
+    install.uninstall(recipe, card)
+    assert not (card.root / "autorun/a.bin").exists()
+    assert (card.root / "autorun/user-added.txt").exists()
+
+
+# ------------------------------------------------------------- resolution
+def test_firmware_gate_holds_a_build_for_another_release(tmp_path, card):
+    recipe = write_recipe(tmp_path, firmware='"1.3.0.12"')
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "2.0"}))
+    assert row.state == resolve.HELD
+    assert "1.3.0.12" in row.reason
+
+
+def test_unverified_recipe_is_never_installable(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    recipe.status = "draft"
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "2.0"}))
+    assert row.state == resolve.REVIEW
+
+
+def test_unknown_firmware_holds_everything(tmp_path):
+    root = tmp_path / "CARD"
+    root.mkdir()
+    card = Card(root)
+    card.init(None)
+    recipe = write_recipe(tmp_path)
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "2.0"}))
+    assert row.state == resolve.HELD
+    assert "firmware unknown" in row.reason
+
+
+def test_launcher_and_root_system_clash(tmp_path, card):
+    (card.root / "autorun").mkdir(exist_ok=True)
+    (card.root / "autorun/mpc-select").write_text("")
+    launcher = write_recipe(tmp_path, id="mpselector", name="MP Selector", kind="launcher", repo="a/l")
+    system = write_recipe(tmp_path, id="melodee", name="Melodee", repo="a/m")
+
+    gh = FakeGitHub({"a/l": "1.0", "a/m": "1.0"})
+    rows = [resolve.evaluate(launcher, card, gh), resolve.evaluate(system, card, gh)]
+    problems = resolve.conflicts(rows, card, {"mpselector", "melodee"})
+    assert any("autorun" in p for p in problems)
+
+    # Hosted under the launcher, the same package no longer clashes.
+    system.hosted = {"mpselector": {"base": "firmware/{id}"}}
+    rows = [resolve.evaluate(launcher, card, gh), resolve.evaluate(system, card, gh)]
+    assert resolve.conflicts(rows, card, {"mpselector", "melodee"}) == []
+
+
+def test_versions_compare_numerically():
+    assert compare_versions("0.12.0", "0.9.0") > 0
+    assert compare_versions("1.0.6", "1.0.10") < 0
+    assert compare_versions("1.4.0", "1.4.0") == 0

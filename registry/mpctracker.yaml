@@ -1,0 +1,28 @@
+id: mpctracker
+name: MPCTRACKER
+kind: mod
+status: verified
+summary: A .MOD/.XM tracker driven from the pads, run from the card.
+homepage: https://github.com/jeffwebb-to/mpc-sample-tracker
+source:
+  type: github
+  repo: jeffwebb-to/mpc-sample-tracker
+  asset: '^mpctracker-.*-sd-card\.zip$'
+requires:
+  firmware: ["1.3.0.12", "1.4.0.8"]
+notes: >-
+  tracker/ holds the user's songs and samples; it is created once and never
+  overwritten, which is exactly the sort of path a naive unzip destroys.
+hosted:
+  mpselector:
+    base: 'firmware/{id}'
+install:
+  - mode: tree
+    from: 'autorun'
+    to: 'autorun'
+    claims: ["autorun"]
+  - mode: tree
+    from: 'tracker'
+    to: 'tracker'
+    claims: ["tracker"]
+    skip_if_exists: ["tracker"]

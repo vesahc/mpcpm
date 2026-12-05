@@ -1,0 +1,336 @@
+"""Command line: check, plan, sync, lock, card."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from . import install, resolve
+from .card import Card, CardError, find_mounted_cards
+from .registry import Registry, RegistryError
+from .source import GitHub, SourceError, download
+
+TTY = sys.stdout.isatty()
+
+
+def c(text: str, code: str) -> str:
+    return f"\033[{code}m{text}\033[0m" if TTY else text
+
+
+DIM = "2"
+BOLD = "1"
+RED = "31"
+GREEN = "32"
+YELLOW = "33"
+CYAN = "36"
+
+STATE_STYLE = {
+    resolve.CURRENT: (GREEN, "current"),
+    resolve.UPDATE: (YELLOW, "update"),
+    resolve.NEW: (CYAN, "new"),
+    resolve.HELD: (DIM, "held"),
+    resolve.REVIEW: (DIM, "review"),
+    resolve.UNKNOWN: (DIM, "?"),
+    resolve.ERROR: (RED, "error"),
+}
+
+
+def pick_card(args) -> Card:
+    target = args.card or os.environ.get("MPCPM_CARD")
+    if not target:
+        found = find_mounted_cards()
+        if len(found) == 1:
+            target = found[0]
+        elif len(found) > 1:
+            raise CardError("several cards look mounted: " + ", ".join(map(str, found)))
+        else:
+            raise CardError("no card given and none found mounted (use --card /path/to/card)")
+    return Card(Path(target))
+
+
+# ---------------------------------------------------------------- rendering
+def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
+    width = max([len(r.recipe.name) for r in rows] + [20])
+    print()
+    print(c(f"  {card.root}", BOLD))
+    fw = card.firmware or c("unset", YELLOW)
+    launcher = card.detect_launcher() or c("none", DIM)
+    print(c(f"  firmware {fw}   launcher {launcher}   registry {len(registry)} recipes", DIM))
+    print()
+
+    order = {resolve.UPDATE: 0, resolve.NEW: 1, resolve.CURRENT: 2,
+             resolve.ERROR: 3, resolve.REVIEW: 4, resolve.HELD: 5, resolve.UNKNOWN: 6}
+    for row in sorted(rows, key=lambda r: (order.get(r.state, 9), r.recipe.name.lower())):
+        code, label = STATE_STYLE.get(row.state, (DIM, row.state))
+        name = row.recipe.name.ljust(width)
+        if row.state in (resolve.HELD, resolve.REVIEW):
+            name = c(name, DIM)
+        ver = ""
+        if row.installed and row.latest and row.state == resolve.UPDATE:
+            ver = f"{row.installed} → {row.latest}"
+        elif row.state == resolve.NEW:
+            ver = row.latest or ""
+        else:
+            ver = row.installed or (row.latest or "")
+        ver = ver.ljust(20)
+        print(f"  {name}  {c(label.ljust(8), code)} {ver} {c(row.reason, DIM)}")
+    print()
+
+    updates = sum(1 for r in rows if r.actionable and not r.clash)
+    held = sum(1 for r in rows if r.state in (resolve.HELD, resolve.REVIEW) or r.clash)
+    if updates:
+        print(f"  {c(str(updates), BOLD)} ready · {held} held · nothing removed without --force")
+    elif held:
+        print(f"  everything installable is current · {held} held back")
+    else:
+        print("  everything is current")
+    print()
+
+
+# ---------------------------------------------------------------- commands
+def cmd_check(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    rows = resolve.evaluate_all(registry, card, GitHub())
+    # Surface a clash on the row that would cause it, before anything is written.
+    for row in rows:
+        if row.actionable:
+            clash = resolve.conflicts(rows, card, {row.recipe.id})
+            if clash:
+                row.reason = clash[0].replace(" — only one can own it", "") + " (blocks install)"
+                row.clash = True
+    if args.json:
+        print(json.dumps([{
+            "id": r.recipe.id, "name": r.recipe.name, "state": r.state,
+            "installed": r.installed, "latest": r.latest, "reason": r.reason,
+        } for r in rows], indent=2))
+        return 0
+    render(rows, card, registry)
+    for problem in resolve.conflicts(rows, card):
+        print(c(f"  clash: {problem}", RED))
+    if any(r.state == resolve.ERROR for r in rows):
+        return 2
+    return 0
+
+
+def _select(rows: list[resolve.Row], only: str | None) -> list[resolve.Row]:
+    if only:
+        wanted = {x.strip() for x in only.split(",") if x.strip()}
+        known = {r.recipe.id for r in rows} | {r.recipe.name.lower() for r in rows}
+        unknown = wanted - known
+        if unknown:
+            raise RegistryError("unknown recipe(s): " + ", ".join(sorted(unknown)))
+        return [r for r in rows if r.recipe.id in wanted]
+    return [r for r in rows if r.actionable]
+
+
+def cmd_plan(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    github = GitHub()
+    rows = resolve.evaluate_all(registry, card, github)
+    selected = _select(rows, args.only)
+    for problem in resolve.conflicts(rows, card, {r.recipe.id for r in selected}):
+        print(c(f"  clash: {problem}", RED))
+    if not selected:
+        print("  nothing to do")
+        return 0
+    for row in selected:
+        release = github.latest_release(row.recipe.repo)
+        asset = github.pick_asset(release, row.recipe.asset)
+        expect = github.published_sha256(release, row.recipe.sha256_asset, asset)
+        print(f"\n  {c(row.recipe.name, BOLD)} {row.recipe.id} {release.version}"
+              f"  ({asset.name}, {asset.size / 1e6:.1f} MB)"
+              f"{'  sha256 published' if expect else c('  sha256 unpinned', YELLOW)}")
+        if row.recipe.device_action:
+            print(c(f"  on the MPC: {row.recipe.device_action}", CYAN))
+    return 0
+
+
+def cmd_sync(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    github = GitHub()
+    rows = resolve.evaluate_all(registry, card, github)
+    selected = _select(rows, args.only)
+
+    if not selected:
+        print("  nothing to do")
+        return 0
+
+    problems = resolve.conflicts(rows, card, {r.recipe.id for r in selected})
+    if problems:
+        for problem in problems:
+            print(c(f"  clash: {problem}", RED))
+        print(c("  refusing to write a card into an impossible state", RED))
+        return 3
+
+    if not args.yes and not args.dry_run:
+        names = ", ".join(r.recipe.name for r in selected)
+        if input(f"  install {names} to {card.root}? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("  cancelled")
+            return 1
+
+    failures = 0
+    for row in selected:
+        recipe = row.recipe
+        try:
+            release = github.latest_release(recipe.repo)
+            asset = github.pick_asset(release, recipe.asset)
+            expect = github.published_sha256(release, recipe.sha256_asset, asset)
+            print(f"\n  {c(recipe.name, BOLD)} {release.version} — {asset.name}")
+            if args.dry_run:
+                print(c("  (dry run, nothing downloaded)", DIM))
+                continue
+            path, digest = download(asset, expect)
+            print(c(f"  sha256 {digest}", DIM))
+            changes = install.plan(recipe, path, card)
+            adds = sum(1 for ch in changes if ch.action == "add")
+            reps = sum(1 for ch in changes if ch.action == "replace")
+            if args.verbose:
+                for ch in changes:
+                    print(ch)
+            entry = install.apply(recipe, path, digest, card, release.version,
+                                  source_url=asset.url)
+            print(f"  {adds} added, {reps} replaced → {len(entry['files'])} files"
+                  f"  {c('previous version kept in .mpcpm/backup', DIM)}")
+            if recipe.device_action:
+                print(c(f"  on the MPC: {recipe.device_action}", CYAN))
+        except (SourceError, install.InstallError) as exc:
+            failures += 1
+            print(c(f"  failed: {exc}", RED))
+
+    print()
+    if failures:
+        print(c(f"  {failures} package(s) failed", RED))
+        return 2
+    return 0
+
+
+def cmd_lock(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    state = card.state()
+    packages = {}
+    for rid, entry in sorted(state.get("installed", {}).items()):
+        recipe = registry.get(rid) if rid in {r.id for r in registry} else None
+        packages[rid] = {
+            "version": entry["version"],
+            "sha256": entry["sha256"],
+            "repo": recipe.repo if recipe else None,
+            "asset": recipe.asset if recipe else None,
+            "firmware": recipe.firmware if recipe else [],
+            "claims": sorted(recipe.claims_for(card.detect_launcher())) if recipe else [],
+            "installed_at": datetime.fromtimestamp(entry["installed_at"]).isoformat(timespec="seconds"),
+        }
+    lock = {
+        "generator": "mpcpm 0.1.0",
+        "card": {"name": card.root.name, "firmware": card.firmware,
+                 "launcher": card.detect_launcher()},
+        "packages": packages,
+    }
+    out = Path(args.out) if args.out else card.root / "mpcpm.lock.json"
+    out.write_text(json.dumps(lock, indent=2) + "\n")
+    print(f"  wrote {out} ({len(packages)} package(s))")
+    return 0
+
+
+def cmd_remove(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    recipe = registry.get(args.id)
+    entry = install.uninstall(recipe, card)
+    print(f"  removed {recipe.name} {entry['version']} ({len(entry['files'])} files)")
+    print(c("  user data outside the installed file list was left alone", DIM))
+    return 0
+
+
+def cmd_card(args) -> int:
+    card = pick_card(args)
+    if args.action == "init":
+        state = card.init(args.firmware, force=args.force)
+        print(f"  initialised {card.root} (firmware {state['firmware'] or 'unset'})")
+    elif args.action == "set-firmware":
+        card.set_firmware(args.firmware)
+        print(f"  firmware recorded as {args.firmware}")
+    else:
+        state = card.state()
+        print(json.dumps({
+            "path": str(card.root),
+            "firmware": state.get("firmware"),
+            "launcher": card.detect_launcher(),
+            "installed": {k: v["version"] for k, v in state.get("installed", {}).items()},
+        }, indent=2))
+    return 0
+
+
+def cmd_recipes(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    for r in registry:
+        flag = "" if r.verified else c("  [draft]", YELLOW)
+        print(f"  {r.id.ljust(14)} {r.kind.ljust(8)} {', '.join(r.firmware) or 'any':<18} "
+              f"{r.name}{flag}")
+    print(c(f"\n  {len(registry)} recipes from {registry.root}", DIM))
+    return 0
+
+
+# ---------------------------------------------------------------- entry
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="mpcpm", description="A package manager for MPC Sample SD cards")
+    p.add_argument("--card", help="path to the mounted card")
+    p.add_argument("--registry", help="path to a recipe directory")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("check", help="what a card has, and what it could have")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_check)
+
+    s = sub.add_parser("plan", help="show the releases that would be installed")
+    s.add_argument("--only")
+    s.set_defaults(func=cmd_plan)
+
+    s = sub.add_parser("sync", help="download, verify and install")
+    s.add_argument("--only")
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--yes", "-y", action="store_true")
+    s.add_argument("--verbose", "-v", action="store_true")
+    s.set_defaults(func=cmd_sync)
+
+    s = sub.add_parser("lock", help="write an mpcpm.lock.json describing the card")
+    s.add_argument("--out")
+    s.set_defaults(func=cmd_lock)
+
+    s = sub.add_parser("card", help="identify or initialise a card")
+    s.add_argument("action", choices=["init", "set-firmware", "status"])
+    s.add_argument("--firmware")
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(func=cmd_card)
+
+    s = sub.add_parser("recipes", help="list the registry")
+    s.set_defaults(func=cmd_recipes)
+
+    s = sub.add_parser("remove", help="remove only the files we installed")
+    s.add_argument("id")
+    s.set_defaults(func=cmd_remove)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if getattr(args, "action", None) in ("init", "set-firmware") and not args.firmware:
+        print("  --firmware is required", file=sys.stderr)
+    try:
+        return args.func(args)
+    except (CardError, RegistryError, SourceError) as exc:
+        print(c(f"  {exc}", RED), file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

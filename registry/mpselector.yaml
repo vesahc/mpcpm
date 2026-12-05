@@ -1,0 +1,29 @@
+id: mpselector
+name: MP Selector
+kind: launcher
+status: verified
+summary: Cover-flow launcher — flashes nothing, boots any system you drop in firmware/.
+homepage: https://github.com/fomoPhil/mpselector
+source:
+  type: github
+  repo: fomoPhil/mpselector
+  asset: '^MP-Selector-.*\.zip$'
+  sha256_asset: '^SHA256SUMS\.txt$'
+requires:
+  firmware: ["1.4.0.8"]
+notes: >-
+  The 1.4 autorun entry point is the root autorun.sh, which execs autorun/autorun.sh.
+  Installing this takes over the card root; systems then live under firmware/.
+install:
+  - mode: file
+    from: 'SD Card Files/autorun.sh'
+    to: 'autorun.sh'
+    claims: ["autorun.sh"]
+  - mode: tree
+    from: 'SD Card Files/autorun'
+    to: 'autorun'
+    claims: ["autorun"]
+  - mode: tree
+    from: 'SD Card Files/firmware'
+    to: 'firmware'
+    claims: ["firmware"]

@@ -1,0 +1,28 @@
+id: gridzilla
+name: GRIDZILLA
+kind: os
+status: verified
+summary: Song-making app with arranger, mixer, instruments and nine effects.
+homepage: https://github.com/ZootedandRebooted/GRIDZILLA-1.4
+source:
+  type: github
+  repo: ZootedandRebooted/GRIDZILLA-1.4
+  asset: '^GRIDZILLA-1\.4\.zip$'
+requires:
+  firmware: ["1.4.0.8"]
+device_action: >-
+  enable Developer Mode and Custom Plug-In Support, accept the one-time Autorun
+  prompt, then restart. The installer deletes its own root autorun.sh afterwards.
+notes: >-
+  Ships an automatic-startup installer, so on the first boot it owns the root
+  autorun.sh that a launcher such as MP Selector also wants. Verified against
+  1.4.0: archive holds GRIDZILLA-1.4/WaveGrid/ plus autorun.sh, no directory entries.
+install:
+  - mode: tree
+    from: '*/WaveGrid'
+    to: 'WaveGrid'
+    claims: ["WaveGrid"]
+  - mode: file
+    from: '*/autorun.sh'
+    to: 'autorun.sh'
+    claims: ["autorun.sh"]
