@@ -61,8 +61,12 @@ class FakeGitHub:
         self.versions = versions
 
     def latest_release(self, repo):
-        return Release(repo=repo, tag="v" + self.versions[repo],
-                       version=self.versions[repo], assets=[])
+        from mpcpm.source import SourceError
+
+        version = self.versions.get(repo)
+        if version is None:
+            raise SourceError(f"{repo}: no release in this test")
+        return Release(repo=repo, tag="v" + version, version=version, assets=[])
 
 
 # ------------------------------------------------------------------ registry
@@ -446,6 +450,60 @@ def test_stock_firmware_parse_and_relation():
     assert stock.relation("1.4.0.8", "1.4.0") == "current"
     assert stock.relation("1.3.0.12", "1.4.0") == "newer available"
     assert stock.relation(None, "1.4.0") == "unknown"
+
+
+# ------------------------------------------------ local web UI
+def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
+    import json
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+    from pathlib import Path
+
+    from mpcpm import server
+    from mpcpm import stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    app = server.App(registry, card, github=FakeGitHub({}))
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        page = urllib.request.urlopen(base + "/", timeout=10).read().decode()
+        assert "mpcpm" in page and "/api/state" in page
+
+        state = json.load(urllib.request.urlopen(base + "/api/state", timeout=10))
+        assert state["card"]["path"] == str(card.root)
+        assert state["card"]["firmware"] == "1.4.0.8"
+        assert isinstance(state["rows"], list)
+        # Drafts without a watch page stay out of the dashboard; watched ones show.
+        assert all(r["verified"] or r["installed"] or r["watch"] for r in state["rows"])
+        assert any(r["id"] == "ember-8" for r in state["rows"])
+        # The page compares these strings, so they must be the bare values.
+        assert {r["state"] for r in state["rows"]} <= {
+            "current", "update", "new", "held", "review", "unknown", "error"}
+
+        req = urllib.request.Request(
+            base + "/api/sync", method="POST",
+            data=json.dumps({"ids": ["does-not-exist"]}).encode(),
+            headers={"Content-Type": "application/json"})
+        answer = json.load(urllib.request.urlopen(req, timeout=10))
+        assert answer["ok"] is False
+        assert "unknown package" in answer["errors"][0]
+
+        req = urllib.request.Request(
+            base + "/api/firmware", method="POST",
+            data=json.dumps({"firmware": "1.3.0.12"}).encode(),
+            headers={"Content-Type": "application/json"})
+        assert json.load(urllib.request.urlopen(req, timeout=10))["ok"] is True
+        assert card.firmware == "1.3.0.12"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
 
 
 

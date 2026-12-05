@@ -16,4 +16,4 @@ mpcpm = "mpcpm.cli:main"
 packages = ["mpcpm"]
 
 [tool.setuptools.package-data]
-mpcpm = ["../registry/*.yaml"]
+mpcpm = ["../registry/*.yaml", "ui/*.html"]

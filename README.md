@@ -183,6 +183,19 @@ a newer OS2XL; OS128XL is only for machines with the 240×128 screen fitted; and
 everything paid installs from the free 3.17 base. `hardware:` carries the
 non-detectable requirements (screen upgrades) so the answer stays in data.
 
+## GUI
+
+`mpcpm serve --card /Volumes/SAMPLER64` opens a dashboard on `127.0.0.1:8765`:
+card identity, stock-firmware freshness, every package with its state and the
+one-line reason, an "Update N" action that only counts hash-verified,
+firmware-matched items, dry run, and an inline firmware field for the card.
+
+It is one static page plus a JSON API (`/api/state`, `/api/sync`,
+`/api/firmware`) served by a thread in the same process — no Electron, no
+packaging, no code signing, identical on macOS and Windows, and it binds to
+loopback only. The CLI remains the engine; the page cannot express anything the
+resolver does not already allow.
+
 ## Stock firmware
 
 `mpcpm stock` reads the newest official firmware per model and, given a card,

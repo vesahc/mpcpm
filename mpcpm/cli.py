@@ -192,6 +192,40 @@ def cmd_plan(args) -> int:
     return 0
 
 
+def install_row(row, card, github, dry_run: bool = False) -> dict:
+    """Download, verify and install one resolved row. Used by the CLI and the UI."""
+    recipe = row.recipe
+    release = github.latest_release(recipe.repo)
+    asset = github.pick_asset(release, recipe.asset)
+    expect = github.published_sha256(release, recipe.sha256_asset, asset)
+    result = {
+        "id": recipe.id,
+        "name": recipe.name,
+        "version": release.version,
+        "asset": asset.name,
+        "size": asset.size,
+        "sha256": None,
+        "published_sha256": expect,
+        "added": 0,
+        "replaced": 0,
+        "files": 0,
+        "ok": True,
+        "message": "",
+        "device_action": recipe.device_action,
+    }
+    if dry_run:
+        result["message"] = "dry run"
+        return result
+    path, digest = download(asset, expect)
+    changes = install.plan(recipe, path, card, release.version)
+    result["added"] = sum(1 for c in changes if c.action == "add")
+    result["replaced"] = sum(1 for c in changes if c.action == "replace")
+    entry = install.apply(recipe, path, digest, card, release.version, source_url=asset.url)
+    result["sha256"] = digest
+    result["files"] = len(entry["files"])
+    return result
+
+
 def cmd_sync(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
@@ -220,27 +254,19 @@ def cmd_sync(args) -> int:
     for row in selected:
         recipe = row.recipe
         try:
-            release = github.latest_release(recipe.repo)
-            asset = github.pick_asset(release, recipe.asset)
-            expect = github.published_sha256(release, recipe.sha256_asset, asset)
-            print(f"\n  {c(recipe.name, BOLD)} {release.version} — {asset.name}")
+            print(f"\n  {c(recipe.name, BOLD)}")
+            result = install_row(row, card, github, dry_run=args.dry_run)
             if args.dry_run:
-                print(c("  (dry run, nothing downloaded)", DIM))
+                print(c(f"  would install {result['asset']} "
+                        f"({result['size'] / 1e6:.1f} MB)", DIM))
                 continue
-            path, digest = download(asset, expect)
-            print(c(f"  sha256 {digest}", DIM))
-            changes = install.plan(recipe, path, card)
-            adds = sum(1 for ch in changes if ch.action == "add")
-            reps = sum(1 for ch in changes if ch.action == "replace")
-            if args.verbose:
-                for ch in changes:
-                    print(ch)
-            entry = install.apply(recipe, path, digest, card, release.version,
-                                  source_url=asset.url)
-            print(f"  {adds} added, {reps} replaced → {len(entry['files'])} files"
+            print(f"  {result['version']} — {result['asset']}")
+            print(c(f"  sha256 {result['sha256']}", DIM))
+            print(f"  {result['added']} added, {result['replaced']} replaced → "
+                  f"{result['files']} files"
                   f"  {c('previous version kept in .mpcpm/backup', DIM)}")
-            if recipe.device_action:
-                print(c(f"  on the MPC: {recipe.device_action}", CYAN))
+            if result["device_action"]:
+                print(c(f"  on the MPC: {result['device_action']}", CYAN))
         except (SourceError, install.InstallError) as exc:
             failures += 1
             print(c(f"  failed: {exc}", RED))
@@ -425,6 +451,15 @@ def cmd_compat(args) -> int:
     return 0
 
 
+def cmd_serve(args) -> int:
+    from .server import serve
+
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    serve(registry, card, port=args.port, open_browser=not args.no_open)
+    return 0
+
+
 def cmd_stock(args) -> int:
     """What Akai's newest stock firmware is, and how the card compares."""
     models = stock.fetch(args.source) if args.source else stock.fetch()
@@ -575,6 +610,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--source", help="override the firmware page URL")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_stock)
+
+    s = sub.add_parser("serve", help="local web UI for the card")
+    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--no-open", action="store_true", help="don't launch a browser")
+    s.set_defaults(func=cmd_serve)
     return p
 
 

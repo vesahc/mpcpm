@@ -1,0 +1,173 @@
+"""Local web UI: the card dashboard, on 127.0.0.1.
+
+Deliberately a local HTTP server and one static page: no packaging, no signing,
+no Electron, and it behaves the same on macOS and Windows. It calls the same
+resolver as the CLI — there is one source of truth for what is installable.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import install, resolve, stock
+from .card import Card
+from .cli import install_row
+from .registry import Registry
+from .source import GitHub, SourceError
+
+UI_PATH = Path(__file__).parent / "ui" / "index.html"
+
+
+class App:
+    def __init__(self, registry: Registry, card: Card, github=None):
+        self.registry = registry
+        self.card = card
+        self.github = github or GitHub()
+        self._lock = threading.Lock()
+
+    def state(self) -> dict:
+        rows = resolve.evaluate_all(self.registry, self.card, self.github)
+        for row in rows:
+            if row.actionable:
+                clash = resolve.conflicts(rows, self.card, {row.recipe.id})
+                if clash:
+                    row.clash = True
+                    row.reason = clash[0].replace(" — only one can own it", "")
+        visible = [r for r in rows if r.recipe.verified or r.installed or r.recipe.watch_url]
+        try:
+            models = stock.fetch()
+            sample = models.get("mpc-sample")
+            stock_info = ({"version": sample.version,
+                           "relation": stock.relation(self.card.firmware, sample.version)}
+                          if sample else None)
+        except SourceError as exc:
+            stock_info = {"error": str(exc)}
+
+        return {
+            "card": {"path": str(self.card.root), "name": self.card.root.name,
+                     "firmware": self.card.firmware,
+                     "launcher": self.card.detect_launcher()},
+            "stock": stock_info,
+            "hidden": len(rows) - len(visible),
+            "rows": [{
+                "id": r.recipe.id,
+                "name": r.recipe.name,
+                "kind": r.recipe.kind,
+                "state": r.state.value if hasattr(r.state, "value") else str(r.state),
+                "installed": r.installed,
+                "latest": r.latest,
+                "reason": r.reason,
+                "paid": r.recipe.paid,
+                "clash": r.clash,
+                "verified": r.recipe.verified,
+                "watch": bool(r.recipe.watch_url),
+                "hosts": r.recipe.hosts,
+                "device_action": r.recipe.device_action,
+            } for r in visible],
+        }
+
+    def sync(self, ids: list[str], dry_run: bool = False) -> dict:
+        with self._lock:
+            rows = resolve.evaluate_all(self.registry, self.card, self.github)
+            by_id = {r.recipe.id: r for r in rows}
+            unknown = [i for i in ids if i not in by_id]
+            if unknown:
+                return {"ok": False, "errors": [f"unknown package(s): {', '.join(unknown)}"],
+                        "results": []}
+            problems = resolve.conflicts(rows, self.card, set(ids))
+            if problems:
+                return {"ok": False, "errors": problems, "results": []}
+            results = []
+            for rid in ids:
+                row = by_id[rid]
+                if not row.actionable:
+                    results.append({"id": rid, "ok": False,
+                                    "message": f"nothing to do ({row.state})"})
+                    continue
+                try:
+                    results.append(install_row(row, self.card, self.github, dry_run=dry_run))
+                except (SourceError, install.InstallError) as exc:
+                    results.append({"id": rid, "ok": False, "message": str(exc)})
+            return {"ok": all(r.get("ok") for r in results), "results": results, "errors": []}
+
+    def set_firmware(self, firmware: str) -> dict:
+        self.card.set_firmware(firmware.strip())
+        return {"ok": True}
+
+
+def make_handler(app: App):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "mpcpm"
+
+        def log_message(self, *args):  # quiet by default
+            pass
+
+        def _send(self, body: bytes, ctype: str, code: int = 200) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, obj, code: int = 200) -> None:
+            self._send(json.dumps(obj).encode(), "application/json", code)
+
+        def do_GET(self) -> None:
+            if self.path in ("/", "/index.html"):
+                self._send(UI_PATH.read_bytes(), "text/html; charset=utf-8")
+            elif self.path == "/api/state":
+                try:
+                    self._json(app.state())
+                except Exception as exc:  # noqa: BLE001 - surface it to the page
+                    self._json({"error": str(exc)}, 500)
+            else:
+                self._send(b"not found", "text/plain", 404)
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(length) or b"{}")
+            except ValueError:
+                self._json({"ok": False, "errors": ["bad JSON"]}, 400)
+                return
+            try:
+                if self.path == "/api/sync":
+                    ids = [str(i) for i in body.get("ids") or []]
+                    if not ids:
+                        self._json({"ok": False, "errors": ["no ids"]}, 400)
+                        return
+                    self._json(app.sync(ids, bool(body.get("dry_run"))))
+                elif self.path == "/api/firmware":
+                    value = str(body.get("firmware") or "")
+                    if not value:
+                        self._json({"ok": False, "errors": ["no firmware"]}, 400)
+                        return
+                    self._json(app.set_firmware(value))
+                else:
+                    self._send(b"not found", "text/plain", 404)
+            except Exception as exc:  # noqa: BLE001
+                self._json({"ok": False, "errors": [str(exc)]}, 500)
+
+    return Handler
+
+
+def serve(registry: Registry, card: Card, port: int = 8765,
+          open_browser: bool = True, github=None) -> None:
+    app = App(registry, card, github=github)
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+    url = f"http://127.0.0.1:{port}/"
+    print(f"  {url}  — {card.root}")
+    print("  Ctrl-C to stop")
+    if open_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
