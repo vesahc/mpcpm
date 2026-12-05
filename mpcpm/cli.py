@@ -493,9 +493,18 @@ def cmd_stock(args) -> int:
     return 0
 
 
+def _cached_stats() -> dict:
+    from .source import CACHE
+
+    try:
+        return json.loads((CACHE / "stats.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def cmd_recipes(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
-    shown = 0
+    keep = []
     for r in registry:
         if args.drafts and r.verified:
             continue
@@ -513,7 +522,25 @@ def cmd_recipes(args) -> int:
                 continue
         if args.device and args.device.lower() not in {d.lower() for d in r.devices}:
             continue
-        shown += 1
+        if args.stock and "stock" not in {h.lower() for h in r.hosts}:
+            continue
+        keep.append(r)
+
+    stats = _cached_stats()
+    if args.fetch_stats:
+        github = GitHub()
+        for r in keep:
+            if r.repo:
+                stats[r.repo] = github.repo_stats(r.repo)
+    if args.sort == "stars":
+        keep.sort(key=lambda r: (stats.get(r.repo, {}).get("stars", 0), r.name.lower()),
+                  reverse=True)
+    elif args.sort == "recent":
+        keep.sort(key=lambda r: stats.get(r.repo, {}).get("pushed") or "", reverse=True)
+    else:
+        keep.sort(key=lambda r: (r.kind, r.name.lower()))
+
+    for r in keep:
         if r.is_reference:
             flag = c("  [ref]", CYAN)
         elif r.verified:
@@ -527,14 +554,20 @@ def cmd_recipes(args) -> int:
         hw = "".join(c(f"  needs {','.join(r.hardware)}", DIM) if r.hardware else "")
         paid = c("  $", YELLOW) if r.paid else ""
         fam = "" if r.devices == ["mpc-sample"] else c(f"  on {','.join(r.devices)}", DIM)
-        print(f"  {r.id.ljust(22)} {r.kind.ljust(8)} {fw:<24} {r.name}{paid}{flag}{fam}{host}{hw}")
+        stars = stats.get(r.repo, {}).get("stars") if r.repo else None
+        rate = c(f"  ★{stars}", DIM) if stars and args.sort in ("stars", "recent") else ""
+        print(f"  {r.id.ljust(22)} {r.kind.ljust(8)} {fw:<24} {r.name}{paid}{flag}"
+              f"{fam}{host}{hw}{rate}")
+
     verified = sum(1 for r in registry if r.verified)
     refs = sum(1 for r in registry if r.is_reference)
     total = len(registry)
     drafts = total - verified - refs
-    filtered = "" if shown == total else f" ({shown} shown)"
+    filtered = "" if len(keep) == total else f" ({len(keep)} shown)"
     print(c(f"\n  {verified} verified, {drafts} draft, {refs} reference — "
             f"{registry.root}{filtered}", DIM))
+    if args.sort == "stars" and not args.fetch_stats:
+        print(c("  stars come from cache — add --fetch-stats to refresh them", DIM))
     return 0
 
 
@@ -576,8 +609,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--paid", action="store_true", help="only paid or pay-what-you-want items")
     s.add_argument("--free", action="store_true", help="only free items")
     s.add_argument("--host", help="only items that run inside this software (melodee, mpselector…)")
-    s.add_argument("--kind", choices=["launcher", "os", "mod", "tool"])
+    s.add_argument("--kind", choices=["launcher", "os", "plugin", "mod", "tool"])
     s.add_argument("--device", help="hardware family: mpc-sample, mpc1000, mpc2500")
+    s.add_argument("--stock", action="store_true",
+                   help="only what runs inside the unmodified stock app")
+    s.add_argument("--sort", choices=["name", "stars", "recent"], default="name")
+    s.add_argument("--fetch-stats", action="store_true",
+                   help="refresh GitHub stars/last-push for the shown recipes")
     s.set_defaults(func=cmd_recipes)
 
     s = sub.add_parser("remove", help="remove only the files we installed")
@@ -629,6 +667,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except KeyboardInterrupt:
         return 130
+    except BrokenPipeError:
+        # `mpcpm recipes | head` — the pager going away is not an error.
+        return 0
 
 
 if __name__ == "__main__":

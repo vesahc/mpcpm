@@ -127,6 +127,9 @@ class Card:
         manager never installed.
         """
         present = set(self.installed)
+        # The stock app is what a card boots without a custom OS, so it counts as
+        # present: a stock plug-in needs nothing else installed.
+        present.add("stock")
         launcher = self.detect_launcher()
         if launcher:
             present.add(launcher)

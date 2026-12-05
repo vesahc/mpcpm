@@ -22,8 +22,8 @@ KIND_BY_DIR = {
     "apps": "os",
     "mods": "mod",
     "games": "mod",
-    "plugins": "mod",
-    "knob-fx": "mod",
+    "plugins": "plugin",
+    "knob-fx": "plugin",
     "tools": "tool",
 }
 _FW = re.compile(r"^([0-9][0-9.]*?)\s*(?:\(\s*(?:v)?([0-9][0-9.]*)\+\s*\))?$")
@@ -107,7 +107,8 @@ def load_catalog(root: Path) -> list[Entry]:
             description=(raw.get("description") or "").strip().replace("\n", " "),
             website=raw.get("website") or "",
             tags=tags,
-            hosts=[str(h) for h in raw.get("hosts") or []],
+            hosts=([str(h) for h in raw.get("hosts") or []]
+                   or (["stock"] if bucket == "knob-fx" else [])),
             runs_on=[str(r) for r in raw.get("runs_on") or ["device"]],
             price=(str(raw["price"]) if raw.get("price") is not None else None),
             watch=(str(raw["watch"]) if raw.get("watch") else None),
@@ -195,7 +196,7 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
 RUNMPC_KINDS = {
     "app": "os",
     "mod": "mod",
-    "plugin": "mod",
+    "plugin": "plugin",
     "boot": "launcher",
     "game": "mod",
     "dev-library": "tool",
@@ -216,6 +217,7 @@ def load_runmpc(path: Path) -> list[Entry]:
         home = str(links.get("home") or links.get("repo") or "")
         repo = home.split("github.com/", 1)[1].strip("/") if "github.com/" in home else ""
         cost = str(item.get("cost") or "").lower()
+        installs = [str(i) for i in item.get("install") or []]
         out.append(Entry(
             id=item["slug"],
             name=item.get("name") or item["slug"],
@@ -228,5 +230,7 @@ def load_runmpc(path: Path) -> list[Entry]:
             runs_on=["device"],
             price=("paid" if cost in ("paid", "some-paid") else None),
             devices=[str(d) for d in item.get("devices") or []],
+            # "plugin-folder" means it loads into the stock app's plug-in host.
+            hosts=(["stock"] if "plugin-folder" in installs else []),
         ))
     return out

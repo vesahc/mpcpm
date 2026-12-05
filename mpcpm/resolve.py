@@ -37,6 +37,8 @@ class Row:
     reason: str = ""
     detail: str = ""
     clash: bool = False
+    stars: int = 0
+    pushed: str | None = None
 
     @property
     def actionable(self) -> bool:
@@ -124,6 +126,9 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
         return Row(recipe, State.ERROR, installed_version, None, str(exc))
 
     row = Row(recipe, State.UNKNOWN, installed_version, latest)
+    stats = getattr(github, "repo_stats", lambda r: {})(recipe.repo)
+    row.stars = int(stats.get("stars") or 0)
+    row.pushed = stats.get("pushed")
 
     # 1. Card identity. Without a firmware we cannot judge anything safely.
     if firmware is None:

@@ -131,7 +131,36 @@ class GitHub:
         except OSError:
             pass
 
-    # ---- releases ------------------------------------------------------
+    def repo_stats(self, repo: str) -> dict:
+        """Stars, last push, archived — cached for six hours. Empty on failure."""
+        path = CACHE / "stats.json"
+        try:
+            cache = json.loads(path.read_text())
+        except (OSError, ValueError):
+            cache = {}
+        hit = cache.get(repo)
+        if hit and time.time() - hit.get("at", 0) < 6 * 3600:
+            return hit
+        try:
+            data = self._get(f"{API}/repos/{repo}").json()
+        except SourceError:
+            return {}
+        stats = {
+            "at": time.time(),
+            "stars": data.get("stargazers_count") or 0,
+            "pushed": data.get("pushed_at"),
+            "archived": bool(data.get("archived")),
+        }
+        cache[repo] = stats
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
+            tmp.replace(path)
+        except OSError:
+            pass
+        return stats
+
     def latest_release(self, repo: str, refresh: bool = False) -> Release:
         cache = self._cache_read()
         hit = cache.get(repo)

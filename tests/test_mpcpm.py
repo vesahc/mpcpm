@@ -479,6 +479,12 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert state["card"]["path"] == str(card.root)
         assert state["card"]["firmware"] == "1.4.0.8"
         assert isinstance(state["rows"], list)
+        assert "1.4.0.8" in state["firmware_options"]
+        # Newest first, so the card's own version appears in the list.
+        assert state["firmware_options"] == sorted(
+            state["firmware_options"], key=lambda v: [int(x) for x in v.split(".")], reverse=True)
+        assert isinstance(state["kinds"], list)
+        assert state["catalogue"] and all(r["kind"] for r in state["catalogue"])
         # Drafts without a watch page stay out of the dashboard; watched ones show.
         assert all(r["verified"] or r["installed"] or r["watch"] for r in state["rows"])
         assert any(r["id"] == "ember-8" for r in state["rows"])

@@ -52,6 +52,9 @@ class App:
                      "firmware": self.card.firmware,
                      "launcher": self.card.detect_launcher()},
             "stock": stock_info,
+            "firmware_options": self.firmware_options(stock_info),
+            "kinds": sorted({r.recipe.kind for r in visible}),
+            "catalogue": self.catalogue(),
             "hidden": len(rows) - len(visible),
             "rows": [{
                 "id": r.recipe.id,
@@ -65,10 +68,61 @@ class App:
                 "clash": r.clash,
                 "verified": r.recipe.verified,
                 "watch": bool(r.recipe.watch_url),
+                "stock": "stock" in {h.lower() for h in r.recipe.hosts},
                 "hosts": r.recipe.hosts,
+                "stars": r.stars,
+                "pushed": r.pushed,
                 "device_action": r.recipe.device_action,
             } for r in visible],
         }
+
+    def catalogue(self) -> list[dict]:
+        """Everything known for this card's device family, installable or not."""
+        stats = {}
+        try:
+            import json as _json
+
+            from .source import CACHE as _CACHE
+
+            stats = _json.loads((_CACHE / "stats.json").read_text())
+        except (OSError, ValueError):
+            pass
+        out = []
+        for recipe in self.registry:
+            if recipe.is_reference or "mpc-sample" not in recipe.devices:
+                continue
+            out.append({
+                "id": recipe.id,
+                "name": recipe.name,
+                "kind": recipe.kind,
+                "verified": recipe.verified,
+                "paid": recipe.paid,
+                "stock": "stock" in {h.lower() for h in recipe.hosts},
+                "hosts": recipe.hosts,
+                "firmware": [str(f) for f in recipe.firmware],
+                "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),
+                "pushed": stats.get(recipe.repo, {}).get("pushed"),
+                "summary": (recipe.summary or "")[:140],
+                "watch": bool(recipe.watch_url),
+            })
+        out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
+        return out
+
+    def firmware_options(self, stock_info: dict | None) -> list[str]:
+        from .source import version_key
+
+        seen: set[str] = set()
+        for recipe in self.registry:
+            for req in recipe.firmware:
+                if req.version.count(".") >= 2:
+                    seen.add(req.version)
+        if stock_info and stock_info.get("version"):
+            version = stock_info["version"]
+            if version.count(".") >= 2:
+                seen.add(version)
+        if self.card.firmware:
+            seen.add(self.card.firmware)
+        return sorted(seen, key=version_key, reverse=True)
 
     def sync(self, ids: list[str], dry_run: bool = False) -> dict:
         with self._lock:
