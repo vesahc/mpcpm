@@ -9,11 +9,12 @@ source:
   repo: pxcm/SampleBoot
   asset: '^SampleBoot-.*\.zip$'
 requires:
-  firmware: ["1.3.0.12"]
+  firmware: ["1.3.0.12", "1.4.0.8"]
 notes: >-
-  Tested by its author on 1.3.0.12 only, and it occupies the whole autorun/ tree,
-  so it cannot share a card with a system that installs its own autorun.
-  Layout verified from release 1.0.6: <archive>/autorun/ → card autorun/.
+  Firmware 1.4 needs SampleBoot 1.0.5 or later; earlier builds cannot draw the
+  menu on a 1.4.0.8 unit. Layout verified from 1.0.6: <archive>/autorun/ → card
+  autorun/. Systems live in autorun/mods/<name>/ and take their menu name from
+  the first line of a sampleboot.txt inside the folder.
 install:
   - mode: tree
     from: '*/autorun'

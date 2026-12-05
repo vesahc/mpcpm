@@ -10,16 +10,18 @@ made for a different stock firmware. That is a package manager's job.
 ```
 $ mpcpm check
   /Volumes/SAMPLER64
-  firmware 1.4.0.8   launcher mpselector   registry 6 recipes
+  firmware 1.4.0.8   launcher mpselector   registry 96 recipes
 
   GRIDZILLA             new      1.4.0     mpselector and gridzilla both claim 'autorun.sh' (blocks install)
   MPCTRACKER            new      0.1.1     not installed (1 path claim(s))
+  SampleBoot            new      1.0.6     mpselector and sampleboot both claim 'autorun' (blocks install)
+  SampQOL OS            new      0.5.1     not installed (1 path claim(s))
   Melodee               current  0.12.0    up to date
   MP Selector           current  1.3.0     up to date
-  SampQOL OS            review   0.5.1     recipe not verified against a real release yet
-  SampleBoot            held     1.0.6     built for 1.3.0.12; card is on 1.4.0.8
 
-  1 ready · 3 held · nothing removed without --force
+  2 ready · 2 held · nothing removed without --force
+
+  90 draft recipe(s) not shown — 'mpcpm recipes --drafts', 'mpcpm check --all'
 ```
 
 ## Why this exists
@@ -29,18 +31,20 @@ that the release is a 1.3.0.12 build you cannot run, or that it wants the same
 `autorun.sh` your launcher already owns. Every awkward answer in this scene is a
 dependency question in disguise:
 
-- **Firmware gate.** ArpeggiGator and SampQOL patch the 1.3 stock app and cannot
-  run on 1.4.0.8. SampleBoot is tested on 1.3.0.12 only. MP Selector is for
-  1.4.0.8. A recipe declares what it was built for; the card declares what it is;
-  anything else is *held*, not installed.
+- **Firmware gate, with a floor.** Not just "does this support 1.4.0.8" but "does
+  *this release* support 1.4.0.8". Melodee runs on 1.4.0.8 from 0.8.0, SampQOL
+  from 0.5.0, SampleBoot needs its own 1.0.5. A recipe declares
+  `1.4.0.8 (v0.8.0+)`, the card declares what it is, and anything short of that is
+  *held* with the reason on one line.
 - **Path claims.** `autorun/`, `autorun.sh` and `firmware/` can only have one
   owner. Two launchers, or a launcher plus a root-level OS, is an impossible card
   and is refused before a byte is written.
-- **Hosted installs.** Under MP Selector a system is not a root takeover, it is a
-  folder inside `firmware/`. Same archive, different destination — decided from
-  what is actually on the card.
-- **User data.** MPCTRACKER keeps songs in `tracker/`. It gets created once and
-  never overwritten.
+- **Hosted installs.** The same archive lands somewhere different depending on
+  what is on the card: under MP Selector a system becomes `firmware/<id>/`, under
+  SampleBoot it becomes `autorun/mods/<Name>/` *plus* a `sampleboot.txt` naming
+  the menu entry. With no launcher, the same archive takes the card root.
+- **User data.** MPCTRACKER keeps songs in `tracker/`. Created once, never
+  overwritten.
 
 ## Install
 
@@ -54,25 +58,42 @@ pip install -e .
 ```sh
 mpcpm card init --card /Volumes/SAMPLER64 --firmware 1.4.0.8   # once per card
 mpcpm check                                                    # what is there, what could be
-mpcpm plan                                                     # the exact releases and their size
+mpcpm plan                                                     # exact releases, sizes, checksums
 mpcpm sync --only melodee                                      # download, verify, install
 mpcpm sync                                                     # everything safe
 mpcpm remove mpctracker                                        # only files we installed
 mpcpm lock                                                     # mpcpm.lock.json
+mpcpm import                                                   # draft recipes from the catalogue
 ```
 
 `--firmware` is the stock firmware the card is running (SHIFT + PAD 8 → Dev
-Enhancements shows it). It is a deliberate one-time declaration: guessing it from
-a directory listing would be exactly the mistake this tool exists to prevent.
+Enhancements). It is a deliberate one-time declaration: guessing it from a
+directory listing is the mistake this tool exists to prevent.
 
 Nothing is deleted. Replaced files are copied to `.mpcpm/backup/<package>/<version>/`
 first, and the installed set is recorded in `.mpcpm/state.json` on the card.
 
-## Recipe format
+Releases are cached on disk for 15 minutes (`MPCPM_CACHE_TTL`). When the GitHub
+REST API is rate limited, the tool falls back to the releases Atom feed plus the
+release page's asset list — both unauthenticated and unmetered — so `check` and
+`sync` keep working without a token. Set `GITHUB_TOKEN` to raise the 60/hour
+ceiling anyway.
 
-One YAML file per project in `registry/`. `status: verified` means the archive
-layout has been inspected and the install paths match; `draft` recipes are shown
-but never installed.
+## Registry
+
+96 recipes: six verified by hand, 90 drafts generated from the
+[samplemods.com](https://samplemods.com/) community catalogue
+([`2wenty2wo/samplemods`](https://github.com/2wenty2wo/samplemods)). The catalogue
+knows the repo and the firmware matrix for ~128 projects; it does not know what
+each archive looks like inside, so imports land as drafts with no install steps
+until someone inspects a release and writes them.
+
+```sh
+mpcpm recipes --drafts      # the work queue
+mpcpm check --all           # include drafts in the card view
+```
+
+Recipe shape (`verified` installs; `draft` is shown and refused):
 
 ```yaml
 id: melodee
@@ -85,10 +106,17 @@ source:
   asset: '^Melodee-MPC-Sample-.*\.zip$'
   sha256_asset: '\.sha256$'  # use the author's own checksum file when published
 requires:
-  firmware: ["1.3.0.12", "1.4.0.8"]
+  firmware:
+    - "1.3.0.12"
+    - version: "1.4.0.8"
+      min: "0.8.0"           # needs Melodee 0.8.0+ on this stock firmware
 hosted:                      # where it goes when a launcher owns the card root
   mpselector:
     base: 'firmware/{id}'
+  sampleboot:
+    base: 'autorun/mods/{name}'
+    write:
+      sampleboot.txt: '{name} {version}'
 install:
   - mode: file
     from: 'autorun.sh'
@@ -100,24 +128,24 @@ install:
     claims: ["autorun"]
 ```
 
-`from` is a glob against archive paths (`*/WaveGrid` handles both
-`WaveGrid/…` and `PROJECT-1.0/WaveGrid/…`). `claims` are card-relative paths the
-package owns; identical claims across two packages is a conflict.
+Step modes: `tree` (a directory out of the archive), `file` (one file), `text`
+(write a template, `{name}`/`{version}` substituted), `touch` (empty marker, e.g.
+`sampleboot.inplace`). `from` is a glob against archive paths — `*/WaveGrid`
+matches both `WaveGrid/…` and `PROJECT-1.0/WaveGrid/…`. `claims` are card-relative
+paths the package owns; identical claims across two packages is a conflict.
 
 ## Known gaps
 
-- **SampleBoot hosting.** SampleBoot wants `autorun/mods/<name>/` plus a
-  `sampleboot.txt` naming file. Not implemented, so under SampleBoot a root-level
-  system is reported as a clash rather than installed into the menu. This is the
-  biggest missing feature.
+- **Extra root folders.** Some systems ship a top-level data folder alongside
+  their autorun payload that must sit at the card root (MPC Simple's
+  `MPC-Simple`). Not modelled yet, so those recipes stay drafts.
 - **Firmware detection.** Manual declaration only. SampleBoot ships
   `autorun/sampleboot/firmware.txt`, a map of stock-app hashes to versions
-  (`473fb726… 1.4.0.8`) — a card-side check is possible when someone with every
-  firmware build to hand can test it.
-- **In-app updaters.** Melodee updates itself, except under SampleBoot. The
-  manager does not disable or coordinate with that yet.
-- **Windows card paths** and a GUI. The CLI is the engine; the menu bar app is
-  a thin layer over `check`/`sync`.
+  (`473fb726… 1.4.0.8`), which would allow a card-side check.
+- **In-app updaters.** Melodee and some others update themselves; the manager
+  replaces folders rather than coordinating with them.
+- **Windows card paths** and a GUI. The CLI is the engine; a menu bar app is a
+  thin layer over `check`/`sync`.
 
 ## Tests
 
@@ -125,5 +153,7 @@ package owns; identical claims across two packages is a conflict.
 python -m pytest tests -q
 ```
 
-13 tests, no network: archive layout parsing, hosted remaps, the firmware gate,
-user-data preservation, symlink refusal, conflict detection, version ordering.
+19 tests, no network: archive layout parsing (including archives with no
+directory entries), hosted remaps and generated name files, the firmware gate
+including per-release floors, user-data preservation, symlink refusal, conflict
+detection, version ordering, catalogue import.

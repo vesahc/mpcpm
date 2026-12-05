@@ -9,10 +9,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import install, resolve
+from . import catalog, install, resolve
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
-from .source import GitHub, SourceError, download
+from .source import CACHE, GitHub, SourceError, download
 
 TTY = sys.stdout.isatty()
 
@@ -77,7 +77,8 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
         else:
             ver = row.installed or (row.latest or "")
         ver = ver.ljust(20)
-        print(f"  {name}  {c(label.ljust(8), code)} {ver} {c(row.reason, DIM)}")
+        reason = row.reason if len(row.reason) <= 96 else row.reason[:93].rstrip() + "…"
+        print(f"  {name}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}")
     print()
 
     updates = sum(1 for r in rows if r.actionable and not r.clash)
@@ -96,6 +97,15 @@ def cmd_check(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
     rows = resolve.evaluate_all(registry, card, GitHub())
+    hidden = 0
+    if not args.all:
+        keep = []
+        for row in rows:
+            if not row.recipe.verified and not row.installed:
+                hidden += 1
+                continue
+            keep.append(row)
+        rows = keep
     # Surface a clash on the row that would cause it, before anything is written.
     for row in rows:
         if row.actionable:
@@ -110,6 +120,9 @@ def cmd_check(args) -> int:
         } for r in rows], indent=2))
         return 0
     render(rows, card, registry)
+    if hidden:
+        print(c(f"  {hidden} draft recipe(s) not shown — 'mpcpm recipes --drafts', "
+                f"'mpcpm check --all'", DIM))
     for problem in resolve.conflicts(rows, card):
         print(c(f"  clash: {problem}", RED))
     if any(r.state == resolve.ERROR for r in rows):
@@ -223,7 +236,7 @@ def cmd_lock(args) -> int:
             "sha256": entry["sha256"],
             "repo": recipe.repo if recipe else None,
             "asset": recipe.asset if recipe else None,
-            "firmware": recipe.firmware if recipe else [],
+            "firmware": [str(f) for f in recipe.firmware] if recipe else [],
             "claims": sorted(recipe.claims_for(card.detect_launcher())) if recipe else [],
             "installed_at": datetime.fromtimestamp(entry["installed_at"]).isoformat(timespec="seconds"),
         }
@@ -268,13 +281,41 @@ def cmd_card(args) -> int:
     return 0
 
 
+def cmd_import(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    root = Path(args.catalog).expanduser() if args.catalog else catalog.clone_catalog(
+        CACHE / "samplemods")
+    entries = catalog.load_catalog(root)
+    out = Path(args.out) if args.out else registry.root / "drafts"
+    result = catalog.write_drafts(
+        entries,
+        out,
+        only={x.strip() for x in args.only.split(",")} if args.only else None,
+        force=args.force,
+        existing_ids={r.id for r in registry},
+    )
+    print(f"  catalogue {root} — {result['total']} entries with a GitHub repo")
+    print(f"  {len(result['written'])} draft(s) written to {out}")
+    if result["skipped_existing"]:
+        print(c(f"  {len(result['skipped_existing'])} already have a recipe "
+                f"(kept; --force overwrites)", DIM))
+    print(c("  drafts carry repo and firmware from the catalogue but no install steps:"
+            " download a release, inspect the layout, then promote the recipe to"
+            " 'verified'.", DIM))
+    return 0
+
+
 def cmd_recipes(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     for r in registry:
+        if args.drafts and r.verified:
+            continue
         flag = "" if r.verified else c("  [draft]", YELLOW)
-        print(f"  {r.id.ljust(14)} {r.kind.ljust(8)} {', '.join(r.firmware) or 'any':<18} "
-              f"{r.name}{flag}")
-    print(c(f"\n  {len(registry)} recipes from {registry.root}", DIM))
+        fw = ", ".join(str(f) for f in r.firmware) or "any"
+        print(f"  {r.id.ljust(14)} {r.kind.ljust(8)} {fw:<26} {r.name}{flag}")
+    verified = sum(1 for r in registry if r.verified)
+    print(c(f"\n  {verified} verified, {len(registry) - verified} draft "
+            f"— {registry.root}", DIM))
     return 0
 
 
@@ -287,6 +328,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("check", help="what a card has, and what it could have")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--all", action="store_true", help="include unattached draft recipes")
     s.set_defaults(func=cmd_check)
 
     s = sub.add_parser("plan", help="show the releases that would be installed")
@@ -311,11 +353,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_card)
 
     s = sub.add_parser("recipes", help="list the registry")
+    s.add_argument("--drafts", action="store_true", help="only drafts awaiting layout work")
     s.set_defaults(func=cmd_recipes)
 
     s = sub.add_parser("remove", help="remove only the files we installed")
     s.add_argument("id")
     s.set_defaults(func=cmd_remove)
+
+    s = sub.add_parser("import", help="import draft recipes from the samplemods catalogue")
+    s.add_argument("--catalog", help="path to a samplemods checkout (cloned if omitted)")
+    s.add_argument("--out", help="output directory (default: <registry>/drafts)")
+    s.add_argument("--only", help="comma separated catalogue ids")
+    s.add_argument("--force", action="store_true", help="overwrite existing drafts")
+    s.set_defaults(func=cmd_import)
     return p
 
 

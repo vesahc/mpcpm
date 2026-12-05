@@ -1,20 +1,36 @@
 id: sampqol
 name: SampQOL OS
 kind: os
-status: draft
-summary: Quality-of-life mod for the stock 1.3 app — the canonical "breaks on 1.4" case.
+status: verified
+summary: Quality-of-life OS — 16 drum tracks, sequencing, stem separation, Knob FX on 1.4.
 homepage: https://github.com/snarebes/SampQOL-OS
 source:
   type: github
   repo: snarebes/SampQOL-OS
-  asset: '\.zip$'
+  asset: '^SampQOL-OS-.*\.zip$'
+  sha256_asset: '^SHA256SUMS\.txt$'
 requires:
-  firmware: ["1.3.0.12"]
+  # 1.3.0.12 always; one card works on both from 0.5.0 onwards.
+  firmware:
+    - "1.3.0.12"
+    - version: "1.4.0.8"
+      min: "0.5.0"
 notes: >-
-  Patches the 1.3 stock application, so it cannot run on 1.4.0.8 at all.
-  Kept as a draft because the archive layout has not been inspected yet;
-  the manager shows it, explains the gate, and refuses to install it.
+  Layout verified from 0.5.1: <archive>/autorun.sh plus <archive>/autorun/, and it
+  checks its own autorun.sh, so under a launcher both files must stay together —
+  which the hosting rule does.
+hosted:
+  mpselector:
+    base: 'firmware/{id}'
+  sampleboot:
+    base: 'autorun/mods/{name}'
+    write:
+      sampleboot.txt: '{name} {version}'
 install:
+  - mode: file
+    from: '*/autorun.sh'
+    to: 'autorun.sh'
+    claims: ["autorun.sh"]
   - mode: tree
     from: '*/autorun'
     to: 'autorun'

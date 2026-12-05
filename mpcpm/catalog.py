@@ -1,0 +1,151 @@
+"""Import draft recipes from the samplemods.com community catalog.
+
+The catalog (github.com/2wenty2wo/samplemods) already knows, for 128 projects,
+the repo, the stock firmwares each one supports, and the minimum release that
+gained that support. It does not know what the archive looks like inside — that
+is the part a human has to verify — so everything imported lands as a draft with
+no install steps.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+CATALOG_REPO = "2wenty2wo/samplemods"
+KIND_BY_DIR = {
+    "apps": "os",
+    "mods": "mod",
+    "games": "mod",
+    "plugins": "mod",
+    "knob-fx": "mod",
+    "tools": "tool",
+}
+_FW = re.compile(r"^([0-9][0-9.]*?)\s*(?:\(\s*(?:v)?([0-9][0-9.]*)\+\s*\))?$")
+
+
+class CatalogError(Exception):
+    pass
+
+
+@dataclass
+class Entry:
+    id: str
+    name: str
+    kind: str
+    repo: str
+    firmware: list[dict] = field(default_factory=list)
+    description: str = ""
+    website: str = ""
+    tags: list[str] = field(default_factory=list)
+
+
+def parse_firmware_string(text: str) -> list[dict]:
+    """'1.3.0.12, 1.4.0.8 (v0.8.0+)' → [{version: 1.3.0.12}, {version: 1.4.0.8, min: 0.8.0}]"""
+    out: list[dict] = []
+    for chunk in str(text or "").split(","):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        m = _FW.match(chunk)
+        if not m:
+            continue
+        version, minimum = m.group(1).rstrip("."), m.group(2)
+        out.append({"version": version, "min": minimum} if minimum else {"version": version})
+    return out
+
+
+def clone_catalog(dest: Path) -> Path:
+    if (dest / "data").is_dir():
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        subprocess.run(
+            ["git", "clone", "--depth", "1", f"https://github.com/{CATALOG_REPO}.git", str(dest)],
+            check=True, capture_output=True, timeout=180,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        raise CatalogError(f"could not clone {CATALOG_REPO}: {exc}") from None
+    return dest
+
+
+def load_catalog(root: Path) -> list[Entry]:
+    data = root / "data"
+    if not data.is_dir():
+        raise CatalogError(f"{root} does not look like a samplemods checkout (no data/)")
+    entries: list[Entry] = []
+    for path in sorted(data.glob("*/*/*.yaml")):
+        bucket = path.parts[-3]
+        if bucket not in KIND_BY_DIR:
+            continue
+        raw = yaml.safe_load(path.read_text()) or {}
+        repo = raw.get("repo")
+        if not repo or "/" not in str(repo):
+            continue
+        kind = KIND_BY_DIR[bucket]
+        tags = [str(t) for t in raw.get("tags") or []]
+        if kind == "tool" and {"boot-menu", "launcher"} & set(tags):
+            kind = "launcher"
+        entries.append(Entry(
+            id=path.parent.name,
+            name=raw.get("name") or path.parent.name,
+            kind=kind,
+            repo=str(repo),
+            firmware=parse_firmware_string(raw.get("firmware") or ""),
+            description=(raw.get("description") or "").strip().replace("\n", " "),
+            website=raw.get("website") or "",
+            tags=tags,
+        ))
+    return entries
+
+
+def to_recipe(entry: Entry) -> dict:
+    firmware = entry.firmware or []
+    doc = {
+        "id": entry.id,
+        "name": entry.name,
+        "kind": entry.kind,
+        "status": "draft",
+        "summary": entry.description[:160] or f"{entry.name} for the MPC Sample.",
+        "catalog": f"https://samplemods.com ({CATALOG_REPO})",
+        "source": {"type": "github", "repo": entry.repo, "asset": r"\.zip$"},
+        "requires": {"firmware": firmware} if firmware else {"firmware": []},
+        "notes": (
+            "Imported from the samplemods catalogue. Firmware and repo come from the "
+            "catalogue; the archive layout has not been inspected, so there are no "
+            "install steps and this cannot be installed until someone verifies them "
+            "(see registry/*.yaml for the shape)."
+        ),
+    }
+    if entry.website:
+        doc["homepage"] = entry.website
+    return doc
+
+
+def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = None,
+                 force: bool = False, existing_ids: set[str] | None = None) -> dict:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    existing_ids = existing_ids or set()
+    written, kept, no_repo = [], [], []
+    for entry in entries:
+        if only and entry.id not in only:
+            continue
+        if not entry.repo:
+            no_repo.append(entry.id)
+            continue
+        target = out_dir / f"{entry.id}.yaml"
+        if entry.id in existing_ids and not force:
+            kept.append(entry.id)
+            continue
+        if target.exists() and not force:
+            kept.append(entry.id)
+            continue
+        target.write_text(yaml.safe_dump(to_recipe(entry), sort_keys=False,
+                                         width=100, allow_unicode=True))
+        written.append(entry.id)
+    return {"written": written, "skipped_existing": kept, "no_repo": no_repo,
+            "total": len(entries)}

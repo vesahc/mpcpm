@@ -12,8 +12,10 @@ source:
 requires:
   firmware: ["1.4.0.8"]
 notes: >-
-  The 1.4 autorun entry point is the root autorun.sh, which execs autorun/autorun.sh.
-  Installing this takes over the card root; systems then live under firmware/.
+  The 1.4 autorun entry point is the root autorun.sh, which execs
+  autorun/autorun.sh, so this takes over the card root; systems then live under
+  firmware/. Some catalogue covers (SampQOL, GRIDZILLA) need 1.3 — a property of
+  those systems, not of the selector.
 install:
   - mode: file
     from: 'SD Card Files/autorun.sh'

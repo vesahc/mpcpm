@@ -10,15 +10,26 @@ source:
   asset: '^Melodee-MPC-Sample-.*\.zip$'
   sha256_asset: '\.sha256$'
 requires:
-  firmware: ["1.3.0.12", "1.4.0.8"]
+  # Support for each stock firmware arrived mid-series, so the minimum release is
+  # part of the requirement: 0.6.6 was the first 1.4.0.7 build, 0.8.0 the first
+  # 1.4.0.8 build.
+  firmware:
+    - "1.3.0.12"
+    - version: "1.4.0.7"
+      min: "0.6.6"
+    - version: "1.4.0.8"
+      min: "0.8.0"
 notes: >-
-  Claims the root autorun.sh AND autorun/, so it is an alternative to a launcher,
-  not an addition. Under a launcher it must go in that launcher's own folder
-  (SampleBoot: autorun/mods/<name>/), which is why Melodee's in-app updater stops
-  working when SampleBoot is installed.
+  At the card root it claims autorun.sh and autorun/, so it is an alternative to
+  a launcher rather than an addition. Under a launcher it lives in that
+  launcher's folder, which is why its own in-app updater stops working there.
 hosted:
   mpselector:
     base: 'firmware/{id}'
+  sampleboot:
+    base: 'autorun/mods/{name}'
+    write:
+      sampleboot.txt: '{name} {version}'
 install:
   - mode: file
     from: 'autorun.sh'

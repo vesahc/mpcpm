@@ -37,12 +37,26 @@ def _is_symlink(info: zipfile.ZipInfo) -> bool:
     return (info.external_attr >> 16) & 0o170000 == 0o120000
 
 
-def plan(recipe: Recipe, archive: Path, card: Card) -> list[Change]:
+def _render(template: str, recipe: Recipe, version: str) -> str:
+    return template.replace("{name}", recipe.name).replace("{version}", version or "")
+
+
+def plan(recipe: Recipe, archive: Path, card: Card, version: str = "") -> list[Change]:
     changes: list[Change] = []
     with zipfile.ZipFile(archive) as zf:
         names = zf.namelist()
         for step in recipe.steps_for(card.detect_launcher()):
-            if step.mode == "tree":
+            if step.mode == "text":
+                target = step.dst
+                _safe(target)
+                body = _render(step.content, recipe, version)
+                action = "replace" if card.has(target) else "add"
+                changes.append(Change(action, target, len(body.encode())))
+            elif step.mode == "touch":
+                target = step.dst
+                _safe(target)
+                changes.append(Change("skip" if card.has(target) else "add", target))
+            elif step.mode == "tree":
                 prefix, entries = tree_entries(names, step.src)
                 if not entries:
                     changes.append(Change("add", step.dst.rstrip("/") + "/"))
@@ -77,7 +91,7 @@ def plan(recipe: Recipe, archive: Path, card: Card) -> list[Change]:
 
 def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
           source_url: str | None = None, backup: bool = True) -> dict:
-    changes = plan(recipe, archive, card)
+    changes = plan(recipe, archive, card, version)
     files: list[str] = []
 
     # 1. Back up anything we are about to replace, so a bad build is one copy away.
@@ -97,7 +111,18 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
     with zipfile.ZipFile(archive) as zf:
         names = zf.namelist()
         for step in recipe.steps_for(card.detect_launcher()):
-            if step.mode == "tree":
+            if step.mode == "text":
+                target = card.root / step.dst
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(_render(step.content, recipe, version) + "\n")
+                files.append(str(target.relative_to(card.root)))
+            elif step.mode == "touch":
+                target = card.root / step.dst
+                if not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text("")
+                    files.append(str(target.relative_to(card.root)))
+            elif step.mode == "tree":
                 prefix, entries = tree_entries(names, step.src)
                 if any(card.has(p) for p in step.skip_if_exists):
                     continue

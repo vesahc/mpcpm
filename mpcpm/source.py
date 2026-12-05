@@ -1,4 +1,10 @@
-"""Where releases come from: GitHub, cached locally, hash-verified."""
+"""Where releases come from: GitHub, cached locally, hash-verified.
+
+Three layers of politeness, because this is polled rather than run once:
+an on-disk release cache with a TTL, proper rate-limit errors instead of raw
+httpx exceptions, and an Atom fallback that still reports the newest tag when
+the REST API is exhausted (the feed is not rate limited).
+"""
 
 from __future__ import annotations
 
@@ -6,13 +12,17 @@ import hashlib
 import json
 import os
 import re
+import time
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 
 API = "https://api.github.com"
+WEB = "https://github.com"
 CACHE = Path(os.environ.get("MPCPM_CACHE", Path.home() / ".cache" / "mpcpm"))
+DEFAULT_TTL = int(os.environ.get("MPCPM_CACHE_TTL", "900"))
 
 
 class SourceError(Exception):
@@ -52,17 +62,41 @@ class Release:
     version: str
     assets: list[Asset]
     published: str | None = None
+    degraded: bool = False  # version known from the Atom feed, assets unknown
+
+    def as_cache(self) -> dict:
+        return {
+            "at": time.time(),
+            "tag": self.tag,
+            "version": self.version,
+            "published": self.published,
+            "degraded": self.degraded,
+            "assets": [{"name": a.name, "url": a.url, "size": a.size} for a in self.assets],
+        }
+
+    @classmethod
+    def from_cache(cls, repo: str, hit: dict) -> "Release":
+        return cls(
+            repo=repo,
+            tag=hit["tag"],
+            version=hit["version"],
+            published=hit.get("published"),
+            degraded=hit.get("degraded", False),
+            assets=[Asset(a["name"], a["url"], a["size"]) for a in hit.get("assets", [])],
+        )
 
 
 class GitHub:
-    def __init__(self, token: str | None = None, timeout: float = 30.0):
+    def __init__(self, token: str | None = None, timeout: float = 30.0, ttl: int | None = None):
         self.token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
         self.timeout = timeout
+        self.ttl = DEFAULT_TTL if ttl is None else ttl
         headers = {"Accept": "application/vnd.github+json", "User-Agent": "mpcpm/0.1"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         self._headers = headers
 
+    # ---- HTTP ---------------------------------------------------------
     def _get(self, url: str) -> httpx.Response:
         try:
             r = httpx.get(url, headers=self._headers, timeout=self.timeout, follow_redirects=True)
@@ -70,12 +104,53 @@ class GitHub:
             raise SourceError(f"{url}: {exc}") from None
         if r.status_code == 404:
             raise SourceError(f"{url}: not found")
-        if r.status_code == 403 and "rate limit" in r.text.lower():
-            raise SourceError("GitHub rate limit hit — set GITHUB_TOKEN")
-        r.raise_for_status()
+        if r.status_code in (403, 429) and (
+                "rate limit" in r.text.lower() or r.status_code == 429):
+            raise SourceError("GitHub rate limit hit — set GITHUB_TOKEN, or wait for the hourly reset")
+        if r.status_code >= 400:
+            raise SourceError(f"{url}: HTTP {r.status_code}")
         return r
 
-    def latest_release(self, repo: str) -> Release:
+    # ---- release cache -------------------------------------------------
+    @property
+    def _cache_path(self) -> Path:
+        return CACHE / "releases.json"
+
+    def _cache_read(self) -> dict:
+        try:
+            return json.loads(self._cache_path.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def _cache_write(self, data: dict) -> None:
+        try:
+            self._cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._cache_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
+            tmp.replace(self._cache_path)
+        except OSError:
+            pass
+
+    # ---- releases ------------------------------------------------------
+    def latest_release(self, repo: str, refresh: bool = False) -> Release:
+        cache = self._cache_read()
+        hit = cache.get(repo)
+        if hit and not refresh and not hit.get("degraded") and \
+                time.time() - hit.get("at", 0) < self.ttl:
+            return Release.from_cache(repo, hit)
+
+        try:
+            release = self._api_release(repo)
+        except SourceError as exc:
+            if "rate limit" not in str(exc).lower():
+                raise
+            release = self._atom_release(repo)
+
+        cache[repo] = release.as_cache()
+        self._cache_write(cache)
+        return release
+
+    def _api_release(self, repo: str) -> Release:
         data = self._get(f"{API}/repos/{repo}/releases?per_page=5").json()
         if not data:
             raise SourceError(f"{repo}: no releases published")
@@ -91,7 +166,52 @@ class GitHub:
             published=rel.get("published_at"),
         )
 
+    def _atom_release(self, repo: str) -> Release:
+        """Newest tag from the releases feed — no quota, no asset list.
+
+        The feed's <title> is the release *name* ("SampleBoot 1.0.6 Firmware 1.4 …"),
+        so the tag has to come from the link href, not the title.
+        """
+        text = self._get(f"{WEB}/{repo}/releases.atom").text
+        root = ET.fromstring(text)
+        ns = {"a": "http://www.w3.org/2005/Atom"}
+        entry = root.find("a:entry", ns)
+        if entry is None:
+            raise SourceError(f"{repo}: no releases in feed")
+        link = entry.find("a:link", ns)
+        href = link.get("href", "") if link is not None else ""
+        tag = href.rsplit("/tag/", 1)[-1] if "/tag/" in href else ""
+        if not tag:
+            tag = (entry.findtext("a:title", default="", namespaces=ns) or "").strip()
+        updated = entry.findtext("a:updated", default=None, namespaces=ns)
+        release = Release(repo=repo, tag=tag, version=normalize_version(tag),
+                          assets=[], published=updated, degraded=True)
+        # The release page's asset list is served from an unauthenticated endpoint
+        # that is not rate limited, so degraded mode can still resolve downloads.
+        release.assets = self._assets_from_page(repo, tag)
+        release.degraded = not release.assets
+        return release
+
+    def _assets_from_page(self, repo: str, tag: str) -> list[Asset]:
+        try:
+            html = self._get(f"{WEB}/{repo}/releases/expanded_assets/{tag}").text
+        except SourceError:
+            return []
+        from urllib.parse import unquote
+
+        seen: dict[str, Asset] = {}
+        for path in re.findall(r'href="(/[^"]+?/releases/download/[^"]+)"', html):
+            url = WEB + path
+            name = unquote(path.rsplit("/", 1)[-1])
+            seen.setdefault(name, Asset(name=name, url=url, size=0))
+        return list(seen.values())
+
     def pick_asset(self, release: Release, pattern: str) -> Asset:
+        if release.degraded:
+            raise SourceError(
+                f"{release.repo}: only the version is known (API rate limited); "
+                f"set GITHUB_TOKEN to resolve {release.tag}'s assets"
+            )
         hits = [a for a in release.assets if re.search(pattern, a.name)]
         if not hits:
             raise SourceError(
@@ -102,7 +222,7 @@ class GitHub:
 
     def published_sha256(self, release: Release, pattern: str | None, asset: Asset) -> str | None:
         """Read the author's own checksum file when they publish one."""
-        if not pattern:
+        if not pattern or release.degraded:
             return None
         hits = [a for a in release.assets if re.search(pattern, a.name)]
         if not hits:

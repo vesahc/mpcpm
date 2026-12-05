@@ -15,8 +15,9 @@ device_action: >-
   prompt, then restart. The installer deletes its own root autorun.sh afterwards.
 notes: >-
   Ships an automatic-startup installer, so on the first boot it owns the root
-  autorun.sh that a launcher such as MP Selector also wants. Verified against
-  1.4.0: archive holds GRIDZILLA-1.4/WaveGrid/ plus autorun.sh, no directory entries.
+  autorun.sh that a launcher also wants — a root install by design, not a hosted
+  one. Firmware 1.3 builds live in the sibling repo ZootedandRebooted/GRIDZILLA.
+  Archive holds GRIDZILLA-1.4/WaveGrid/ plus autorun.sh, with no directory entries.
 install:
   - mode: tree
     from: '*/WaveGrid'

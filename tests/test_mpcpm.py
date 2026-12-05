@@ -196,3 +196,95 @@ def test_versions_compare_numerically():
     assert compare_versions("0.12.0", "0.9.0") > 0
     assert compare_versions("1.0.6", "1.0.10") < 0
     assert compare_versions("1.4.0", "1.4.0") == 0
+
+
+# ------------------------------------------------ per-firmware minimum release
+def test_gate_breaks_on_minimum_release_not_just_firmware(tmp_path, card):
+    recipe = write_recipe(tmp_path, firmware='{version: "1.4.0.8", min: "0.8.0"}')
+
+    old = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "0.7.0"}))
+    assert old.state == resolve.HELD
+    assert "0.8.0+" in old.reason
+
+    new = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "0.12.0"}))
+    assert new.state == resolve.NEW
+
+
+# ------------------------------------------------ launcher hosting
+def test_sampleboot_hosting_renames_into_the_menu(tmp_path, card):
+    # Hosting is keyed off what is actually on the card, so the launcher must be there.
+    (card.root / "autorun/sampleboot").mkdir(parents=True)
+    (card.root / "autorun/sampleboot/sampleboot.sh").write_text("")
+    recipe = write_recipe(
+        tmp_path,
+        steps=["  - {mode: file, from: 'autorun.sh', to: 'autorun.sh', claims: ['autorun.sh']}",
+               "  - {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}"],
+        extra=("hosted:\n  sampleboot:\n    base: 'autorun/mods/{name}'\n"
+               "    write:\n      sampleboot.txt: '{name} {version}'\n"),
+    )
+    steps = recipe.steps_for("sampleboot")
+    assert [s.dst for s in steps] == [
+        f"autorun/mods/Thing/autorun.sh",
+        f"autorun/mods/Thing/autorun",
+        f"autorun/mods/Thing/sampleboot.txt",
+    ]
+    assert recipe.claims_for("sampleboot") == {"autorun/mods/Thing"}
+
+    archive = make_zip(tmp_path / "r.zip", {
+        "autorun.sh": b"#!/bin/sh\n",
+        "autorun/autorun.json": b"{}",
+    })
+    install.apply(recipe, archive, "sha", card, "2.1")
+    name_file = card.root / "autorun/mods/Thing/sampleboot.txt"
+    assert name_file.read_text().strip() == "Thing 2.1"
+    assert (card.root / "autorun/mods/Thing/autorun/autorun.json").exists()
+    assert not (card.root / "autorun.sh").exists()
+
+
+def test_inplace_marker_is_created_once(tmp_path, card):
+    (card.root / "autorun/sampleboot").mkdir(parents=True)
+    (card.root / "autorun/sampleboot/sampleboot.sh").write_text("")
+    recipe = write_recipe(
+        tmp_path,
+        steps=["  - {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}"],
+        extra="hosted:\n  sampleboot:\n    base: 'autorun/mods/{id}'\n    inplace: true\n",
+    )
+    archive = make_zip(tmp_path / "r.zip", {"autorun/a.sh": b"x"})
+    install.apply(recipe, archive, "sha", card, "1.0")
+    marker = card.root / "autorun/mods/thing/sampleboot.inplace"
+    assert marker.exists() and marker.stat().st_size == 0
+
+
+# ------------------------------------------------ catalogue import
+def test_catalogue_firmware_string_is_parsed():
+    from mpcpm.catalog import parse_firmware_string
+
+    assert parse_firmware_string("1.3.0.12, 1.4.0.8 (v0.8.0+)") == [
+        {"version": "1.3.0.12"}, {"version": "1.4.0.8", "min": "0.8.0"}]
+    assert parse_firmware_string("") == []
+    assert parse_firmware_string("1.4.0.8") == [{"version": "1.4.0.8"}]
+
+
+def test_catalogue_entry_becomes_a_draft_with_no_install_steps():
+    from mpcpm.catalog import Entry, to_recipe
+
+    doc = to_recipe(Entry(id="x", name="X", kind="mod", repo="a/b",
+                          firmware=[{"version": "1.4.0.8", "min": "0.2.0"}]))
+    assert doc["status"] == "draft"
+    assert "install" not in doc
+    assert doc["requires"]["firmware"] == [{"version": "1.4.0.8", "min": "0.2.0"}]
+
+
+def test_draft_recipes_load_but_refuse_to_install(tmp_path, card):
+    from mpcpm.catalog import Entry, to_recipe
+    import yaml as _yaml
+
+    doc = to_recipe(Entry(id="ghost", name="Ghost", kind="mod", repo="a/ghost",
+                          firmware=[{"version": "1.4.0.8"}]))
+    path = tmp_path / "ghost.yaml"
+    path.write_text(_yaml.safe_dump(doc))
+    recipe = Recipe.load(path)
+    assert recipe.install == []
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/ghost": "1.0"}))
+    assert row.state == resolve.REVIEW
+

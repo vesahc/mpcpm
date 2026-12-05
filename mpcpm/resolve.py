@@ -48,6 +48,13 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
     installed_version = installed["version"] if installed else None
     firmware = card.firmware
 
+    # A draft has no install steps and can never be installed, so it is not worth
+    # a GitHub request — with a 96-recipe registry that is the difference between
+    # 6 API calls and hitting the hourly limit.
+    if not recipe.verified:
+        return Row(recipe, State.REVIEW, installed_version, None,
+                   "draft — no install steps yet, layout needs verifying")
+
     try:
         release = github.latest_release(recipe.repo)
         latest = release.version
@@ -62,16 +69,12 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
         row.reason = "card firmware unknown — run 'mpcpm card init --firmware X'"
         return row
 
-    # 2. Recipe trust. An unverified layout is never installed automatically.
-    if not recipe.verified:
-        row.state = State.REVIEW
-        row.reason = "recipe not verified against a real release yet"
-        return row
-
-    # 3. Firmware gate — the whole point.
-    if not recipe.matches_firmware(firmware):
+    # 2. Firmware gate — the whole point. Gated on the release that would be
+    # installed, because support can arrive mid-series (Melodee 0.8.0+ for 1.4.0.8).
+    ok, why = recipe.check_firmware(firmware, latest)
+    if not ok:
         row.state = State.HELD
-        row.reason = f"built for {', '.join(recipe.firmware)}; card is on {firmware}"
+        row.reason = why
         return row
 
     # 4. Version comparison.
@@ -81,7 +84,7 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
         return row
     if compare_versions(latest, installed_version) > 0:
         row.state = State.UPDATE
-        row.reason = recipe.notes or "newer release available"
+        row.reason = "newer release available"
         return row
     if compare_versions(latest, installed_version) == 0:
         row.state = State.CURRENT

@@ -9,8 +9,10 @@ from pathlib import Path
 
 import yaml
 
+from .source import compare_versions
+
 KINDS = {"launcher", "os", "mod", "tool"}
-MODES = {"tree", "file"}
+MODES = {"tree", "file", "text", "touch"}
 
 
 class RegistryError(Exception):
@@ -20,25 +22,60 @@ class RegistryError(Exception):
 @dataclass
 class Step:
     mode: str
-    src: str
     dst: str
+    src: str = ""
     claims: list[str] = field(default_factory=list)
     skip_if_exists: list[str] = field(default_factory=list)
+    content: str = ""
 
     @classmethod
     def parse(cls, raw: dict, rid: str) -> "Step":
         if "mode" not in raw or raw["mode"] not in MODES:
             raise RegistryError(f"{rid}: install step needs mode in {sorted(MODES)}")
-        for key in ("from", "to"):
-            if key not in raw:
-                raise RegistryError(f"{rid}: install step needs '{key}'")
+        if "to" not in raw:
+            raise RegistryError(f"{rid}: install step needs 'to'")
+        mode = raw["mode"]
+        if mode in ("tree", "file") and "from" not in raw:
+            raise RegistryError(f"{rid}: step '{raw['to']}' needs 'from'")
+        if mode == "text" and "content" not in raw:
+            raise RegistryError(f"{rid}: text step '{raw['to']}' needs 'content'")
         return cls(
-            mode=raw["mode"],
-            src=raw["from"],
+            mode=mode,
+            src=raw.get("from", ""),
             dst=raw["to"],
             claims=list(raw.get("claims") or []),
             skip_if_exists=list(raw.get("skip_if_exists") or []),
+            content=raw.get("content", ""),
         )
+
+
+@dataclass
+class FirmwareReq:
+    version: str
+    min_release: str | None = None
+
+    def __str__(self) -> str:
+        return f"{self.version} (v{self.min_release}+)" if self.min_release else self.version
+
+
+def parse_firmware(raw) -> list[FirmwareReq]:
+    """Accept a plain list of versions, or per-version minimum releases.
+
+    `1.4.0.8 (v0.8.0+)` is a real requirement: Melodee only supports 1.4.0.8 from
+    its own 0.8.0 onwards, so the stock-firmware gate alone is not enough.
+    """
+    out: list[FirmwareReq] = []
+    for item in raw or []:
+        if isinstance(item, str):
+            out.append(FirmwareReq(item.strip()))
+        elif isinstance(item, dict):
+            version = item.get("version") or item.get("firmware")
+            if not version:
+                raise RegistryError(f"firmware entry {item!r} has no version")
+            out.append(FirmwareReq(str(version), item.get("min") or item.get("min_release")))
+        else:
+            raise RegistryError(f"unusable firmware entry {item!r}")
+    return out
 
 
 @dataclass
@@ -51,7 +88,7 @@ class Recipe:
     repo: str
     asset: str
     sha256_asset: str | None
-    firmware: list[str]
+    firmware: list[FirmwareReq]
     install: list[Step]
     hosted: dict[str, dict] = field(default_factory=dict)
     device_action: str | None = None
@@ -70,25 +107,57 @@ class Recipe:
             out.update(step.claims)
         return out
 
+    # ---- firmware gate ------------------------------------------------
+    def requirement_for(self, firmware: str) -> FirmwareReq | None:
+        return next((r for r in self.firmware if r.version == firmware), None)
+
+    def check_firmware(self, firmware: str | None,
+                       release_version: str | None = None) -> tuple[bool, str]:
+        if firmware is None:
+            return False, "card firmware unknown — run 'mpcpm card init --firmware X'"
+        req = self.requirement_for(firmware)
+        if req is None:
+            allowed = ", ".join(str(r) for r in self.firmware) or "nothing"
+            return False, f"built for {allowed}; card is on {firmware}"
+        if req.min_release and release_version and compare_versions(
+                release_version, req.min_release) < 0:
+            return False, (f"needs {self.id} {req.min_release}+ on firmware {firmware};"
+                           f" latest release is {release_version}")
+        return True, ""
+
+    def matches_firmware(self, firmware: str | None, release_version: str | None = None) -> bool:
+        return self.check_firmware(firmware, release_version)[0]
+
+    # ---- install layout ----------------------------------------------
     def steps_for(self, launcher: str | None) -> list[Step]:
         """Install steps for this card, remapped when a launcher hosts the system.
 
-        Under MP Selector a system is not a root-level takeover: it is a folder
-        inside firmware/ owned by the selector. Same archive, different target.
+        Under MP Selector a system is not a root takeover: it is a folder inside
+        firmware/ owned by the selector. Under SampleBoot it is a folder in
+        autorun/mods/ that additionally needs a name file for the menu entry.
         """
         if not launcher or launcher not in self.hosted:
             return self.install
-        base = str(self.hosted[launcher]["base"]).format(id=self.id)
-        return [
+
+        spec = self.hosted[launcher]
+        base = str(spec["base"]).format(id=self.id, name=self.name)
+        steps = [
             Step(
                 mode=s.mode,
                 src=s.src,
                 dst=f"{base}/{s.dst}".rstrip("/"),
                 claims=[base],
                 skip_if_exists=[f"{base}/{p}" for p in s.skip_if_exists],
+                content=s.content,
             )
             for s in self.install
         ]
+        for rel, template in (spec.get("write") or {}).items():
+            steps.append(Step(mode="text", dst=f"{base}/{rel}", claims=[base],
+                              content=str(template)))
+        if spec.get("inplace"):
+            steps.append(Step(mode="touch", dst=f"{base}/sampleboot.inplace", claims=[base]))
+        return steps
 
     def claims_for(self, launcher: str | None) -> set[str]:
         out: set[str] = set()
@@ -96,19 +165,18 @@ class Recipe:
             out.update(step.claims)
         return out
 
+    @property
+    def hosts_on(self) -> list[str]:
+        return sorted(self.hosted)
 
-    def matches_firmware(self, firmware: str | None) -> bool:
-        if firmware is None:
-            return False
-        return firmware in self.firmware
-
+    # ---- loading ------------------------------------------------------
     @classmethod
     def load(cls, path: Path) -> "Recipe":
         raw = yaml.safe_load(path.read_text())
         if not isinstance(raw, dict):
             raise RegistryError(f"{path.name}: not a mapping")
         rid = raw.get("id") or path.stem
-        missing = [k for k in ("name", "kind", "source", "requires", "install") if k not in raw]
+        missing = [k for k in ("name", "kind", "source", "requires") if k not in raw]
         if missing:
             raise RegistryError(f"{rid}: missing {', '.join(missing)}")
         if raw["kind"] not in KINDS:
@@ -118,22 +186,25 @@ class Recipe:
             raise RegistryError(f"{rid}: only github sources are supported for now")
         if "repo" not in source or "asset" not in source:
             raise RegistryError(f"{rid}: source needs repo and asset")
-        steps = [Step.parse(s, rid) for s in raw["install"]]
-        if not steps:
-            raise RegistryError(f"{rid}: no install steps")
+
+        status = raw.get("status", "draft")
+        steps = [Step.parse(s, rid) for s in raw.get("install") or []]
+        if not steps and status == "verified":
+            raise RegistryError(f"{rid}: verified recipes need at least one install step")
         for s in steps:
             if not s.claims:
                 raise RegistryError(f"{rid}: step '{s.dst}' declares no claims")
+
         return cls(
             id=rid,
             name=raw["name"],
             kind=raw["kind"],
             summary=raw.get("summary", ""),
-            status=raw.get("status", "draft"),
+            status=status,
             repo=source["repo"],
             asset=source["asset"],
             sha256_asset=source.get("sha256_asset"),
-            firmware=list(raw["requires"].get("firmware") or []),
+            firmware=parse_firmware((raw["requires"] or {}).get("firmware")),
             install=steps,
             hosted=raw.get("hosted") or {},
             device_action=raw.get("device_action"),
@@ -154,18 +225,21 @@ class Registry:
         if not root.is_dir():
             raise RegistryError(f"no registry at {root}")
         recipes: dict[str, Recipe] = {}
-        for path in sorted(root.glob("*.yaml")):
+        for path in sorted(root.rglob("*.yaml")):
             recipe = Recipe.load(path)
             if recipe.id in recipes:
-                raise RegistryError(f"duplicate recipe id {recipe.id}")
+                raise RegistryError(f"duplicate recipe id {recipe.id} ({path.name})")
             recipes[recipe.id] = recipe
         return cls(recipes, root)
 
     def __iter__(self):
         return iter(sorted(self._recipes.values(), key=lambda r: (r.kind, r.name.lower())))
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._recipes)
+
+    def __contains__(self, rid: str) -> bool:
+        return rid in self._recipes
 
     def get(self, rid: str) -> Recipe:
         try:
@@ -176,12 +250,14 @@ class Registry:
     def path_for(self, rid: str) -> Path:
         return self.root / f"{rid}.yaml"
 
+    def drafts(self) -> list[Recipe]:
+        return [r for r in self if not r.verified]
+
 
 def default_registry_dir() -> Path:
     env = os.environ.get("MPCPM_REGISTRY")
     if env:
         return Path(env).expanduser()
-    # repo checkout: ../registry relative to this package
     here = Path(__file__).resolve().parent
     checkout = here.parent / "registry"
     if checkout.is_dir():
