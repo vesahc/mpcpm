@@ -431,6 +431,24 @@ def test_watched_manual_item_tracks_its_page(tmp_path, card, monkeypatch):
     assert "page last changed 0.16.0" in moved.reason
 
 
+# ------------------------------------------------ stock firmware monitor
+def test_stock_firmware_parse_and_relation():
+    from mpcpm import stock
+
+    html = ('<script>{"mpc-sample":{"name":"MPC Sample","fw":"1.4.0"},'
+            '"force":{"name":"Force","fw":"3.10.1"}}</script>')
+    models = stock.parse(html)
+    assert models["mpc-sample"].version == "1.4.0"
+    assert models["force"].name == "Force"
+
+    # A card on 1.4.0.8 is on the 1.4.0 series the source publishes.
+    assert stock.series("1.4.0.8") == "1.4.0"
+    assert stock.relation("1.4.0.8", "1.4.0") == "current"
+    assert stock.relation("1.3.0.12", "1.4.0") == "newer available"
+    assert stock.relation(None, "1.4.0") == "unknown"
+
+
+
 
 
 

@@ -9,7 +9,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import catalog, compat, install, resolve
+from . import catalog, compat, install, resolve, stock
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
 from .source import CACHE, GitHub, SourceError, download, sha256_file, watch_token
@@ -94,6 +94,28 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
 
 
 # ---------------------------------------------------------------- commands
+def suggest_firmware(registry, card) -> tuple[str | None, str]:
+    """Best effort when no firmware is recorded: what do installed packages imply?
+
+    The card carries no stock-version stamp (the only such tables live in the
+    launchers and are read on the device), so this is inference, not detection.
+    """
+    present = set(card.installed)
+    launcher = card.detect_launcher()
+    if launcher:
+        present.add(launcher)
+    candidates: set[str] = set()
+    for rid in present:
+        if rid in registry:
+            versions = [f.version for f in registry.get(rid).firmware]
+            if len(versions) == 1:
+                candidates.add(versions[0])
+    if len(candidates) == 1:
+        version = candidates.pop()
+        return version, f"everything installed only runs on {version}"
+    return None, ""
+
+
 def cmd_check(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
@@ -121,6 +143,11 @@ def cmd_check(args) -> int:
         } for r in rows], indent=2))
         return 0
     render(rows, card, registry)
+    if card.firmware is None:
+        guess, why = suggest_firmware(registry, card)
+        if guess:
+            print(c(f"  firmware not recorded — {why}; if that is right: "
+                    f"'mpcpm --card {card.root} card set-firmware {guess}'", YELLOW))
     if hidden:
         print(c(f"  {hidden} draft/reference recipe(s) not shown — 'mpcpm recipes --drafts', "
                 f"'mpcpm check --all'", DIM))
@@ -398,6 +425,39 @@ def cmd_compat(args) -> int:
     return 0
 
 
+def cmd_stock(args) -> int:
+    """What Akai's newest stock firmware is, and how the card compares."""
+    models = stock.fetch(args.source) if args.source else stock.fetch()
+    if args.json:
+        print(json.dumps({k: vars(v) for k, v in models.items()}, indent=2))
+        return 0
+
+    card_fw = None
+    if args.card or os.environ.get("MPCPM_CARD"):
+        try:
+            card_fw = pick_card(args).firmware
+        except CardError:
+            card_fw = None
+
+    order = ["mpc-sample"] + sorted(k for k in models if k != "mpc-sample")
+    for slug in order:
+        if slug not in models:
+            continue
+        if not args.all and slug != "mpc-sample":
+            continue
+        m = models[slug]
+        line = f"  {m.name.ljust(20)} newest {m.version.ljust(10)}"
+        if slug == "mpc-sample" and card_fw:
+            rel = stock.relation(card_fw, m.version)
+            line += f" card {card_fw.ljust(10)} {rel}"
+        print(line.rstrip())
+    if "mpc-sample" not in models:
+        print(c("  no MPC Sample entry in the source", YELLOW))
+    if not args.all:
+        print(c("  (--all for every model the source lists)", DIM))
+    return 0
+
+
 def cmd_recipes(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     shown = 0
@@ -509,6 +569,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--device", help="reader's device family (default: any)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_compat)
+
+    s = sub.add_parser("stock", help="newest official (Akai) firmware, per model")
+    s.add_argument("--all", action="store_true", help="every model the source lists")
+    s.add_argument("--source", help="override the firmware page URL")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_stock)
     return p
 
 

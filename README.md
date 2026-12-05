@@ -66,6 +66,7 @@ mpcpm lock                                                     # mpcpm.lock.json
 mpcpm import                                                   # draft recipes from the catalogue
 mpcpm recipes --paid                                           # paid / pay-what-you-want only
 mpcpm recipes --host melodee                                   # plug-ins that run inside Melodee
+mpcpm stock                                                    # newest Akai firmware, per model
 ```
 
 `--firmware` is the stock firmware the card is running (SHIFT + PAD 8 → Dev
@@ -181,6 +182,30 @@ the *same* download under two names (1000 vs 2500); OS3 is a separate branch, no
 a newer OS2XL; OS128XL is only for machines with the 240×128 screen fitted; and
 everything paid installs from the free 3.17 base. `hardware:` carries the
 non-detectable requirements (screen upgrades) so the answer stays in data.
+
+## Stock firmware
+
+`mpcpm stock` reads the newest official firmware per model and, given a card,
+says how it compares:
+
+```
+$ mpcpm --card /Volumes/SAMPLER64 stock
+  MPC Sample           newest 1.4.0      card 1.3.0.12   newer available
+```
+
+The source is mpcfirmware.com's firmware page, which embeds a machine-readable
+map (`{"name":"MPC Sample","fw":"1.4.0"}`). Akai's own download page is
+JS-rendered and only covers the MPC 3 line, not the Sample, so it is useless for
+this. Versions compare by series: a card on `1.4.0.8` counts as the published
+`1.4.0`.
+
+**On detecting the installed stock version:** the card carries no stamp for it.
+The only version tables in the ecosystem — `autorun/sampleboot/firmware.txt` and
+MP Selector's `launch.sh` hash check — are read *on the device*, not written to
+the card, so a PC cannot see what the MPC is running. `check` therefore warns when
+no firmware is recorded and infers one when everything installed only runs on a
+single version ("everything installed only runs on 1.4.0.8"), leaving the
+confirmation to you.
 
 ## Known gaps
 
