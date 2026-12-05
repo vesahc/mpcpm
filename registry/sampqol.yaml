@@ -2,6 +2,7 @@ id: sampqol
 name: SampQOL OS
 kind: os
 status: verified
+catalog_id: sampqol-os
 summary: Quality-of-life OS — 16 drum tracks, sequencing, stem separation, Knob FX on 1.4.
 homepage: https://github.com/snarebes/SampQOL-OS
 source:

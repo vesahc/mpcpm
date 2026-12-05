@@ -2,6 +2,7 @@ id: mpctracker
 name: MPCTRACKER
 kind: mod
 status: verified
+catalog_id: mpc-sample-tracker
 summary: A .MOD/.XM tracker driven from the pads, run from the card.
 homepage: https://github.com/jeffwebb-to/mpc-sample-tracker
 source:

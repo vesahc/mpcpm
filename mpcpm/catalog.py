@@ -42,6 +42,9 @@ class Entry:
     description: str = ""
     website: str = ""
     tags: list[str] = field(default_factory=list)
+    hosts: list[str] = field(default_factory=list)
+    runs_on: list[str] = field(default_factory=list)
+    price: str | None = None
 
 
 def parse_firmware_string(text: str) -> list[dict]:
@@ -84,8 +87,8 @@ def load_catalog(root: Path) -> list[Entry]:
             continue
         raw = yaml.safe_load(path.read_text()) or {}
         repo = raw.get("repo")
-        if not repo or "/" not in str(repo):
-            continue
+        if repo and "/" not in str(repo):
+            repo = None
         kind = KIND_BY_DIR[bucket]
         tags = [str(t) for t in raw.get("tags") or []]
         if kind == "tool" and {"boot-menu", "launcher"} & set(tags):
@@ -94,11 +97,14 @@ def load_catalog(root: Path) -> list[Entry]:
             id=path.parent.name,
             name=raw.get("name") or path.parent.name,
             kind=kind,
-            repo=str(repo),
+            repo=str(repo or ""),
             firmware=parse_firmware_string(raw.get("firmware") or ""),
             description=(raw.get("description") or "").strip().replace("\n", " "),
             website=raw.get("website") or "",
             tags=tags,
+            hosts=[str(h) for h in raw.get("hosts") or []],
+            runs_on=[str(r) for r in raw.get("runs_on") or ["device"]],
+            price=(str(raw["price"]) if raw.get("price") is not None else None),
         ))
     return entries
 
@@ -112,15 +118,24 @@ def to_recipe(entry: Entry) -> dict:
         "status": "draft",
         "summary": entry.description[:160] or f"{entry.name} for the MPC Sample.",
         "catalog": f"https://samplemods.com ({CATALOG_REPO})",
-        "source": {"type": "github", "repo": entry.repo, "asset": r"\.zip$"},
+        "catalog_id": entry.id,
+        "device": "mpc-sample",
+        "runs_on": entry.runs_on or ["device"],
+        "source": ({"type": "github", "repo": entry.repo, "asset": r"\.zip$"}
+                   if entry.repo else {"type": "manual"}),
         "requires": {"firmware": firmware} if firmware else {"firmware": []},
         "notes": (
             "Imported from the samplemods catalogue. Firmware and repo come from the "
             "catalogue; the archive layout has not been inspected, so there are no "
             "install steps and this cannot be installed until someone verifies them "
             "(see registry/*.yaml for the shape)."
+            + ("" if entry.repo else " No public releases: get it from the maker's page.")
         ),
     }
+    if entry.hosts:
+        doc["hosts"] = entry.hosts
+    if entry.price:
+        doc["price"] = entry.price
     if entry.website:
         doc["homepage"] = entry.website
     return doc
@@ -134,13 +149,11 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
     for entry in entries:
         if only and entry.id not in only:
             continue
-        if not entry.repo:
-            no_repo.append(entry.id)
-            continue
-        target = out_dir / f"{entry.id}.yaml"
-        if entry.id in existing_ids and not force:
+        if entry.id in existing_ids:
+            # A verified (or hand-written) recipe always wins over the catalogue.
             kept.append(entry.id)
             continue
+        target = out_dir / f"{entry.id}.yaml"
         if target.exists() and not force:
             kept.append(entry.id)
             continue

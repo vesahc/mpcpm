@@ -2,6 +2,7 @@ id: gridzilla
 name: GRIDZILLA
 kind: os
 status: verified
+catalog_id: gridzilla
 summary: Song-making app with arranger, mixer, instruments and nine effects.
 homepage: https://github.com/ZootedandRebooted/GRIDZILLA-1.4
 source:

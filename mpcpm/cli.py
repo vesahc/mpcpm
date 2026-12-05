@@ -77,8 +77,9 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
         else:
             ver = row.installed or (row.latest or "")
         ver = ver.ljust(20)
+        paid = c(" $", YELLOW) if row.recipe.paid else ""
         reason = row.reason if len(row.reason) <= 96 else row.reason[:93].rstrip() + "…"
-        print(f"  {name}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}")
+        print(f"  {name}{paid}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}")
     print()
 
     updates = sum(1 for r in rows if r.actionable and not r.clash)
@@ -287,14 +288,18 @@ def cmd_import(args) -> int:
         CACHE / "samplemods")
     entries = catalog.load_catalog(root)
     out = Path(args.out) if args.out else registry.root / "drafts"
+    # A verified recipe owns its catalogue entry under either name.
+    claimed = {r.id for r in registry if r.verified}
+    claimed |= {r.catalog_id for r in registry if r.verified and r.catalog_id}
     result = catalog.write_drafts(
         entries,
         out,
         only={x.strip() for x in args.only.split(",")} if args.only else None,
         force=args.force,
-        existing_ids={r.id for r in registry},
+        existing_ids=claimed,
     )
-    print(f"  catalogue {root} — {result['total']} entries with a GitHub repo")
+    print(f"  catalogue {root} — {result['total']} entries "
+          f"({len([e for e in entries if e.repo])} with a GitHub repo)")
     print(f"  {len(result['written'])} draft(s) written to {out}")
     if result["skipped_existing"]:
         print(c(f"  {len(result['skipped_existing'])} already have a recipe "
@@ -307,15 +312,34 @@ def cmd_import(args) -> int:
 
 def cmd_recipes(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
+    shown = 0
     for r in registry:
         if args.drafts and r.verified:
             continue
+        if args.paid and not r.paid:
+            continue
+        if args.free and r.paid:
+            continue
+        if args.kind and r.kind != args.kind:
+            continue
+        if args.host:
+            wanted = args.host.lower()
+            names = {h.lower() for h in r.hosts} | {r.id.lower()}
+            names |= {resolve.HOST_ALIASES.get(n, n) for n in list(names)}
+            if wanted not in names:
+                continue
+        shown += 1
         flag = "" if r.verified else c("  [draft]", YELLOW)
         fw = ", ".join(str(f) for f in r.firmware) or "any"
-        print(f"  {r.id.ljust(14)} {r.kind.ljust(8)} {fw:<26} {r.name}{flag}")
+        if len(fw) > 24:
+            fw = fw[:23] + "…"
+        host = "".join(c(f"  in {','.join(r.hosts)}", DIM) if r.hosts else "")
+        paid = c("  $", YELLOW) if r.paid else ""
+        print(f"  {r.id.ljust(22)} {r.kind.ljust(8)} {fw:<24} {r.name}{paid}{flag}{host}")
     verified = sum(1 for r in registry if r.verified)
-    print(c(f"\n  {verified} verified, {len(registry) - verified} draft "
-            f"— {registry.root}", DIM))
+    total = len(registry)
+    filtered = "" if shown == total else f" ({shown} shown)"
+    print(c(f"\n  {verified} verified, {total - verified} draft — {registry.root}{filtered}", DIM))
     return 0
 
 
@@ -354,6 +378,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("recipes", help="list the registry")
     s.add_argument("--drafts", action="store_true", help="only drafts awaiting layout work")
+    s.add_argument("--paid", action="store_true", help="only paid or pay-what-you-want items")
+    s.add_argument("--free", action="store_true", help="only free items")
+    s.add_argument("--host", help="only items that run inside this software (melodee, mpselector…)")
+    s.add_argument("--kind", choices=["launcher", "os", "mod", "tool"])
     s.set_defaults(func=cmd_recipes)
 
     s = sub.add_parser("remove", help="remove only the files we installed")

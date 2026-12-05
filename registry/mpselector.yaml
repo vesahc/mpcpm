@@ -2,6 +2,7 @@ id: mpselector
 name: MP Selector
 kind: launcher
 status: verified
+catalog_id: mpselector
 summary: Cover-flow launcher — flashes nothing, boots any system you drop in firmware/.
 homepage: https://github.com/fomoPhil/mpselector
 source:

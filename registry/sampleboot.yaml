@@ -2,6 +2,7 @@ id: sampleboot
 name: SampleBoot
 kind: launcher
 status: verified
+catalog_id: sampleboot
 summary: Boot menu — keep several systems on one card and pick one at power-on.
 homepage: https://github.com/pxcm/SampleBoot
 source:

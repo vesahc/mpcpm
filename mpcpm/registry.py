@@ -95,10 +95,26 @@ class Recipe:
     homepage: str | None = None
     notes: str | None = None
     path: Path | None = None
+    # What it runs *inside*, not what it runs on: a CLAP plug-in needs Melodee,
+    # a Knob FX needs the stock app, an OS needs nothing but the card.
+    hosts: list[str] = field(default_factory=list)
+    # Which hardware family. JJOS-era MPCs are a different family entirely.
+    device: str = "mpc-sample"
+    runs_on: list[str] = field(default_factory=lambda: ["device"])
+    price: str | None = None
+    catalog_id: str | None = None
 
     @property
     def verified(self) -> bool:
         return self.status == "verified"
+
+    @property
+    def paid(self) -> bool:
+        return (self.price or "").lower() in ("paid", "pay-what-you-want", "pwyw")
+
+    @property
+    def card_installable(self) -> bool:
+        return "device" in self.runs_on
 
     @property
     def claims(self) -> set[str]:
@@ -181,11 +197,12 @@ class Recipe:
             raise RegistryError(f"{rid}: missing {', '.join(missing)}")
         if raw["kind"] not in KINDS:
             raise RegistryError(f"{rid}: kind must be one of {sorted(KINDS)}")
-        source = raw["source"]
-        if source.get("type") != "github":
-            raise RegistryError(f"{rid}: only github sources are supported for now")
-        if "repo" not in source or "asset" not in source:
-            raise RegistryError(f"{rid}: source needs repo and asset")
+        source = raw.get("source") or {"type": "manual"}
+        stype = source.get("type")
+        if stype not in ("github", "manual"):
+            raise RegistryError(f"{rid}: source type must be github or manual")
+        if stype == "github" and ("repo" not in source or "asset" not in source):
+            raise RegistryError(f"{rid}: github source needs repo and asset")
 
         status = raw.get("status", "draft")
         steps = [Step.parse(s, rid) for s in raw.get("install") or []]
@@ -201,8 +218,8 @@ class Recipe:
             kind=raw["kind"],
             summary=raw.get("summary", ""),
             status=status,
-            repo=source["repo"],
-            asset=source["asset"],
+            repo=source.get("repo", ""),
+            asset=source.get("asset", ""),
             sha256_asset=source.get("sha256_asset"),
             firmware=parse_firmware((raw["requires"] or {}).get("firmware")),
             install=steps,
@@ -211,6 +228,11 @@ class Recipe:
             homepage=raw.get("homepage"),
             notes=raw.get("notes"),
             path=path,
+            hosts=[str(h) for h in raw.get("hosts") or []],
+            device=str(raw.get("device") or "mpc-sample"),
+            runs_on=[str(r) for r in raw.get("runs_on") or ["device"]],
+            price=(str(raw["price"]) if raw.get("price") is not None else None),
+            catalog_id=raw.get("catalog_id"),
         )
 
 

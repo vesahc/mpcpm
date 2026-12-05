@@ -119,6 +119,26 @@ class Card:
     def claims_present(self, claims: set[str]) -> bool:
         return all(self.has(c) for c in claims)
 
+    def hosts_present(self) -> set[str]:
+        """Software on the card that something else can run inside.
+
+        Installed packages count, but so does anything recognised from the
+        filesystem, because a card can arrive with a launcher or an OS the
+        manager never installed.
+        """
+        present = set(self.installed)
+        launcher = self.detect_launcher()
+        if launcher:
+            present.add(launcher)
+        for marker, host in (
+            ("firmware/melodee", "melodee"),
+            ("autorun/mods/Melodee", "melodee"),
+            ("firmware/sampqol", "sampqol"),
+        ):
+            if self.has(marker):
+                present.add(host)
+        return present
+
 
 def find_mounted_cards(base: Path | None = None) -> list[Path]:
     """Best-effort: mounted volumes that look like an MPC Sample card."""

@@ -288,3 +288,33 @@ def test_draft_recipes_load_but_refuse_to_install(tmp_path, card):
     row = resolve.evaluate(recipe, card, FakeGitHub({"a/ghost": "1.0"}))
     assert row.state == resolve.REVIEW
 
+
+# ------------------------------------------------ host software and price
+def test_host_gate_needs_the_host_software_on_the_card(tmp_path, card):
+    recipe = write_recipe(tmp_path, extra="hosts: ['melodee-sample']\n")
+    gh = FakeGitHub({"a/b": "1.0"})
+
+    absent = resolve.evaluate(recipe, card, gh)
+    assert absent.state == resolve.HELD
+    assert "runs inside melodee-sample" in absent.reason
+
+    # Melodee on the card, however it got there, satisfies the host requirement.
+    (card.root / "firmware/melodee").mkdir(parents=True)
+    present = resolve.evaluate(recipe, card, gh)
+    assert present.state == resolve.NEW
+
+
+def test_desktop_only_items_are_not_card_installs(tmp_path, card):
+    recipe = write_recipe(tmp_path, extra="runs_on: ['desktop']\n")
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "1.0"}))
+    assert row.state == resolve.REVIEW
+    assert "not an SD-card install" in row.reason
+
+
+def test_paid_and_free_are_distinguishable(tmp_path):
+    paid = write_recipe(tmp_path, id="p", name="P", extra="price: paid\n")
+    pwyw = write_recipe(tmp_path, id="w", name="W", extra="price: pay-what-you-want\n")
+    free = write_recipe(tmp_path, id="f", name="F")
+    assert paid.paid and pwyw.paid and not free.paid
+
+

@@ -2,6 +2,7 @@ id: melodee
 name: Melodee
 kind: os
 status: verified
+catalog_id: melodee-sample
 summary: 16-track groovebox that runs in place of the stock app, from the card.
 homepage: https://github.com/keremimo/melodee-sample
 source:

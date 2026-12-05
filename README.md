@@ -64,6 +64,8 @@ mpcpm sync                                                     # everything safe
 mpcpm remove mpctracker                                        # only files we installed
 mpcpm lock                                                     # mpcpm.lock.json
 mpcpm import                                                   # draft recipes from the catalogue
+mpcpm recipes --paid                                           # paid / pay-what-you-want only
+mpcpm recipes --host melodee                                   # plug-ins that run inside Melodee
 ```
 
 `--firmware` is the stock firmware the card is running (SHIFT + PAD 8 → Dev
@@ -81,12 +83,14 @@ ceiling anyway.
 
 ## Registry
 
-96 recipes: six verified by hand, 90 drafts generated from the
+105 recipes: six verified by hand, 99 drafts generated from the
 [samplemods.com](https://samplemods.com/) community catalogue
 ([`2wenty2wo/samplemods`](https://github.com/2wenty2wo/samplemods)). The catalogue
-knows the repo and the firmware matrix for ~128 projects; it does not know what
-each archive looks like inside, so imports land as drafts with no install steps
-until someone inspects a release and writes them.
+knows the repo, the firmware matrix, what each item runs inside, and whether it is
+free, for 105 MPC Sample projects; it does not know what each archive looks like
+inside, so imports land as drafts with no install steps until someone inspects a
+release and writes them. Entries with no public repo are imported too, as
+`source: manual` — visible, never resolvable.
 
 ```sh
 mpcpm recipes --drafts      # the work queue
@@ -134,8 +138,25 @@ Step modes: `tree` (a directory out of the archive), `file` (one file), `text`
 matches both `WaveGrid/…` and `PROJECT-1.0/WaveGrid/…`. `claims` are card-relative
 paths the package owns; identical claims across two packages is a conflict.
 
+Three more fields answer "will this even run here":
+
+```yaml
+hosts: ["melodee-sample"]   # it runs *inside* this software, so that must be on the card
+runs_on: ["device"]         # device | desktop | browser — desktop tools are never card installs
+price: pay-what-you-want    # free | paid | pay-what-you-want; paid items are tagged $
+device: mpc-sample          # hardware family; JJOS-era MPCs are a different family
+```
+
+`hosts` is a real gate, not a label: a CLAP plug-in that needs Melodee is *held*
+with "runs inside melodee-sample — not on this card" until Melodee is present,
+however it got there.
+
 ## Known gaps
 
+- **JJOS-era MPCs (MPC1000/2500).** A different device family with different
+  mechanics (CF card, ROM/OS update, no SD-boot autorun scene). The registry has a
+  `device:` field for it but no profiles or recipes yet, so `mpcpm` cannot say
+  which JJOS build suits which machine.
 - **Extra root folders.** Some systems ship a top-level data folder alongside
   their autorun payload that must sit at the card root (MPC Simple's
   `MPC-Simple`). Not modelled yet, so those recipes stay drafts.

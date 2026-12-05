@@ -43,6 +43,12 @@ class Row:
         return self.state in (State.UPDATE, State.NEW)
 
 
+# Catalogue ids that mean the same package in this registry.
+HOST_ALIASES = {"melodee-sample": "melodee", "mpselector": "mpselector",
+                "sampleboot": "sampleboot", "sampqol-os": "sampqol",
+                "mpc-sample-tracker": "mpctracker"}
+
+
 def evaluate(recipe: Recipe, card: Card, github) -> Row:
     installed = card.installed.get(recipe.id)
     installed_version = installed["version"] if installed else None
@@ -54,6 +60,16 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
     if not recipe.verified:
         return Row(recipe, State.REVIEW, installed_version, None,
                    "draft — no install steps yet, layout needs verifying")
+
+    # Nothing that runs on a desktop or in a browser belongs on a card.
+    if not recipe.card_installable:
+        return Row(recipe, State.REVIEW, installed_version, None,
+                   f"runs on {', '.join(recipe.runs_on)} — not an SD-card install")
+
+    # Nothing to install from means nothing to resolve.
+    if not recipe.repo:
+        return Row(recipe, State.REVIEW, installed_version, None,
+                   "no public releases to track — listed for reference only")
 
     try:
         release = github.latest_release(recipe.repo)
@@ -76,6 +92,16 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
         row.state = State.HELD
         row.reason = why
         return row
+
+    # 3. Host gate: a plug-in runs inside something, and that something has to be
+    # on the card. This is the "compatible with the MPC software" question.
+    if recipe.hosts:
+        present = card.hosts_present()
+        wanted = {HOST_ALIASES.get(h, h) for h in recipe.hosts}
+        if not (wanted & present):
+            row.state = State.HELD
+            row.reason = f"runs inside {', '.join(recipe.hosts)} — not on this card"
+            return row
 
     # 4. Version comparison.
     if installed_version is None:
