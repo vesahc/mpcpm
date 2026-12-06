@@ -92,7 +92,8 @@ def candidates(registry: Registry, card: Card,
             continue
         entry = card.installed[rid]
         version = entry.get("version") or ""
-        ok, why = recipe.check_firmware(firmware, version or None)
+        ok, why = recipe.check_firmware(firmware, version or None,
+                                        on_card=(firmware == card.firmware))
         if ok:
             continue
         folder = menu_folder(card, rid)
