@@ -452,6 +452,54 @@ def test_stock_firmware_parse_and_relation():
     assert stock.relation(None, "1.4.0") == "unknown"
 
 
+# ------------------------------------------------ emulator hand-off
+def test_emulator_bundle_has_boot_files_and_no_user_data(tmp_path, card):
+    import zipfile
+
+    from mpcpm import emulate
+
+    (card.root / "autorun").mkdir(exist_ok=True)
+    (card.root / "autorun/autorun.sh").write_text("#!/bin/sh\n")
+    (card.root / "firmware/melodee").mkdir(parents=True, exist_ok=True)
+    (card.root / "firmware/melodee/autorun.sh").write_text("x")
+    (card.root / "Samples").mkdir()
+    (card.root / "Samples/kick.wav").write_bytes(b"RIFF")
+
+    paths = emulate.boot_paths(card)
+    assert "autorun" in paths and "firmware" in paths
+    assert "Samples" not in paths and ".mpcpm" not in paths
+
+    bundle, files, size = emulate.build_bundle(card, tmp_path / "bundle.zip")
+    names = zipfile.ZipFile(bundle).namelist()
+    assert "autorun/autorun.sh" in names
+    assert "firmware/melodee/autorun.sh" in names
+    assert not any(n.startswith("Samples/") for n in names)
+    assert files >= 2 and size > 0
+
+
+def test_emulator_preflight_blocks_a_card_with_nothing_to_boot(tmp_path):
+    from mpcpm import emulate
+
+    root = tmp_path / "EMPTY"
+    root.mkdir()
+    empty = Card(root)
+    empty.init("1.4.0.8")
+    check = emulate.preflight(empty)
+    assert check.ok is False
+    assert "no autorun" in check.blockers[0]
+
+
+def test_emulator_preflight_flags_a_1_4_card_against_a_1_3_kit(card):
+    from mpcpm import emulate
+
+    (card.root / "autorun").mkdir(exist_ok=True)
+    check = emulate.preflight(card)  # card fixture is on 1.4.0.8
+    assert check.ok is False
+    assert any("1.3.0" in b for b in check.blockers)
+
+
+
+
 # ------------------------------------------------ local web UI
 def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
     import json

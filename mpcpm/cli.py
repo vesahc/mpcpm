@@ -9,7 +9,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import catalog, compat, install, resolve, stock
+from . import catalog, compat, emulate, install, resolve, stock
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
 from .source import CACHE, GitHub, SourceError, download, sha256_file, watch_token
@@ -467,6 +467,36 @@ def _host_asset(assets):
     return None
 
 
+def cmd_emulate(args) -> int:
+    """Preflight a card for the MPC Sample emulator and bundle its boot files."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    check = emulate.preflight(card)
+
+    print()
+    for line in check.notes:
+        print(f"  {c('·', DIM)} {line}")
+    for line in check.blockers:
+        print(c(f"  ✗ {line}", RED))
+
+    paths = emulate.boot_paths(card)
+    print(f"\n  boot files: {', '.join(paths) or 'none'}")
+
+    if args.dry_run:
+        print(c("  (dry run — no bundle written)", DIM))
+        return 0 if check.ok else 2
+
+    out = Path(args.out) if args.out else (
+        card.root / "_mpcpm" / f"{card.root.name}-emulator.zip")
+    bundle, files, size = emulate.build_bundle(card, out)
+    print(f"  bundle: {bundle} — {files} files, {size / 1e6:.1f} MB")
+    print()
+    for line in emulate.instructions(bundle, card):
+        print(c(f"  {line}", DIM))
+    print()
+    return 0 if check.ok else 2
+
+
 def cmd_stage(args) -> int:
     """Download a computer-side tool's release and carry it on the card."""
     registry = Registry.load(Path(args.registry) if args.registry else None)
@@ -736,6 +766,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("id")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_stage)
+
+    s = sub.add_parser("emulate", help="preflight a card for the emulator and bundle it")
+    s.add_argument("--out", help="where to write the bundle")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(func=cmd_emulate)
     return p
 
 
