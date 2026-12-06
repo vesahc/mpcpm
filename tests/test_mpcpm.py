@@ -457,6 +457,24 @@ def test_card_and_registry_flags_work_on_either_side_of_the_subcommand():
     assert parser.parse_args(["check"]).card is None
 
 
+def test_the_dashboard_says_when_the_catalogue_was_never_imported(tmp_path, card, monkeypatch):
+    """Six recipes in a fresh clone is not six packages in the world."""
+    from mpcpm import server
+    from mpcpm import stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing")
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    hint = app.state()["catalogue_hint"]
+    assert hint and "1 hand-verified" in hint and "mpcpm import" in hint
+
+    # Once drafts have been imported the hint has nothing left to say.
+    (tmp_path / "drafts").mkdir()
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    assert app.state()["catalogue_hint"] is None
+
+
 def test_plan_on_a_bare_card_asks_for_one_menu_instead_of_pairwise_clashes(
         tmp_path, card, monkeypatch, capsys):
     """A bare card made every system look like it collided with both menus."""

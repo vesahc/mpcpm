@@ -85,6 +85,7 @@ class App:
             "firmware_options": self.firmware_options(stock_info),
             "kinds": sorted({r.recipe.kind for r in visible}),
             "catalogue": self.catalogue(),
+            "catalogue_hint": self.catalogue_hint(),
             "trash": self.trash_summary(),
             "hidden": len(rows) - len(visible),
             "rows": [{
@@ -109,6 +110,21 @@ class App:
                 "device_action": r.recipe.device_action,
             } for r in visible],
         }
+
+    def catalogue_hint(self) -> str | None:
+        """Say so when the community catalogue was never imported.
+
+        The repository ships only hand-verified recipes on purpose; the ~130
+        drafts come from `mpcpm import`, which clones the samplemods catalogue.
+        Without this the first run looks like the entire product is six items.
+        """
+        root = self.registry.root
+        if (root / "drafts").is_dir() or (root / "drafts-runmpc").is_dir():
+            return None
+        count = sum(1 for _ in self.registry)
+        return (f"{count} hand-verified packages are here. Run `mpcpm import` to add "
+                f"the community catalogue (about 130 more, unverified, install steps "
+                f"still missing).")
 
     def catalogue(self) -> list[dict]:
         """Everything known for this card's device family, installable or not."""

@@ -57,6 +57,7 @@ pip install -e .
 
 ```sh
 mpcpm card init --card /Volumes/SAMPLER64 --firmware 1.4.0.8   # once per card
+mpcpm import                                                   # the rest of the catalogue (see below)
 mpcpm check                                                    # what is there, what could be
 mpcpm plan                                                     # exact releases, sizes, checksums
 mpcpm sync --only melodee                                      # download, verify, install
@@ -66,11 +67,17 @@ mpcpm trash                                                    # what is sitting
 mpcpm restore mpctracker                                       # put it back
 mpcpm empty-trash --older-than 30                              # or --all, to delete for good
 mpcpm lock                                                     # mpcpm.lock.json
-mpcpm import                                                   # draft recipes from the catalogue
 mpcpm recipes --paid                                           # paid / pay-what-you-want only
 mpcpm recipes --host melodee                                   # plug-ins that run inside Melodee
 mpcpm stock                                                    # newest Akai firmware, per model
 ```
+
+**A fresh clone has six packages, not a catalogue.** Only hand-checked recipes
+are committed; `mpcpm import` clones the [samplemods](https://samplemods.com)
+catalogue and generates ~130 drafts on the spot (gitignored, so they never
+drift). Drafts are listed for reference and cannot be installed until someone
+inspects a release and writes the install steps. `mpcpm serve` says so on the
+page when the import has not been run.
 
 `--firmware` is the stock firmware the card is running (SHIFT + PAD 8 → Dev
 Enhancements). It is a deliberate one-time declaration: guessing it from a
@@ -253,7 +260,7 @@ confirmation to you.
 python -m pytest tests -q
 ```
 
-48 tests, no network: archive layout parsing (including archives with no
+49 tests, no network: archive layout parsing (including archives with no
 directory entries), hosted remaps and generated name files, the firmware gate
 including per-release floors, user-data preservation, symlink refusal, conflict
 detection, version ordering, catalogue import.
