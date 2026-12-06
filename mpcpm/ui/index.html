@@ -126,6 +126,7 @@
     <button id="checktools">Check tools</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
+    <label class="check"><input type="checkbox" id="cardonly"> on my SD card</label>
     <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
     <label class="check"><input type="checkbox" id="instonly"> installed</label>
     <select id="sort">
@@ -162,7 +163,7 @@ const SAVED_UI = (() => {
 })();
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
-    installedOnly: false, dismissedLauncher: false, q: "" },
+    cardOnly: false, installedOnly: false, dismissedLauncher: false, q: "" },
   SAVED_UI);
 function saveUi() {
   try { localStorage.setItem("mpcpm-ui", JSON.stringify(ui)); } catch (e) {}
@@ -180,7 +181,8 @@ const KIND_ORDER = ["os", "launcher", "mod", "plugin", "game", "tool", "dev", "g
 const KIND_RANK = Object.fromEntries(KIND_ORDER.map((k, i) => [k, i]));
 const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
                      launcher: "Menu", tool: "Tool", dev: "Dev", guide: "Guide" };
-const WHERE = { desktop: "on your Mac", browser: "in a browser", docs: "docs", other: "elsewhere" };
+const WHERE = { desktop: "on your computer", browser: "in a browser", docs: "docs",
+                other: "elsewhere" };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -350,9 +352,9 @@ function renderTabs() {
     box.append(b);
   });
   document.getElementById("legend").textContent = ui.view === "catalogue"
-    ? "Kinds say what a thing does. Anything marked “on your Mac”, “in a browser” or "
-      + "“docs” runs on the computer, not the card — this tool only installs to the card. "
-      + "“Stock app” is the maker's claim, not something tested here. "
+    ? "Kinds say what a thing does. “On my SD card” runs on the MPC; “on my computer”, "
+      + "“in a browser” and “docs” run on the machine — this tool only installs to the "
+      + "card. “Stock app” is the maker's claim, not something tested here. "
       + "“Newest update” uses the latest release date where one is known, and the repo's "
       + "last push otherwise."
     : "Card view lists only what is on this card or can be installed on it. "
@@ -361,6 +363,9 @@ function renderTabs() {
   const desk = document.getElementById("deskonly");
   desk.disabled = ui.view !== "catalogue";
   if (desk.disabled) desk.checked = false;
+  const cardcb = document.getElementById("cardonly");
+  cardcb.disabled = ui.view !== "catalogue";
+  if (cardcb.disabled) cardcb.checked = false;
   const inst = document.getElementById("instonly");
   inst.disabled = ui.view !== "card";
   if (inst.disabled) inst.checked = false;
@@ -371,6 +376,7 @@ function catalogueRows() {
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
+  if (ui.cardOnly) rows = rows.filter(r => r.target === "card");
   rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
@@ -427,7 +433,7 @@ function renderCatalogue() {
     } else if (r.hosts && r.hosts.length) {
       right.textContent = "needs " + r.hosts.join(", ");
     } else {
-      right.textContent = "card install";
+      right.textContent = "on your SD card";
     }
     row.append(left, right);
     box.append(row);
@@ -718,7 +724,22 @@ document.getElementById("dry").onclick = () => {
 };
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; saveUi(); render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
-document.getElementById("deskonly").onchange = e => { ui.deskOnly = e.target.checked; saveUi(); render(); };
+document.getElementById("deskonly").onchange = e => {
+  ui.deskOnly = e.target.checked;
+  if (ui.deskOnly) {
+    ui.cardOnly = false;
+    document.getElementById("cardonly").checked = false;
+  }
+  saveUi(); render();
+};
+document.getElementById("cardonly").onchange = e => {
+  ui.cardOnly = e.target.checked;
+  if (ui.cardOnly) {
+    ui.deskOnly = false;
+    document.getElementById("deskonly").checked = false;
+  }
+  saveUi(); render();
+};
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
 
@@ -779,6 +800,8 @@ document.getElementById("sort").value = ui.sort;
 document.getElementById("stockonly").checked = ui.stockOnly;
 document.getElementById("instonly").checked = ui.installedOnly && ui.view === "card";
 document.getElementById("q").value = ui.q || "";
+document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";
+document.getElementById("deskonly").checked = ui.deskOnly && ui.view === "catalogue";
 document.querySelectorAll("#viewswitch button").forEach(
   x => x.classList.toggle("on", x.dataset.view === ui.view));
 
