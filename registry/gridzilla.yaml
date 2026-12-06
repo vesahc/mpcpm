@@ -21,8 +21,12 @@ notes: >-
   one. Firmware 1.3 builds live in the sibling repo ZootedandRebooted/GRIDZILLA.
   Archive holds GRIDZILLA-1.4/WaveGrid/ plus autorun.sh, with no directory entries.
   Hosted under SampleBoot it lands in autorun/mods/GRIDZILLA/ the way SampleBoot
-  1.0.6 documents for releases with a top-level autorun.sh — but nobody has
-  confirmed it starts from the menu, so treat that layout as untested.
+  1.0.6 documents for releases with a top-level autorun.sh, but SampleBoot's
+  author tried GRIDZILLA from the menu and it did not start even with
+  sampleboot.inplace (pxcm/SampleBoot#2, still open) — so that layout is not
+  "untested", it is known not to work yet. Its 1.4 build additionally installs a
+  device-side startup callback and then deletes its own autorun.sh, so it expects
+  to own the card root; nesting it under a menu works against that.
 # SampleBoot 1.0.6: "release folders as they are" — an OS's top-level files go into
 # mods/<name>/, which is exactly this archive's shape. No @boot claim once nested.
 hosted:

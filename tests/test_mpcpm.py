@@ -588,6 +588,29 @@ def test_a_third_party_report_is_data_not_verification(tmp_path, card, monkeypat
     assert row["tested"][0]["by"].startswith("SampleBoot")
 
 
+def test_every_reported_firmware_is_one_the_recipe_claims():
+    """A report about a firmware the recipe does not claim is a recipe bug.
+
+    `tested` says "someone else saw this run"; `requires.firmware` says "this is what
+    we install onto". When they disagree the page shows evidence for a card the tool
+    then refuses, which is how a withdrawn claim creeps back in.
+    """
+    from pathlib import Path
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    offenders = []
+    for recipe in registry:
+        claimed = {f.version for f in recipe.firmware}
+        for entry in recipe.tested:
+            if entry.get("firmware") not in claimed:
+                offenders.append(f"{recipe.id}: tested on {entry.get('firmware')!r}, not claimed")
+            if not entry.get("by") or not entry.get("url"):
+                offenders.append(f"{recipe.id}: a report needs by and url")
+    assert not offenders, offenders
+    # ...and the field is actually in use, not just wired up.
+    assert any(recipe.tested for recipe in registry)
+
+
 def test_the_page_reads_the_checked_in_layout_inventory(tmp_path, card, monkeypatch):
     """CI classifies layouts into registry/layouts.json; the page shows them."""
     import json as _json

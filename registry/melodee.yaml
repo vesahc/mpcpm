@@ -21,6 +21,18 @@ requires:
       min: "0.6.6"
     - version: "1.4.0.8"
       min: "0.8.0"
+# Someone else's hardware, not our install steps. SampleBoot's table is the
+# only cross-system evidence anyone publishes, so cite the row rather than
+# turning it into a firmware claim of our own.
+tested:
+  - by: 'SampleBoot 1.0.6 Works-with table'
+    firmware: '1.3.0.12'
+    note: '0.1.0 – 0.11.0 start from the menu (tested on the menu author''s MPC)'
+    url: 'https://github.com/pxcm/SampleBoot#works-with'
+  - by: 'SampleBoot 1.0.5, fabiomorena''s MPC'
+    firmware: '1.4.0.8'
+    note: '0.10.4 starts from the menu on a real unit'
+    url: 'https://github.com/pxcm/SampleBoot/releases'
 notes: >-
   At the card root it claims autorun.sh and autorun/, so it is an alternative to
   a launcher rather than an addition. Under a launcher it lives in that
