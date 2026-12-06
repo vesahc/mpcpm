@@ -208,29 +208,127 @@ def stranded_by_removing(card: Card, recipe: Recipe) -> list[str]:
             if other != recipe.id and any("/" in c for c in entry.get("claims") or [])]
 
 
-def uninstall(recipe: Recipe, card: Card) -> dict:
-    """Remove only the files we recorded; leave user data alone.
+def uninstall(recipe: Recipe, card: Card, trash: bool = True) -> dict:
+    """Take a package off the card, moving its files to .mpcpm/trash by default.
 
-    A tombstone is kept so the card remembers what was taken off and when — the
-    UI can offer it back instead of pretending it was never there.
+    Deleting is the one irreversible thing this tool can do, so the default is a
+    dated folder on the card that `restore` can pull back from. `trash=False` is
+    for callers that have already made that decision explicit.
     """
     state = card.state()
     entry = state.get("installed", {}).pop(recipe.id, None)
     if not entry:
         raise InstallError(f"{recipe.id} is not installed")
-    for rel in sorted(entry["files"], key=len, reverse=True):
-        path = card.root / rel
-        if path.is_file():
-            path.unlink()
+
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    trash_rel = f".mpcpm/trash/{stamp}-{recipe.id}"
+    trash_root = card.root / trash_rel
+    moved = 0
+    for rel in sorted(entry["files"]):
+        src = card.root / rel
+        if not src.is_file():
+            continue
+        if trash:
+            dest = trash_root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(dest))
+        else:
+            src.unlink()
+        moved += 1
+
+    # Directories the package created and that are now empty.
     for rel in sorted({Path(f).parts[0] for f in entry["files"]}, key=len, reverse=True):
         top = card.root / rel
         if top.is_dir() and not any(top.iterdir()):
             top.rmdir()
+
     state.setdefault("removed", {})[recipe.id] = {
         "version": entry.get("version"),
         "sha256": entry.get("sha256"),
-        "files": len(entry.get("files", [])),
+        "files": moved,
         "removed_at": time.time(),
+        "trash": trash_rel if trash else None,
+        "entry": entry,          # enough to put it back exactly as it was
     }
     card.save_state(state)
     return entry
+
+
+def trashed(card: Card) -> list[dict]:
+    """Tombstones that still have their files in the trash."""
+    out = []
+    for rid, tomb in card.removed.items():
+        rel = tomb.get("trash")
+        if not rel:
+            continue
+        root = card.root / rel
+        size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) if root.is_dir() else 0
+        out.append({"id": rid, "trash": rel, "files": tomb.get("files", 0),
+                    "bytes": size, "removed_at": tomb.get("removed_at", 0),
+                    "version": tomb.get("version")})
+    out.sort(key=lambda r: r["removed_at"], reverse=True)
+    return out
+
+
+def restore(card: Card, key: str) -> dict:
+    """Put a removed package back, from its trash folder, with its old state."""
+    tombs = card.removed
+    match = key if key in tombs else next(
+        (rid for rid, t in tombs.items() if (t.get("trash") or "").endswith(f"-{key}")), None)
+    if not match:
+        raise InstallError(f"nothing removed called '{key}'")
+    tomb = tombs[match]
+    rel = tomb.get("trash")
+    entry = tomb.get("entry")
+    if not rel or not entry:
+        raise InstallError(f"{match} was removed without keeping a copy")
+    root = card.root / rel
+    if not root.is_dir():
+        raise InstallError(f"trash folder for {match} is gone ({rel})")
+
+    restored = 0
+    for file_rel in entry.get("files", []):
+        src = root / file_rel
+        if not src.is_file():
+            continue
+        dest = card.root / file_rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dest))
+        restored += 1
+
+    state = card.state()
+    state["installed"][match] = entry
+    state["removed"].pop(match, None)
+    card.save_state(state)
+    if root.is_dir() and not any(root.iterdir()):
+        root.rmdir()
+    return {"id": match, "restored": restored, "version": entry.get("version")}
+
+
+def empty_trash(card: Card, older_than_days: float | None = None,
+                everything: bool = False) -> dict:
+    """Delete what is in the trash. Without arguments nothing older is required."""
+    cutoff = None
+    if older_than_days is not None:
+        cutoff = time.time() - older_than_days * 86400
+    state = card.state()
+    purged, kept, freed = [], [], 0
+    for rid, tomb in list(state.get("removed", {}).items()):
+        rel = tomb.get("trash")
+        if not rel:
+            continue
+        if not everything and cutoff is not None and (tomb.get("removed_at") or 0) > cutoff:
+            kept.append(rid)
+            continue
+        if not everything and cutoff is None:
+            kept.append(rid)
+            continue
+        root = card.root / rel
+        if root.is_dir():
+            freed += sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+            shutil.rmtree(root, ignore_errors=True)
+        tomb["trash"] = None
+        tomb.pop("entry", None)
+        purged.append(rid)
+    card.save_state(state)
+    return {"purged": purged, "kept": kept, "bytes": freed}

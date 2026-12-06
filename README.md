@@ -62,6 +62,9 @@ mpcpm plan                                                     # exact releases,
 mpcpm sync --only melodee                                      # download, verify, install
 mpcpm sync                                                     # everything safe
 mpcpm remove mpctracker                                        # only files we installed
+mpcpm trash                                                    # what is sitting in the trash
+mpcpm restore mpctracker                                       # put it back
+mpcpm empty-trash --older-than 30                              # or --all, to delete for good
 mpcpm lock                                                     # mpcpm.lock.json
 mpcpm import                                                   # draft recipes from the catalogue
 mpcpm recipes --paid                                           # paid / pay-what-you-want only
@@ -84,6 +87,13 @@ date rather than a content hash.
 
 Nothing is deleted. Replaced files are copied to `.mpcpm/backup/<package>/<version>/`
 first, and the installed set is recorded in `.mpcpm/state.json` on the card.
+
+**Removing is reversible.** `remove` moves the package's files into a dated
+folder — `.mpcpm/trash/<YYYYMMDD-HHMMSS>-<id>/` — and keeps the record needed to
+put them back, so `mpcpm restore <id>` is an undo. `mpcpm trash` lists what is
+there with dates and sizes, `mpcpm empty-trash --older-than 30` or `--all`
+deletes for good, and `--purge` on `remove` skips the trash when you mean it.
+The GUI's Remove button says the same thing in its confirm.
 
 Releases are cached on disk for 15 minutes (`MPCPM_CACHE_TTL`). When the GitHub
 REST API is rate limited, the tool falls back to the releases Atom feed plus the

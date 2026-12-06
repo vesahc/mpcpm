@@ -383,7 +383,8 @@ async function sync(ids, dryRun) {
 
 async function remove(id, name) {
   const ok = confirm(
-    `Remove ${name}?\n\nIts files are deleted from the card. Projects and samples are kept.`);
+    `Remove ${name}?\n\nIts files move to the card's trash (.mpcpm/trash), so it can be ` +
+    `restored with: mpcpm restore ${id}\nProjects and samples are kept.`);
   if (!ok) return;
   try {
     const res = await fetch("/api/remove", {
@@ -393,7 +394,7 @@ async function remove(id, name) {
     const data = await res.json();
     if (data.ok) {
       const n = (data.removed && data.removed.files ? data.removed.files.length : 0);
-      log(`removed ${name} — ${n} files` +
+      log(`removed ${name} — ${n} files moved to the card's trash` +
           (data.stranded && data.stranded.length
             ? `\n   still on the card but will not boot now: ${data.stranded.join(", ")}`
             : "") +

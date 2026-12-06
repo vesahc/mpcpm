@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -321,13 +322,16 @@ def cmd_remove(args) -> int:
         if recipe.id not in card.installed:
             return 0
     stranded = install.stranded_by_removing(card, recipe)
-    entry = install.uninstall(recipe, card)
+    entry = install.uninstall(recipe, card, trash=not args.purge)
     print(f"  removed {recipe.name} {entry['version']} ({len(entry['files'])} files)")
     if stranded:
         print(c(f"  still on the card but will not boot now: {', '.join(stranded)} — "
                 f"reinstall them under a launcher", YELLOW))
-    print(c("  user data outside the installed file list was left alone; the removal "
-            "is remembered so it shows as 'removed', not 'new'", DIM))
+    if args.purge:
+        print(c("  deleted outright (--purge)", DIM))
+    else:
+        print(c(f"  kept in .mpcpm/trash/ — 'mpcpm restore {recipe.id}' undoes this, "
+                f"'mpcpm empty-trash --all' deletes for good", DIM))
     return 0
 
 
@@ -510,6 +514,46 @@ def cmd_emulate(args) -> int:
         print(c(f"  {line}", DIM))
     print()
     return 0 if check.ok else 2
+
+
+def cmd_trash(args) -> int:
+    """What is sitting in the card's trash, and how to get it back."""
+    card = pick_card(args)
+    items = install.trashed(card)
+    if not items:
+        print("  trash is empty")
+        return 0
+    for item in items:
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(item["removed_at"] or 0))
+        print(f"  {item['id'].ljust(22)} {str(item['version'] or '?').ljust(10)} "
+              f"{item['files']:>3} files  {item['bytes'] / 1e6:>6.1f} MB  {when}")
+        print(c(f"  {item['trash']}", DIM))
+    total = sum(i["bytes"] for i in items)
+    print(c(f"\n  {len(items)} in trash, {total / 1e6:.1f} MB — 'mpcpm restore <id>' to "
+            f"put one back, 'mpcpm empty-trash --all' to delete for good", DIM))
+    return 0
+
+
+def cmd_restore(args) -> int:
+    card = pick_card(args)
+    result = install.restore(card, args.key)
+    print(f"  restored {result['id']} {result['version']} — {result['restored']} files")
+    return 0
+
+
+def cmd_empty_trash(args) -> int:
+    card = pick_card(args)
+    if not args.all and args.older_than is None:
+        print("  say which: --all, or --older-than DAYS")
+        return 2
+    result = install.empty_trash(card, args.older_than, args.all)
+    if result["purged"]:
+        print(f"  deleted {', '.join(result['purged'])} — freed {result['bytes'] / 1e6:.1f} MB")
+    else:
+        print("  nothing matched")
+    if result["kept"]:
+        print(c(f"  kept: {', '.join(result['kept'])}", DIM))
+    return 0
 
 
 def cmd_stage(args) -> int:
@@ -742,7 +786,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("id")
     s.add_argument("--forget", action="store_true",
                    help="also drop the 'removed' record for it")
+    s.add_argument("--purge", action="store_true",
+                   help="delete outright instead of moving to the card's trash")
     s.set_defaults(func=cmd_remove)
+
+    s = sub.add_parser("trash", help="what is in the card's trash")
+    s.set_defaults(func=cmd_trash)
+
+    s = sub.add_parser("restore", help="put a removed package back from the trash")
+    s.add_argument("key", help="package id, or the trash folder's timestamp")
+    s.set_defaults(func=cmd_restore)
+
+    s = sub.add_parser("empty-trash", help="delete what is in the trash")
+    s.add_argument("--all", action="store_true")
+    s.add_argument("--older-than", type=float, metavar="DAYS")
+    s.set_defaults(func=cmd_empty_trash)
 
     s = sub.add_parser("import", help="import draft recipes from a catalogue")
     s.add_argument("--catalog", help="path to a samplemods checkout (cloned if omitted)")
@@ -797,7 +855,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  --firmware is required", file=sys.stderr)
     try:
         return args.func(args)
-    except (CardError, RegistryError, SourceError) as exc:
+    except (CardError, RegistryError, SourceError, install.InstallError) as exc:
         print(c(f"  {exc}", RED), file=sys.stderr)
         return 2
     except KeyboardInterrupt:

@@ -153,9 +153,39 @@ def test_uninstall_removes_only_installed_paths(tmp_path, card):
     install.uninstall(recipe, card)
     assert not (card.root / "autorun/a.bin").exists()
     assert (card.root / "autorun/user-added.txt").exists()
-    # A tombstone remains, so the card remembers what was taken off.
+    # A tombstone remains, and the file went to a dated trash folder, not oblivion.
     tomb = card.removed["thing"]
     assert tomb["version"] == "1.0" and tomb["removed_at"] > 0
+    assert tomb["trash"] and (card.root / tomb["trash"] / "autorun/a.bin").is_file()
+
+
+def test_restore_puts_a_removed_package_back(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    assert not (card.root / "autorun/a.bin").exists()
+
+    result = install.restore(card, "thing")
+    assert result["restored"] == 1
+    assert (card.root / "autorun/a.bin").read_bytes() == b"a"
+    assert "thing" in card.installed and "thing" not in card.removed
+
+
+def test_empty_trash_deletes_only_when_asked(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    trash_rel = card.removed["thing"]["trash"]
+
+    untouched = install.empty_trash(card)          # no flags: nothing goes
+    assert untouched["purged"] == [] and (card.root / trash_rel).is_dir()
+
+    purged = install.empty_trash(card, everything=True)
+    assert purged["purged"] == ["thing"]
+    assert not (card.root / trash_rel).exists()
+    assert card.removed["thing"]["trash"] is None
 
 
 def test_removed_package_reports_as_removed_not_new(tmp_path, card):
