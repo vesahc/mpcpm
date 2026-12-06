@@ -86,6 +86,9 @@
   .ver a.openlink { color:var(--accent); text-decoration:none; font-weight:600; }
   .ver a.openlink:hover { text-decoration:underline; }
   .meta { color:var(--dim); font-size:12px; }
+  .meta.where { font-size:11px; letter-spacing:.02em; opacity:.85; margin-bottom:2px; }
+  .meta.why { color:var(--warn); font-size:11.5px; margin-top:2px; }
+  .badge.ok { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 40%, transparent); }
   .ver { color:var(--dim); font-size:12.5px; font-variant-numeric:tabular-nums; }
   .ver b { color:var(--fg); font-weight:600; }
 
@@ -502,15 +505,7 @@ function renderCatalogue() {
     }
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
-    if (r.target && r.target !== "card") {
-      name.append(el("span", "tag", WHERE[r.target] || r.target));
-    }
     if (r.paid) name.append(el("span", "tag paid", "paid"));
-    name.append(r.verified ? el("span", "tag verified", "verified")
-                           : el("span", "tag", "draft"));
-    // A recognised archive shape is a fact about the file list, not a promise:
-    // it names where the files go and nothing more.
-    if (r.layout) name.append(el("span", "tag", "layout: " + r.layout));
     // "Newer than what this card has" is the only update signal that matters here.
     if (r.installed && r.newer && r.newer !== r.installed) {
       name.append(el("span", "tag paid", `update ${r.newer}`));
@@ -522,10 +517,22 @@ function renderCatalogue() {
         ? "no installer config yet — Carry will work once it has one"
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
-    left.append(name, el("div", "meta", r.summary || ""),
+    const where = r.target === "card" ? "installs to the card"
+                : r.target === "desktop" ? "runs on this computer"
+                : r.target === "browser" ? "runs in a browser"
+                : r.target === "docs" ? "reading material" : "elsewhere";
+    left.append(name, el("div", "meta where", where),
+                el("div", "meta", r.summary || ""),
                 why ? el("div", "meta why", why) : "");
 
     const right = el("div", "ver");
+    // Status first: verified/draft is a claim about the recipe, not about the card.
+    const status = el("span", "badge " + (r.verified ? "ok" : "none"),
+                      r.verified ? "verified" : "draft");
+    status.title = r.verified
+      ? "install steps read against the real release — not a boot test"
+      : "no install steps yet: listed for reference";
+    right.append(status, document.createTextNode(" "));
     if (r.staged) {
       right.append(el("span", "badge", `carried ${r.staged}`), document.createTextNode(" "));
       const b = el("button", "invite", "Open ▸");
