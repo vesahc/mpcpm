@@ -688,8 +688,15 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
 
     from mpcpm import server
     from mpcpm import stock as stock_module
+    from mpcpm import resolve as resolve_module
 
     monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    # Watched pages are fetched with a bare httpx.get and a 25 s timeout, so a
+    # registry entry with a watch_url would reach the network from a "no network"
+    # test — and hang for the full timeout where egress is blackholed instead of
+    # refused. Stub the token lookup so the state endpoint stays hermetic.
+    monkeypatch.setattr(resolve_module, "watch_token",
+                        lambda url, pattern=None, ttl=None: ("tok123456789", "v1"))
 
     registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
     app = server.App(registry, card, github=FakeGitHub({}))
