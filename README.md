@@ -274,7 +274,21 @@ confirmation to you.
 python -m pytest tests -q
 ```
 
-19 tests, no network: archive layout parsing (including archives with no
+44 tests, no network: archive layout parsing (including archives with no
 directory entries), hosted remaps and generated name files, the firmware gate
 including per-release floors, user-data preservation, symlink refusal, conflict
 detection, version ordering, catalogue import.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Fork it, ship it, sell it.
+
+That covers this code only. The launchers, OSes and plugins the recipes point at
+are other people's work under their own terms: mpcpm references their releases
+and checks published hashes, it does not bundle or relicense them. Installing
+something through it is a download from the author's own page, on the author's
+terms.
+
+Not affiliated with, or endorsed by, Akai Professional or inMusic Brands.
+MPC and Akai are trademarks of their respective owners; the name describes what
+this tool manages, not where it comes from.
