@@ -113,7 +113,7 @@ class GitHub:
             raise SourceError(f"{url}: not found")
         if r.status_code in (403, 429) and (
                 "rate limit" in r.text.lower() or r.status_code == 429):
-            raise SourceError("GitHub rate limit hit — set GITHUB_TOKEN, or wait for the hourly reset")
+            raise SourceError("GitHub rate limit hit - set GITHUB_TOKEN, or wait for the hourly reset")
         if r.status_code >= 400:
             raise SourceError(f"{url}: HTTP {r.status_code}")
         return r
@@ -139,7 +139,7 @@ class GitHub:
             pass
 
     def repo_stats(self, repo: str) -> dict:
-        """Stars, last push, archived — cached for six hours. Empty on failure."""
+        """Stars, last push, archived - cached for six hours. Empty on failure."""
         path = CACHE / "stats.json"
         try:
             cache = json.loads(path.read_text())
@@ -215,7 +215,7 @@ class GitHub:
         )
 
     def _atom_release(self, repo: str) -> Release:
-        """Newest tag from the releases feed — no quota, no asset list.
+        """Newest tag from the releases feed - no quota, no asset list.
 
         The feed's <title> is the release *name* ("SampleBoot 1.0.6 Firmware 1.4 …"),
         so the tag has to come from the link href, not the title.
@@ -324,7 +324,7 @@ def download(asset: Asset, expect: str | None = None, dest_dir: Path | None = No
 
 
 # ------------------------------------------------------------ watched pages
-# Some projects publish no releases and no repo — only a shop page that changes
+# Some projects publish no releases and no repo - only a shop page that changes
 # when a new build lands. Poll the page, reduce it to one token, and compare.
 # Without a pattern the whole body is hashed, which still answers "did it change".
 

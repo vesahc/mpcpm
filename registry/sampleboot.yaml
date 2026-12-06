@@ -4,7 +4,7 @@ kind: launcher
 status: verified
 catalog_id: sampleboot
 tags: [boot-menu, launcher]
-summary: Boot menu — keep several systems on one card and pick one at power-on.
+summary: Boot menu - keep several systems on one card and pick one at power-on.
 homepage: https://github.com/pxcm/SampleBoot
 source:
   type: github
@@ -13,7 +13,7 @@ source:
 requires:
   firmware: ["1.3.0.12", "1.4.0.8"]
 # Straight from SampleBoot's own README: on 1.4 the MPC stops starting the card's
-# `autorun` folder and runs only an `autorun.sh` at the top of the card — and only
+# `autorun` folder and runs only an `autorun.sh` at the top of the card - and only
 # with Developer Mode on. Without both, the card boots stock and says nothing.
 device_action: >-
   On 1.4: hold SHIFT and press Pad 8 (MIDI Config) → Dev Enhancements (Beta) →
@@ -31,7 +31,7 @@ notes: >-
 install:
   # The archive ships two things, and the boot entry is the second one:
   # `SampleBoot-1.0.6/autorun.sh` at the card root plus `autorun/`. Installing
-  # only the tree leaves a card the MPC ignores — it boots stock, silently.
+  # only the tree leaves a card the MPC ignores - it boots stock, silently.
   - mode: tree
     from: '*/autorun'
     to: 'autorun'

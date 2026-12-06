@@ -1,12 +1,12 @@
 name: Verification report
-description: You installed a package on a real card — say what happened
+description: You installed a package on a real card - say what happened
 title: "[verify] <package id> <version> on <firmware>"
 labels: ["verification"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks — this is the only way a draft becomes installable.
+        Thanks - this is the only way a draft becomes installable.
 
         Run `mpcpm report <id>` and paste the block it prints. It carries the
         package id, the asset, the checksum and the firmware gate as the tool

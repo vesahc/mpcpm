@@ -98,8 +98,8 @@ class Recipe:
     # is a fact about the file list; it is not a claim that the build works.
     layout: str | None = None
     # Hardware evidence someone else published: [{by, firmware, note, url}]. It is
-    # not `verified` — it says a system works, not that our install steps match the
-    # archive — so it is shown as a separate, attributed claim.
+    # not `verified` - it says a system works, not that our install steps match the
+    # archive - so it is shown as a separate, attributed claim.
     tested: list = field(default_factory=list)
     path: Path | None = None
     # What it runs *inside*, not what it runs on: a CLAP plug-in needs Melodee,
@@ -116,7 +116,7 @@ class Recipe:
     runs_on: list[str] = field(default_factory=lambda: ["device"])
     price: str | None = None
     catalog_id: str | None = None
-    # Hardware variants that cannot be detected from a card — a screen upgrade,
+    # Hardware variants that cannot be detected from a card - a screen upgrade,
     # a RAM board. Recorded so the answer to "which build for my machine" is data.
     hardware: list[str] = field(default_factory=list)
     # No repo, but a page that changes when a new build lands.
@@ -165,7 +165,7 @@ class Recipe:
         report it as if it were.
         """
         if firmware is None:
-            return False, "card firmware unknown — run 'mpcpm card init --firmware X'"
+            return False, "card firmware unknown - run 'mpcpm card init --firmware X'"
         req = self.requirement_for(firmware)
         if req is None:
             allowed = ", ".join(str(r) for r in self.firmware) or "nothing"
@@ -212,7 +212,7 @@ class Recipe:
         return steps
 
     # One boot slot per card. The device runs the card's boot entry, and that
-    # entry is either `autorun.sh` or `autorun/` depending on firmware — as far
+    # entry is either `autorun.sh` or `autorun/` depending on firmware - as far
     # as two packages are concerned it is the same thing. Without this a launcher
     # and a root-installing OS both install cleanly and then fight over what runs
     # at power-on, which is silent and looks like a broken card.

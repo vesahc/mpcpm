@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>mpcpm — MPC Sample card</title>
+<title>mpcpm - MPC Sample card</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -169,7 +169,7 @@
     <div>
       <h2>Submit hardware evidence</h2>
       <p class="sub" id="submithelp">This is not a bug report. It says a package
-        installed and what the MPC did on boot — the half of "verified" this tool
+        installed and what the MPC did on boot - the half of "verified" this tool
         cannot see.</p>
       <p class="sub"><select id="subpick"></select>
         <button id="subcopy">Copy report &amp; open form</button></p>
@@ -189,7 +189,7 @@
     <button id="dry">Dry run</button>
     <button id="rescan" class="quiet" title="Re-read the card and the registry">
       Rescan card</button>
-    <button id="checktools" title="Checks every app in the Catalogue for a newer release —
+    <button id="checktools" title="Checks every app in the Catalogue for a newer release -
           card packages and computer tools alike. Nothing is written to the card.">Check app updates</button>
     <button id="reimport" class="quiet"
             title="Re-fetch the community catalogue and refresh the draft recipes (needs
@@ -340,7 +340,7 @@ function searchRows() {
     summary: c.summary || "", target: c.target, stock: c.stock,
     homepage: c.homepage || "", repo_url: c.repo_url || "",
     state: "review", installed: null, clash: false, claims: [],
-    reason: c.verified ? "in the card list" : "draft — cannot be installed yet",
+    reason: c.verified ? "in the card list" : "draft, cannot be installed yet",
     hosts: c.hosts || [],
   }));
   (state.rows || []).forEach(r => byId.set(r.id, { ...(byId.get(r.id) || {}), ...r }));
@@ -352,7 +352,7 @@ function renderSearch() {
   const rows = limitRows(searchRows());
   shownRows = rows;
   document.getElementById("legend").textContent =
-    `Searching all ${(state.catalogue || []).length} MPC Sample projects — tabs and ` +
+    `Searching all ${(state.catalogue || []).length} MPC Sample projects - tabs and ` +
     `filters are ignored while searching.`;
   const box = document.getElementById("rows");
   box.textContent = "";
@@ -393,7 +393,7 @@ function renderSearch() {
   document.getElementById("update").textContent = "Clear search to act";
   document.getElementById("installall").textContent = "Install";
   document.getElementById("foot").textContent =
-    `${rows.length} match “${ui.q}” across the whole catalogue — Esc clears the search`;
+    `${rows.length} match “${ui.q}” across the whole catalogue - Esc clears the search`;
 }
 
 function trashedIds() {
@@ -473,7 +473,7 @@ function togglePick(row, tick) {
     render();
     return;
   }
-  // Two boot menus can never coexist — say so at the tick. Everything else is
+  // Two boot menus can never coexist - say so at the tick. Everything else is
   // ordered by the installer: a menu goes on first and the systems nest under it,
   // so refusing "menu + system" here would block the normal first run.
   const clash = state.rows.find(o => picked.has(o.id) && o.kind === "launcher" &&
@@ -481,7 +481,7 @@ function togglePick(row, tick) {
   if (clash) {
     tick.checked = false;
     log(`✗ ${row.name} and ${clash.name} are both boot menus, and only one can own ` +
-        `the card root — pick one`, true);
+        `the card root; pick one`, true);
     return;
   }
   picked.add(row.id);
@@ -509,7 +509,7 @@ function renderTabs() {
   document.getElementById("legend").textContent = ui.view === "catalogue"
     ? "Kinds say what a thing does. “Installs to the SD card” runs on the MPC; "
       + "“runs on this computer”, “opens in a browser” and “reference material” live on "
-      + "the machine — this tool only installs to the "
+      + "the machine - this tool only installs to the "
       + "card. “Stock app” is the maker's claim, not something tested here. "
       + "“Newest update” uses the latest release date where one is known, and the repo's "
       + "last push otherwise."
@@ -597,13 +597,13 @@ function renderCatalogue() {
     // Installed, but the author published no checksum for the bytes we kept.
     if (r.installed && r.checksum === "none") {
       const u = el("span", "tag", "no sha256");
-      u.title = "installed without a published checksum — nothing to check this build against";
+      u.title = "installed without a published checksum, so there is nothing to check this build against";
       name.append(u);
     }
     // Hidden from the boot menu, still installed: a state, not an action.
     if (r.parked) {
       const p = el("span", "tag", "parked");
-      p.title = "hidden from the boot menu — SampleBoot skips folders starting with _";
+      p.title = "hidden from the boot menu; SampleBoot skips folders starting with _";
       name.append(p);
     }
     // "Newer than what this card has" is the only update signal that matters here.
@@ -614,19 +614,19 @@ function renderCatalogue() {
     // its own installer; a guide is a link.
     const fits = fitsFirmware(r);
     const why = r.target !== "card" ? ""
-      : !fits ? `not for ${state.card.firmware} — this build targets ${(r.firmware || []).join(", ")}`
+      : !fits ? `not for ${state.card.firmware} - this build targets ${(r.firmware || []).join(", ")}`
       : r.verified ? ""
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     if (!fits) row.classList.add("blocked");
     // Someone else's hardware evidence, and only for the firmware on this card:
-    // a report about 1.3 says nothing about a 1.4 card. It is a report — say who
+    // a report about 1.3 says nothing about a 1.4 card. It is a report - say who
     // made it and link where, so it never reads like our own verification.
     const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || "")) || null;
     let reported = "";
     if (seen) {
       reported = el("div", "meta tested",
-                    "reported working on " + seen.firmware + " — " + (seen.by || "a third party"));
+                    "reported working on " + seen.firmware + " · " + (seen.by || "a third party"));
       if (seen.note) reported.title = seen.note;
       if (seen.url) {
         const src = el("a", "out", "↗");
@@ -653,7 +653,7 @@ function renderCatalogue() {
       const status = el("span", "badge " + (r.verified ? "ok" : "none"),
                         r.verified ? "verified" : "draft");
       status.title = r.verified
-        ? "install steps read against the real release — not a boot test"
+        ? "install steps read against the real release, not a boot test"
         : "no install steps yet: listed for reference";
       right.append(status, document.createTextNode(" "));
     }
@@ -736,7 +736,7 @@ async function importCatalogue() {
           log(`imported ${job.written} draft recipes` +
               (job.kept_local ? `, ${job.kept_local} kept because they carry local work`
                               : "") +
-              " — drafts are listed in the catalogue tab and cannot be installed " +
+              "; drafts are listed in the catalogue tab and cannot be installed " +
               "until their install steps are written");
         }
         break;
@@ -763,7 +763,7 @@ function renderCatalogueBanner() {
 
   if (job.running) {
     banner.hidden = false;
-    text.textContent = "Fetching the community catalogue — ${n} recipes written so far."
+    text.textContent = "Fetching the community catalogue - ${n} recipes written so far."
       .replace("${n}", job.written || 0);
     btn.disabled = true;
     btn.textContent = `Importing… ${job.written || 0}`;
@@ -810,12 +810,12 @@ function renderLauncherBanner() {
     const names = ready.map(r => r.name).join(" or ");
     text.textContent = provisioning()
       ? `Empty card: tick what you want below, then Install N selected. Pick one boot `
-        + `menu first (${names}) — the alternatives want the same root files.`
+        + `menu first (${names}) - the alternatives want the same root files.`
       : `Without one the MPC boots the stock app, and any system you install here will `
         + `never appear. Install ${names} from the list below.`;
   } else {
     text.textContent = blocked.length
-      ? "No boot menu works on the firmware recorded for this card — check the firmware " +
+      ? "No boot menu works on the firmware recorded for this card, so check the firmware " +
         "above, or update the MPC first."
       : "No boot menu is available for this card.";
   }
@@ -832,7 +832,7 @@ function renderLauncherBanner() {
 //
 // Only a boot menu that cannot start is critical (nothing boots), and only a
 // batch is worth a page-level control. Everything else is one build's problem,
-// so its row carries the warning and its own Park button — a banner for a single
+// so its row carries the warning and its own Park button - a banner for a single
 // mod read as "your card is broken", which it is not. Parked systems have their
 // own block under the list; a banner at the top of the page was the wrong place
 // for something you go looking for only after the list disappoints you.
@@ -864,14 +864,14 @@ function renderParkBanner() {
     // a build that does not start, this is the boot entry itself.
     title.textContent = "This boot menu will not start";
     text.textContent = `${launcherStuck.name} ${launcherStuck.installed || ""} is installed `
-      + `and built for another firmware — the MPC will boot the stock app instead. `
+      + `and built for another firmware; the MPC will boot the stock app instead. `
       + `Install a menu that runs on ${fw} (its row above), or update the MPC. `
       + `Parking cannot hide a menu: it is the thing doing the hiding.`;
   } else {
     title.textContent = "Systems this firmware cannot run";
     text.textContent = `${names(ready)} will not start on ${fw}` +
       (parked ? `, and ${hidden} is already hidden from the menu` : "") +
-      `. Parking renames the folder with a leading _ — SampleBoot skips it, nothing `
+      `. Parking renames the folder with a leading _, which SampleBoot skips: nothing `
       + `is deleted, and Unpark puts it back under its old name.`;
   }
 
@@ -907,8 +907,8 @@ function renderParkBanner() {
 
 // Parked systems are installed but off the menu, so they belong *under* the list,
 // not above it: the page's first job is what this card can run now. They keep
-// tracking their release — a build that runs on this firmware turns into
-// "Update & unpark" — and one that does not is shown only under "all firmware",
+// tracking their release - a build that runs on this firmware turns into
+// "Update & unpark" - and one that does not is shown only under "all firmware",
 // because on this card the only honest instruction is to wait.
 function renderParked(box) {
   const all = (state.rows || []).filter(r => r.parked);
@@ -919,7 +919,7 @@ function renderParked(box) {
   const waiting = all.filter(r => !ui.showAllFirmware && r.not_compatible).length;
 
   box.append(el("div", "group",
-    `Parked — ${all.length} installed, hidden from the menu`));
+    `Parked · ${all.length} installed, hidden from the menu`));
   shown.forEach(r => {
     const row = el("div", "row parked");
     const left = el("div");
@@ -938,7 +938,7 @@ function renderParked(box) {
     left.append(name, el("div", "meta", r.reason || ""));
     if (r.state === "update") {
       left.append(el("div", "meta warnline",
-        `${r.installed || "?"} → ${r.latest} runs on ${fw} — updating puts it back on the menu`));
+        `${r.installed || "?"} → ${r.latest} runs on ${fw} - updating puts it back on the menu`));
     } else if (r.newer && r.newer !== r.installed) {
       left.append(el("div", "meta",
         `${r.installed} → ${r.newer} is out, but still built for another firmware`));
@@ -972,7 +972,7 @@ function renderParked(box) {
   if (waiting) {
     box.append(el("div", "meta parkedwait",
       `${waiting} parked ${waiting === 1 ? "system needs" : "systems need"} another `
-      + `firmware — tick “all firmware” to list ${waiting === 1 ? "it" : "them"}.`));
+      + `firmware; tick “all firmware” to list ${waiting === 1 ? "it" : "them"}.`));
   }
 }
 
@@ -992,13 +992,13 @@ async function unparkOne(id, name) {
 }
 
 // Taken off the card, still on it in .mpcpm/trash: an undo, not a state to hide.
-// Emptying the trash stays on the command line — it is the one irreversible step.
+// Emptying the trash stays on the command line - it is the one irreversible step.
 function renderTrash(box) {
   const entries = (state.trash && state.trash.entries) || [];
   if (!entries.length) return;
   const mib = n => (n / 1e6).toFixed(1) + " MB";
   box.append(el("div", "group",
-    `Trash — ${entries.length} removed, ${mib((state.trash && state.trash.bytes) || 0)}`));
+    `Trash · ${entries.length} removed, ${mib((state.trash && state.trash.bytes) || 0)}`));
 
   entries.forEach(t => {
     const row = el("div", "row parked");
@@ -1033,7 +1033,7 @@ async function restoreOne(id, name) {
       body: JSON.stringify({ id: id }),
     });
     const data = await res.json();
-    if (data.ok) log(`restored ${name} — ${data.restored} files back on the card`);
+    if (data.ok) log(`restored ${name} - ${data.restored} files back on the card`);
     else log("✗ " + ((data.errors || ["could not restore it"]).join("; ")), true);
   } catch (e) {
     log("✗ " + e, true);
@@ -1048,7 +1048,7 @@ async function parkOne(id, name) {
       body: JSON.stringify({ ids: [id] }),
     });
     const data = await res.json();
-    if (data.ok) log(`parked ${name} — off the menu, still on the card`);
+    if (data.ok) log(`parked ${name} - off the menu, still on the card`);
     else log("✗ " + ((data.errors || ["could not park it"]).join("; ")), true);
   } catch (e) {
     log("✗ " + e, true);
@@ -1096,20 +1096,20 @@ function render() {
   st.title = "";
   if (s.stock && s.stock.version) {
     // Akai publishes a series ("1.4.0") and no point builds, so the card's own
-    // 1.4.0.8 has to be stated next to it — once, not explained twice per load.
+    // 1.4.0.8 has to be stated next to it - once, not explained twice per load.
     st.append("Akai's newest build ", el("b", "", s.stock.version));
     if (s.card.firmware) {
       st.append(" · your card ", el("b", "", s.card.firmware),
                 " · " + (s.stock.relation || ""));
       if (s.card.firmware !== s.stock.version) {
-        st.title = `Akai publishes the series ${s.stock.version}, not point builds — `
+        st.title = `Akai publishes the series ${s.stock.version}, not point builds - `
           + `a ${s.card.firmware} card is current within it.`;
       }
     }
   } else if (s.stock && s.stock.error) {
     // The label above the select already says "stock firmware"; the server's
     // message repeats it, so say who failed instead of saying it three times.
-    st.textContent = "could not read Akai's page — "
+    st.textContent = "could not read Akai's page: "
       + s.stock.error.replace(/^stock firmware:\s*/, "");
   }
 
@@ -1146,7 +1146,7 @@ function render() {
       if (bucket !== lastBucket) {
         box.append(el("div", "group", bucket === "on"
           ? `On this card · ${rows.filter(x => x.installed).length}`
-          : `Not on this card — available to install · ${rows.filter(x => !x.installed).length}`));
+          : `Not on this card, available to install · ${rows.filter(x => !x.installed).length}`));
         lastBucket = bucket;
       }
     } else if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
@@ -1155,7 +1155,7 @@ function render() {
     }
     // A build the firmware refuses is a warning, not a broken card: SampleBoot
     // falls back to stock. Only a launcher is critical, because then nothing
-    // boots at all — that case keeps the dimmed "held" treatment.
+    // boots at all - that case keeps the dimmed "held" treatment.
     const softBlocked = r.not_compatible && r.kind !== "launcher";
     const blocked = (r.state === "held" && !softBlocked) || r.state === "review" || r.clash;
 
@@ -1198,13 +1198,13 @@ function render() {
     // Installed, but the author published no checksum for the bytes we kept.
     if (r.installed && r.checksum === "none") {
       const u = el("span", "tag", "no sha256");
-      u.title = "installed without a published checksum — nothing to check this build against";
+      u.title = "installed without a published checksum, so there is nothing to check this build against";
       name.append(u);
     }
     // Hidden from the boot menu, still installed: a state, not an action.
     if (r.parked) {
       const p = el("span", "tag", "parked");
-      p.title = "hidden from the boot menu — SampleBoot skips folders starting with _";
+      p.title = "hidden from the boot menu; SampleBoot skips folders starting with _";
       name.append(p);
     }
     if (required) name.append(el("span", "tag req", "boot menu · required"));
@@ -1217,19 +1217,19 @@ function render() {
       // The warning belongs to the listing: it is this build's problem, not the
       // card's, and it survives whatever else the page is doing.
       left.append(el("div", "meta warnline",
-        `⚠ not compatible — ${r.parkable ? "park it" : "it cannot be parked on this card"}; `
+        `⚠ not compatible - ${r.parkable ? "park it" : "it cannot be parked on this card"}; `
         + `upgrade the firmware to run it`));
     }
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
     }
-    // Hardware evidence for the firmware this card is on — who saw it, where they
+    // Hardware evidence for the firmware this card is on - who saw it, where they
     // said so. A report is not our verification, so it stays quieter than the row
     // and names its source.
     const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || ""));
     if (seen) {
       const note = el("div", "meta tested",
-        "reported working on " + seen.firmware + " — " + (seen.by || "a third party"));
+        "reported working on " + seen.firmware + " · " + (seen.by || "a third party"));
       if (seen.note) note.title = seen.note;
       if (seen.url) {
         const src = el("a", "out", "↗");
@@ -1262,7 +1262,7 @@ function render() {
     const act = el("div", "act");
     if (r.parkable) {
       const b = el("button", "ghost", "Park");
-      b.title = "Rename its folder to _<name> so SampleBoot skips it — nothing is deleted";
+      b.title = "Rename its folder to _<name> so SampleBoot skips it. Nothing is deleted";
       b.onclick = () => parkOne(r.id, r.name);
       act.append(b);
     } else if ((r.state === "update" || r.state === "new") && !r.clash) {
@@ -1293,7 +1293,7 @@ function render() {
   btn.textContent = ready.length
     ? (narrowed ? `Update ${ready.length} installed here` : `Update ${ready.length} installed`)
     : "Nothing to update";
-  btn.title = "Updates only what is already installed — it never installs anything new";
+  btn.title = "Updates only what is already installed; it never installs anything new";
   btn.disabled = busy || ready.length === 0;
 
   const instBtn = document.getElementById("installall");
@@ -1328,7 +1328,7 @@ function render() {
     ((ui.q ? `${rows.length} of ${state.rows.length} match “${ui.q}”. ` : "") +
      (s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
      (s.trash && s.trash.items
-       ? `Trash: ${(s.trash.bytes / 1e6).toFixed(1)} MB — restore from the list, ` +
+       ? `Trash: ${(s.trash.bytes / 1e6).toFixed(1)} MB - restore from the list, ` +
          `empty it with mpcpm empty-trash --all. `
        : "") +
      "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
@@ -1349,11 +1349,11 @@ async function refresh(retry = true) {
   if (state.build && !loggedBuild) {
     loggedBuild = true;
     const b = state.build;
-    log(`mpcpm — registry ${b.registry} (${b.recipes} recipes, drafts ` +
+    log(`mpcpm - registry ${b.registry} (${b.recipes} recipes, drafts ` +
         `${b.drafts ? "present" : "absent"}), card ${b.card}, launcher ` +
         `${b.launcher || "none"}, server started ${b.started}`);
     if (b.restart_needed) {
-      log("⚠ the code on disk changed after this server started — restart it, " +
+      log("⚠ the code on disk changed after this server started. Restart it, " +
           "or the page and the server will disagree", true);
     }
   }
@@ -1397,7 +1397,7 @@ async function sync(ids, dryRun) {
           else delete lastError[r.id];
           if (r.ok) {
             log(`${dryRun ? "would install" : "installed"} ${r.name || r.id} ` +
-                `${r.version || ""} — ${r.files || 0} files` +
+                `${r.version || ""} - ${r.files || 0} files` +
                 (r.device_action ? `\n   on the MPC: ${r.device_action}` : ""));
           } else {
             log("✗ " + (r.name || r.id) + ": " + (r.message || "failed"), true);
@@ -1423,9 +1423,9 @@ async function reportTool(id, name) {
     let copied = false;
     try { await navigator.clipboard.writeText(data.block); copied = true; } catch (_) {}
     if (copied) {
-      log(`report for ${name} copied — paste it into the form that just opened`);
+      log(`report for ${name} copied - paste it into the form that just opened`);
     } else {
-      log(`clipboard unavailable; the report is below — the form opened in a new tab`);
+      log(`clipboard unavailable; the report is below, and the form opened in a new tab`);
       log(data.block);
     }
     window.open(data.url, "_blank");
@@ -1441,7 +1441,7 @@ async function carry(id, name) {
       body: JSON.stringify({ id: id }),
     });
     const data = await res.json();
-    if (data.ok) log(`carried ${name} ${data.version} on the card — Open runs it`);
+    if (data.ok) log(`carried ${name} ${data.version} on the card - Open runs it`);
     else log("✗ " + ((data.errors || ["could not carry it"]).join("; ")), true);
   } catch (e) {
     log("✗ " + e, true);
@@ -1456,7 +1456,7 @@ async function openTool(id, name) {
       body: JSON.stringify({ id: id }),
     });
     const data = await res.json();
-    if (data.ok) log(`${name}: ${data.how} — ${data.file}`);
+    if (data.ok) log(`${name}: ${data.how} - ${data.file}`);
     else log("✗ " + ((data.errors || ["could not open"]).join("; ")), true);
   } catch (e) {
     log("✗ " + e, true);
@@ -1476,7 +1476,7 @@ async function remove(id, name) {
     const data = await res.json();
     if (data.ok) {
       const n = (data.removed && data.removed.files ? data.removed.files.length : 0);
-      log(`removed ${name} — ${n} files moved to the card's trash` +
+      log(`removed ${name} - ${n} files moved to the card's trash` +
           (data.stranded && data.stranded.length
             ? `\n   still on the card but will not boot now: ${data.stranded.join(", ")}`
             : "") +
@@ -1541,7 +1541,7 @@ document.getElementById("submit-open").onclick = () => {
       "https://github.com/vesahc/mpcpm/issues/new/choose";
     if (!installed.length) {
       document.getElementById("submithelp").textContent =
-        "Nothing is installed on this card yet — install something first.";
+        "Nothing is installed on this card yet - install something first.";
     }
   }
 };
@@ -1617,7 +1617,7 @@ document.getElementById("fwselect").onchange = async e => {
     });
     const data = await res.json();
     if (data.ok) {
-      log(`card firmware set to ${value} — listing only what runs on it`);
+      log(`card firmware set to ${value} - listing only what runs on it`);
     } else {
       log("✗ firmware not saved: " + ((data.errors || ["unknown error"]).join("; ")), true);
     }

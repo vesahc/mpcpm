@@ -15,7 +15,7 @@ requires:
   # against the virtual-mpc-sample emulator on firmware 1.3.0.12"), and SampleBoot's
   # own table leaves 1.4.0.8 unchecked for it. On 1.4 the card's autorun folder no
   # longer starts by itself, so this would need Developer Mode and the boot prompt,
-  # which nobody has confirmed for this build — 1.4.0.8 is not a claim we can make.
+  # which nobody has confirmed for this build - 1.4.0.8 is not a claim we can make.
   firmware: ["1.3.0.12"]
 tested:
   - by: 'SampleBoot 1.0.6 Works-with table'

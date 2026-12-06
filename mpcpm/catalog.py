@@ -2,8 +2,8 @@
 
 The catalog (github.com/2wenty2wo/samplemods) already knows, for 128 projects,
 the repo, the stock firmwares each one supports, and the minimum release that
-gained that support. It does not know what the archive looks like inside — that
-is the part a human has to verify — so everything imported lands as a draft with
+gained that support. It does not know what the archive looks like inside - that
+is the part a human has to verify - so everything imported lands as a draft with
 no install steps.
 """
 
@@ -176,7 +176,7 @@ def to_recipe(entry: Entry, compat: dict | None = None) -> dict:
         doc["homepage"] = entry.website
 
     # Per-launcher compatibility, quoted from the catalogue, plus the hosting block
-    # it implies — so a promoted draft does not have to rediscover this.
+    # it implies - so a promoted draft does not have to rediscover this.
     if compat:
         per_launcher = {name: table[entry.id]
                         for name, table in compat.items() if entry.id in table}
@@ -321,7 +321,7 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
 # ---------------------------------------------------------------- runmpc.com
 # runmpc publishes its whole catalogue as JSON at /data/items.json. It covers
 # every MPC family, not just the Sample, and carries device ids, install style,
-# firmware and cost — so it works as a second, independent source.
+# firmware and cost - so it works as a second, independent source.
 RUNMPC_KINDS = {
     "app": "os",
     "mod": "mod",

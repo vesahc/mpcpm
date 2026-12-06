@@ -134,7 +134,7 @@ def cmd_check(args) -> int:
     target = getattr(args, "firmware", None)
     rows = resolve.evaluate_all(registry, card, GitHub(), target)
     if target and target != card.firmware:
-        print(c(f"  preview: gates answered for {target} — the card stays on "
+        print(c(f"  preview: gates answered for {target} - the card stays on "
                 f"{card.firmware or 'no firmware'}, nothing written", DIM))
     hidden = 0
     if not args.all:
@@ -150,7 +150,7 @@ def cmd_check(args) -> int:
         if row.actionable:
             clash = resolve.conflicts(rows, card, {row.recipe.id})
             if clash:
-                row.reason = clash[0].replace(" — only one can own it", "") + " (blocks install)"
+                row.reason = clash[0].replace(" - only one can own it", "") + " (blocks install)"
                 row.clash = True
     if args.json:
         print(json.dumps([{
@@ -163,11 +163,11 @@ def cmd_check(args) -> int:
     if card.firmware is None:
         guess, why = suggest_firmware(registry, card)
         if guess:
-            print(c(f"  firmware not recorded — {why}; if that is right: "
+            print(c(f"  firmware not recorded - {why}; if that is right: "
                     f"'mpcpm --card {card.root} card set-firmware {guess}'", YELLOW))
     if hidden:
-        print(c(f"  {hidden} draft/reference recipe(s) not shown — 'mpcpm recipes --drafts', "
-                f"'mpcpm check --all'", DIM))
+        print(c(f"  {hidden} draft/reference recipe(s) not shown; 'mpcpm recipes --drafts' "
+                f"lists them", DIM))
     for problem in resolve.conflicts(rows, card):
         print(c(f"  clash: {problem}", RED))
     if any(r.state == resolve.ERROR for r in rows):
@@ -200,7 +200,7 @@ def cmd_plan(args) -> int:
     rows = resolve.evaluate_all(registry, card, github, target)
     selected = _select(rows, args.only)
     if target and target != card.firmware:
-        print(c(f"  preview: gates answered for {target} — the card stays on "
+        print(c(f"  preview: gates answered for {target} - the card stays on "
                 f"{card.firmware or 'no firmware'}, nothing written", DIM))
 
     # On a bare card every system appears to collide with every menu, because a
@@ -219,7 +219,7 @@ def cmd_plan(args) -> int:
         suggest = next((rec.id for rec in root_owners if rec.id == "sampleboot"),
                        next((rec.id for rec in root_owners if rec.kind == "launcher"),
                             root_owners[0].id))
-        print(c(f"  {len(root_owners)} of these want the card root — a boot menu owns it,"
+        print(c(f"  {len(root_owners)} of these want the card root - a boot menu owns it,"
                 f" everything else nests under it", RED))
         if menus:
             print(c(f"  menus: {', '.join(menus)}  ·  standalone: {', '.join(others) or 'none'}", DIM))
@@ -299,12 +299,12 @@ def cmd_sync(args) -> int:
     updates = sum(1 for r in selected if r.installed)
     fresh = len(selected) - updates
     if not args.only:
-        print(f"  {updates} update(s), {fresh} new — "
+        print(f"  {updates} update(s), {fresh} new - "
               f"{'updates only' if args.updates else 'new only' if args.new else 'both'}")
 
     # A boot menu owns the card root, and everything else only nests under it once
     # it is installed. So menus go first and each item is judged against the card
-    # as it will be at that moment — a batch of "menu + the system it hosts" is the
+    # as it will be at that moment - a batch of "menu + the system it hosts" is the
     # normal first run, not a conflict. Genuine clashes (a second menu, a root OS
     # next to a menu) still stop the batch.
     planned_launcher = card.detect_launcher()
@@ -334,7 +334,7 @@ def cmd_sync(args) -> int:
         except EOFError:
             # Piped or scripted with no tty: silence is not consent, and a
             # traceback is not an answer.
-            print(c("  no answer and no --yes — nothing was installed", DIM))
+            print(c("  no answer and no --yes - nothing was installed", DIM))
             return 1
         if answer.strip().lower() not in ("y", "yes"):
             print("  cancelled")
@@ -350,7 +350,7 @@ def cmd_sync(args) -> int:
                 print(c(f"  would install {result['asset']} "
                         f"({result['size'] / 1e6:.1f} MB)", DIM))
                 continue
-            print(f"  {result['version']} — {result['asset']}")
+            print(f"  {result['version']} - {result['asset']}")
             print(c(f"  sha256 {result['sha256']}", DIM))
             print(f"  {result['added']} added, {result['replaced']} replaced → "
                   f"{result['files']} files"
@@ -412,12 +412,12 @@ def cmd_remove(args) -> int:
     entry = install.uninstall(recipe, card, trash=not args.purge)
     print(f"  removed {recipe.name} {entry['version']} ({len(entry['files'])} files)")
     if stranded:
-        print(c(f"  still on the card but will not boot now: {', '.join(stranded)} — "
+        print(c(f"  still on the card but will not boot now: {', '.join(stranded)} - "
                 f"reinstall them under a launcher", YELLOW))
     if args.purge:
         print(c("  deleted outright (--purge)", DIM))
     else:
-        print(c(f"  kept in .mpcpm/trash/ — 'mpcpm restore {recipe.id}' undoes this, "
+        print(c(f"  kept in .mpcpm/trash/ - 'mpcpm restore {recipe.id}' undoes this, "
                 f"'mpcpm empty-trash --all' deletes for good", DIM))
     return 0
 
@@ -472,7 +472,7 @@ def cmd_import(args) -> int:
             catalog_root=args.catalog,
             skip_local=True,
         )
-    print(f"  catalogue {result['source']} — {result['total']} entries "
+    print(f"  catalogue {result['source']} - {result['total']} entries "
           f"({result['with_repo']} with a GitHub repo)")
     print(f"  {len(result['written'])} draft(s) written to {result['out']}")
     if result.get("skipped_local"):
@@ -496,7 +496,7 @@ def cmd_add(args) -> int:
     card = pick_card(args)
     recipe = registry.get(args.id)
     if recipe.is_reference:
-        raise RegistryError(f"{recipe.id} is reference data — it is not installed by this tool")
+        raise RegistryError(f"{recipe.id} is reference data - it is not installed by this tool")
     if not recipe.install:
         raise RegistryError(
             f"{recipe.id} has no install steps yet: download the release, note where its "
@@ -523,11 +523,11 @@ def cmd_add(args) -> int:
             watched = display
         except SourceError as exc:
             print(c(f"  note: could not record the watched page ({exc})", YELLOW))
-    print(f"\n  {c(recipe.name, BOLD)} {version} — {archive.name}")
+    print(f"\n  {c(recipe.name, BOLD)} {version} - {archive.name}")
     print(f"  {adds} added, {reps} replaced → {len(entry['files'])} files")
     print(c(f"  sha256 {digest}", DIM))
     if watched:
-        print(c(f"  watching {recipe.watch_url} at {watched} — 'mpcpm check' will say when "
+        print(c(f"  watching {recipe.watch_url} at {watched} - 'mpcpm check' will say when "
                 f"it changes", DIM))
     return 0
 
@@ -566,7 +566,7 @@ def cmd_compat(args) -> int:
 
 def _host_asset(assets):
     """Pick a download for the machine running the tool when a recipe's own
-    pattern does not match — desktop projects ship .dmg/.exe/.AppImage, not zips."""
+    pattern does not match - desktop projects ship .dmg/.exe/.AppImage, not zips."""
     import platform
 
     order = {
@@ -596,13 +596,13 @@ def cmd_emulate(args) -> int:
     print(f"\n  boot files: {', '.join(paths) or 'none'}")
 
     if args.dry_run:
-        print(c("  (dry run — no bundle written)", DIM))
+        print(c("  (dry run - no bundle written)", DIM))
         return 0 if check.ok else 2
 
     out = Path(args.out) if args.out else (
         card.root / "_mpcpm" / f"{card.root.name}-emulator.zip")
     bundle, files, size = emulate.build_bundle(card, out)
-    print(f"  bundle: {bundle} — {files} files, {size / 1e6:.1f} MB")
+    print(f"  bundle: {bundle} - {files} files, {size / 1e6:.1f} MB")
     print()
     for line in emulate.instructions(bundle, card):
         print(c(f"  {line}", DIM))
@@ -623,7 +623,7 @@ def cmd_trash(args) -> int:
               f"{item['files']:>3} files  {item['bytes'] / 1e6:>6.1f} MB  {when}")
         print(c(f"  {item['trash']}", DIM))
     total = sum(i["bytes"] for i in items)
-    print(c(f"\n  {len(items)} in trash, {total / 1e6:.1f} MB — 'mpcpm restore <id>' to "
+    print(c(f"\n  {len(items)} in trash, {total / 1e6:.1f} MB - 'mpcpm restore <id>' to "
             f"put one back, 'mpcpm empty-trash --all' to delete for good", DIM))
     return 0
 
@@ -631,7 +631,7 @@ def cmd_trash(args) -> int:
 def cmd_restore(args) -> int:
     card = pick_card(args)
     result = install.restore(card, args.key)
-    print(f"  restored {result['id']} {result['version']} — {result['restored']} files")
+    print(f"  restored {result['id']} {result['version']} - {result['restored']} files")
     return 0
 
 
@@ -642,7 +642,7 @@ def cmd_empty_trash(args) -> int:
         return 2
     result = install.empty_trash(card, args.older_than, args.all)
     if result["purged"]:
-        print(f"  deleted {', '.join(result['purged'])} — freed {result['bytes'] / 1e6:.1f} MB")
+        print(f"  deleted {', '.join(result['purged'])} - freed {result['bytes'] / 1e6:.1f} MB")
     else:
         print("  nothing matched")
     if result["kept"]:
@@ -679,7 +679,7 @@ def cmd_park(args) -> int:
     for line in unclear:
         print(c(f"  ? {line}", DIM))
     if done and not args.dry_run:
-        print(c("  renamed, not deleted — 'mpcpm unpark' puts them back", DIM))
+        print(c("  renamed, not deleted - 'mpcpm unpark' puts them back", DIM))
     return 1 if refused else 0
 
 
@@ -718,15 +718,15 @@ def cmd_stage(args) -> int:
                 f"for this machine", YELLOW))
     expect = github.published_sha256(release, recipe.sha256_asset, asset)
     if args.dry_run:
-        print(f"  would stage {recipe.name} {release.version} — {asset.name} "
+        print(f"  would stage {recipe.name} {release.version} - {asset.name} "
               f"({asset.size / 1e6:.1f} MB)")
         return 0
     path, digest = download(asset, expect)
     entry = install.stage(recipe, path, card, release.version, digest)
-    print(f"\n  {c(recipe.name, BOLD)} {release.version} — {asset.name}")
+    print(f"\n  {c(recipe.name, BOLD)} {release.version} - {asset.name}")
     print(c(f"  sha256 {digest}", DIM))
     print(f"  carried at {entry['file']}")
-    print(c("  the MPC cannot run this — it is a copy of the installer that "
+    print(c("  the MPC cannot run this - it is a copy of the installer that "
             "travels with the card", DIM))
     return 0
 
@@ -746,7 +746,7 @@ def cmd_tools(args) -> int:
         state = c(f"carried {have['version']}", CYAN) if have else ""
         print(f"  {r.id.ljust(24)} {r.kind.ljust(8)} {r.name}{' ':1}"
               f"{c(link, DIM) if link else ''} {state}")
-    print(c(f"\n  {len(rows)} tools that run on a computer, not the card — "
+    print(c(f"\n  {len(rows)} tools that run on a computer, not the card - "
             f"'mpcpm stage <id>' carries one on the card", DIM))
     return 0
 
@@ -765,7 +765,7 @@ def cmd_classify(args) -> int:
 
     This is the part of "verify this" that can be done without judgement: where
     the files go. It cannot say whether the build runs, so it never sets
-    status: verified — it writes a proposal a human still has to accept.
+    status: verified - it writes a proposal a human still has to accept.
     """
     import yaml as _yaml
 
@@ -830,7 +830,7 @@ def cmd_classify(args) -> int:
     for key, n in sorted(counts.items(), key=lambda kv: -kv[1]):
         print(c(f"  {n:3}  {key}", DIM))
     if args.apply:
-        print(c("  proposals written as 'proposed:' — status stays draft until a human "
+        print(c("  proposals written as 'proposed:' - status stays draft until a human "
                 "checks the steps against a real install", DIM))
     return 0
 
@@ -871,7 +871,7 @@ def report_block(recipe, github: GitHub) -> str:
         "```",
         "",
         "```text",
-        "what actually happened — fill this in:",
+        "what actually happened - fill this in:",
         "  card:          <size, filesystem, freshly initialised? yes/no>",
         "  boot menu:     <SampleBoot / MP Selector / none>",
         "  firmware:      <what the machine is really running>",
@@ -923,7 +923,7 @@ def cmd_inspect(args) -> int:
         how = "downloaded"
     result = inspect.suggest(names)
 
-    print(f"\n  {c(recipe.name, BOLD)} {release.version} — {asset.name} "
+    print(f"\n  {c(recipe.name, BOLD)} {release.version} - {asset.name} "
           f"({asset.size / 1e6:.1f} MB, {how})")
     print(f"  {result['count']} entries, top level: {', '.join(result['tops']) or 'none'}")
     print()
@@ -939,7 +939,7 @@ def cmd_inspect(args) -> int:
 
     if args.apply:
         if "drafts" not in recipe.path.parts and not args.force:
-            print(c(f"\n  refusing to rewrite {recipe.path.name} — it is not a draft; "
+            print(c(f"\n  refusing to rewrite {recipe.path.name} - it is not a draft; "
                     f"--force to override", RED))
             return 2
         doc = _yaml.safe_load(recipe.path.read_text())
@@ -948,7 +948,7 @@ def cmd_inspect(args) -> int:
                         + "\nLayout read from " + f"{asset.name} ({release.version}).")
         recipe.path.write_text(_yaml.safe_dump(doc, sort_keys=False, width=100,
                                                allow_unicode=True))
-        print(c(f"\n  steps written to {recipe.path} — still status draft; "
+        print(c(f"\n  steps written to {recipe.path} - still status draft; "
                 f"install it once, then set status: verified", YELLOW))
     else:
         print(c("\n  add --apply to write these steps into the recipe", DIM))
@@ -1033,7 +1033,7 @@ def cmd_recipes(args) -> int:
                 counts[t] = counts.get(t, 0) + 1
         for tag, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
             print(f"  {tag.ljust(22)} {n}")
-        print(c(f"\n  {len(counts)} tags across {len(keep)} recipes — "
+        print(c(f"\n  {len(counts)} tags across {len(keep)} recipes - "
                 f"'mpcpm recipes --tag <tag>'", DIM))
         return 0
 
@@ -1078,9 +1078,9 @@ def cmd_recipes(args) -> int:
     parts = [f"{verified} verified", f"{drafts} draft"]
     if refs:
         parts.append(f"{refs} reference")
-    print(c(f"\n  {', '.join(parts)} — {registry.root}{filtered}", DIM))
+    print(c(f"\n  {', '.join(parts)} - {registry.root}{filtered}", DIM))
     if args.sort == "stars" and not args.fetch_stats:
-        print(c("  stars come from cache — add --fetch-stats to refresh them", DIM))
+        print(c("  stars come from cache - add --fetch-stats to refresh them", DIM))
     return 0
 
 
@@ -1280,7 +1280,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         return 130
     except BrokenPipeError:
-        # `mpcpm recipes | head` — the pager going away is not an error.
+        # `mpcpm recipes | head` - the pager going away is not an error.
         return 0
 
 

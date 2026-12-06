@@ -2,7 +2,7 @@ name: security
 
 # Two cheap gates that need nothing but pip:
 #   * pip-audit fails the build when a dependency (or its transitive tree) has a
-#     published advisory — Dependabot alerts are the complement, not a duplicate:
+#     published advisory - Dependabot alerts are the complement, not a duplicate:
 #     it is the same OSV data, but this one blocks a merge.
 #   * CodeQL (codeql.yml) reads our own code, which is the smaller half of the
 #     risk here: the archives we unpack come from other people.
