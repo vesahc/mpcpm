@@ -8,12 +8,15 @@ name: classify layouts
 
 on:
   schedule:
-    - cron: "0 6 * * 1"        # Mondays, 06:00 UTC
+    # Hourly while the catalogue is still being backfilled: a slice of 20 per run
+    # covers ~140 drafts in about a day, then settles into re-checking.
+    # GitHub disables scheduled workflows after 60 days without repo activity.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       limit:
         description: how many drafts to check in this run
-        default: "40"
+        default: "20"
 
 permissions:
   contents: write
@@ -38,9 +41,9 @@ jobs:
       - run: pip install -e ".[dev]"
 
       # Bounded on purpose: every draft costs a couple of range requests, and a
-      # weekly slice of 40 finishes the catalogue in about a month.
+      # slice of 20 keeps an hourly run to about a minute.
       - name: classify
-        run: mpcpm classify --json registry/layouts.json --limit ${{ github.event.inputs.limit || '40' }}
+        run: mpcpm classify --json registry/layouts.json --limit ${{ github.event.inputs.limit || '20' }}
 
       - name: what changed
         run: |

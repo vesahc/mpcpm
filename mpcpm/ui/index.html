@@ -522,9 +522,14 @@ function renderCatalogue() {
     }
     // Only a card install has a layout to get wrong. A desktop app is carried as
     // its own installer; a guide is a link.
-    const why = r.target !== "card" || r.verified ? ""
+    const fw = state.card && state.card.firmware;
+    const fits = !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
+    const why = r.target !== "card" ? ""
+      : !fits ? `not for ${fw} — this build targets ${(r.firmware || []).join(", ")}`
+      : r.verified ? ""
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
+    if (!fits) row.classList.add("blocked");
     const where = r.target === "card" ? "installs to the card"
                 : r.target === "desktop" ? "runs on this computer"
                 : r.target === "browser" ? "opens in a browser"
@@ -744,7 +749,8 @@ function render() {
   const st = document.getElementById("stock");
   st.textContent = "";
   if (s.stock && s.stock.version) {
-    st.append("Akai newest ", el("b", "", s.stock.version));
+    st.append("Akai's newest published build ", el("b", "", s.stock.version));
+    st.append(el("span", "meta", " (series — a 1.4.0.8 card is current within it)"));
     if (s.card.firmware) st.append(" · card ", el("b", "", s.card.firmware),
                                    " · " + (s.stock.relation || ""));
   } else if (s.stock && s.stock.error) {
