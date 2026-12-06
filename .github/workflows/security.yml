@@ -1,0 +1,52 @@
+name: security
+
+# Two cheap gates that need nothing but pip:
+#   * pip-audit fails the build when a dependency (or its transitive tree) has a
+#     published advisory — Dependabot alerts are the complement, not a duplicate:
+#     it is the same OSV data, but this one blocks a merge.
+#   * CodeQL (codeql.yml) reads our own code, which is the smaller half of the
+#     risk here: the archives we unpack come from other people.
+# Actions are pinned by commit SHA, with the version in a comment: a mutable tag
+# is a supply-chain hole that Dependabot does not close on its own.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, a day after Dependabot's Monday run, so a bump that lands a CVE is
+    # caught even when nobody opens a pull request.
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      # Audit the environment the tool actually runs in: pyyaml, httpx and
+      # whatever they pull in, which is the whole dependency surface.
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          pip install . ".[dev]"
+
+      - name: pip-audit
+        run: |
+          pip install pip-audit
+          # mpcpm is not on PyPI, so pip-audit cannot resolve it and --strict would
+          # fail on *that* instead of on a CVE. Drop our own package and audit the
+          # third-party tree it pulled in.
+          pip uninstall -y mpcpm
+          pip-audit --strict --progress-spinner off
