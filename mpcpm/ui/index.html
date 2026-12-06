@@ -37,6 +37,7 @@
              box-shadow: inset 0 0 0 1px var(--accent); }
   .legend { color:var(--dim); font-size:11.5px; margin:8px 0 0; }
 
+  .name .pick { margin-right:8px; accent-color: var(--accent); vertical-align:-2px; }
   .banner { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;
             border:1px solid var(--warn); border-radius:9px; padding:13px 15px;
             margin:16px 0 4px; background:color-mix(in srgb, var(--warn) 7%, transparent); }
@@ -147,6 +148,7 @@
 let state = null;
 let busy = false;
 let toolUpdates = {};
+const picked = new Set();   // provisioning mode: what is ticked
 const SAVED_UI = (() => {
   try { return JSON.parse(localStorage.getItem("mpcpm-ui") || "{}"); } catch (e) { return {}; }
 })();
@@ -213,6 +215,35 @@ function updatable(rows) {
 
 function installable(rows) {
   return rows.filter(r => r.state === "new" && !r.clash);
+}
+
+// An empty card is a provisioning job: nothing to update, everything to choose.
+function provisioning() {
+  if (!state || state.card.launcher) return false;
+  if (state.rows.some(r => r.installed)) return false;
+  return state.rows.some(r => r.state === "new" && !r.clash);
+}
+
+function claimsClash(a, b) {
+  const ca = new Set(a.claims || []);
+  return (b.claims || []).some(c => ca.has(c));
+}
+
+function togglePick(row, tick) {
+  if (picked.has(row.id)) {
+    picked.delete(row.id);
+    render();
+    return;
+  }
+  const clash = state.rows.find(o => picked.has(o.id) && claimsClash(row, o));
+  if (clash) {
+    tick.checked = false;
+    log(`✗ ${row.name} needs ${(row.claims || []).join(", ")}, which ${clash.name} ` +
+        `already takes — pick one of them`, true);
+    return;
+  }
+  picked.add(row.id);
+  render();
 }
 
 function renderTabs() {
@@ -342,8 +373,11 @@ function renderLauncherBanner() {
   const blocked = (s.rows || []).filter(r => r.kind === "launcher" && r.state === "held");
 
   if (ready.length) {
-    text.textContent = "Without one the MPC boots the stock app, and any system you " +
-      "install here will never appear. Pick a menu:";
+    text.textContent = provisioning()
+      ? "Empty card: tick what you want below, then Install N selected. Pick one boot " +
+        "menu — the alternatives want the same root files."
+      : "Without one the MPC boots the stock app, and any system you " +
+        "install here will never appear. Pick a menu:";
     ready.forEach(r => {
       const b = el("button", "", `Install ${r.name}`);
       b.onclick = () => sync([r.id], false);
@@ -363,6 +397,12 @@ function renderLauncherBanner() {
 
 function render() {
   const s = state;
+  // Anything ticked that is no longer installable drops out of the selection.
+  for (const id of [...picked]) {
+    if (!s.rows.find(r => r.id === id && (r.state === "new" || r.state === "removed"))) {
+      picked.delete(id);
+    }
+  }
   document.getElementById("cardname").textContent = s.card.name;
   document.getElementById("cardpath").textContent = s.card.path;
   document.getElementById("launcher").textContent = s.card.launcher || "none";
@@ -399,6 +439,7 @@ function render() {
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
 
   let lastKind = null;
+  const prov = provisioning();
   rows.forEach(r => {
     if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
       box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
@@ -409,6 +450,13 @@ function render() {
 
     const left = el("div");
     const name = el("div", "name");
+    if (prov && !r.clash && (r.state === "new" || r.state === "removed")) {
+      const tick = el("input", "pick");
+      tick.type = "checkbox";
+      tick.checked = picked.has(r.id);
+      tick.onchange = () => togglePick(r, tick);
+      name.append(tick);
+    }
     name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
@@ -457,11 +505,24 @@ function render() {
   btn.disabled = busy || ready.length === 0;
 
   const instBtn = document.getElementById("installall");
-  instBtn.textContent = fresh.length
-    ? (narrowed ? `Install ${fresh.length} here` : `Install ${fresh.length}`)
-    : "Install";
-  instBtn.title = "Installs the new items listed here; refused if they conflict";
-  instBtn.disabled = busy || fresh.length === 0;
+  if (prov) {
+    instBtn.textContent = picked.size ? `Install ${picked.size} selected` : "Select items";
+    instBtn.title = "Installs exactly what you ticked; picks that need the same files "
+                  + "cannot both be selected";
+    instBtn.disabled = busy || picked.size === 0;
+    instBtn.onclick = () => {
+      const ids = [...picked];
+      picked.clear();
+      sync(ids, false);
+    };
+  } else {
+    instBtn.textContent = fresh.length
+      ? (narrowed ? `Install ${fresh.length} here` : `Install ${fresh.length}`)
+      : "Install";
+    instBtn.title = "Installs the new items listed here; refused if they conflict";
+    instBtn.disabled = busy || fresh.length === 0;
+    instBtn.onclick = () => sync(installable(visibleRows()).map(r => r.id), false);
+  }
 
   document.getElementById("dry").disabled = busy || (ready.length + fresh.length) === 0;
   document.getElementById("dry").title =
@@ -549,8 +610,8 @@ async function remove(id, name) {
 
 document.getElementById("update").onclick = () => sync(
   updatable(visibleRows()).map(r => r.id), false);
-document.getElementById("installall").onclick = () => sync(
-  installable(visibleRows()).map(r => r.id), false);
+document.getElementById("installall").onclick = () =>
+  sync(installable(visibleRows()).map(r => r.id), false);
 document.getElementById("dry").onclick = () => {
   const rows = visibleRows();
   sync(updatable(rows).concat(installable(rows)).map(r => r.id), true);

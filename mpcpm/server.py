@@ -80,6 +80,7 @@ class App:
                 "stars": r.stars,
                 "pushed": r.pushed,
                 "released": r.released,
+                "claims": sorted(r.recipe.claims_for(self.card.detect_launcher())),
                 "device_action": r.recipe.device_action,
             } for r in visible],
         }
