@@ -109,6 +109,7 @@
       <button data-view="card" class="on">Card</button>
       <button data-view="catalogue">Catalogue</button>
     </span>
+    <input class="q" id="q" placeholder="search everything" title="Press / to focus, Esc to clear">
     <span class="sub">stock firmware</span>
     <select id="fwselect"></select>
     <span class="sub">launcher <b id="launcher">none</b></span>
@@ -123,7 +124,6 @@
     <button id="installall" disabled>Install</button>
     <button id="dry">Dry run</button>
     <button id="checktools">Check tools</button>
-    <input class="q" id="q" placeholder="filter name or tag" title="Press / to focus, Esc to clear">
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
@@ -192,8 +192,77 @@ function el(tag, cls, text) {
 function matchesQuery(r) {
   const q = (ui.q || "").trim().toLowerCase();
   if (!q) return true;
-  const hay = [r.name || "", (r.summary || ""), (r.tags || []).join(" ")].join(" ").toLowerCase();
+  const hay = [r.name || "", (r.summary || ""), (r.reason || ""), (r.tags || []).join(" ")]
+    .join(" ").toLowerCase();
   return hay.includes(q);
+}
+
+function searchMode() {
+  return (ui.q || "").trim().length > 0;
+}
+
+// Search spans the whole Sample catalogue, not the tab you happen to be on, so it
+// merges card rows (which know install state) with catalogue-only entries.
+function searchRows() {
+  const byId = new Map();
+  (state.catalogue || []).forEach(c => byId.set(c.id, {
+    id: c.id, name: c.name, kind: c.kind, tags: c.tags || [], stars: c.stars || 0,
+    summary: c.summary || "", target: c.target, stock: c.stock,
+    homepage: c.homepage || "", repo_url: c.repo_url || "",
+    state: "review", installed: null, clash: false, claims: [],
+    reason: c.verified ? "in the card list" : "draft — cannot be installed yet",
+    hosts: c.hosts || [],
+  }));
+  (state.rows || []).forEach(r => byId.set(r.id, { ...(byId.get(r.id) || {}), ...r }));
+  return [...byId.values()].filter(matchesQuery)
+    .sort((a, b) => (b.stars || 0) - (a.stars || 0) || a.name.localeCompare(b.name));
+}
+
+function renderSearch() {
+  const rows = searchRows();
+  document.getElementById("legend").textContent =
+    `Searching all ${(state.catalogue || []).length} MPC Sample projects — tabs and ` +
+    `filters are ignored while searching.`;
+  const box = document.getElementById("rows");
+  box.textContent = "";
+  if (!rows.length) {
+    box.append(el("div", "empty", `nothing matches “${ui.q}”`));
+  }
+  rows.forEach(r => {
+    const row = el("div", "row");
+    const left = el("div");
+    const name = el("div", "name");
+    name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
+    if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
+    (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
+    if (r.stars) name.append(el("span", "stars", "★" + r.stars));
+    left.append(name, el("div", "meta", r.reason || r.summary || ""));
+
+    const ver = el("div", "ver");
+    ver.textContent = r.installed || r.latest || "";
+
+    const [cls, label] = PILL[r.state] || ["p-blk", r.state];
+    const pill = el("span", "pill " + cls);
+    pill.append(el("i"), el("span", "", label));
+
+    const act = el("div", "act");
+    if ((r.state === "new" || r.state === "update") && !r.clash) {
+      const b = el("button", "", r.state === "update" ? "Update" : "Install");
+      b.onclick = () => sync([r.id], false);
+      act.append(b);
+    }
+    row.append(left, ver, pill, act);
+    box.append(row);
+  });
+
+  for (const id of ["update", "installall", "dry"]) {
+    const b = document.getElementById(id);
+    b.disabled = true;
+  }
+  document.getElementById("update").textContent = "Clear search to act";
+  document.getElementById("installall").textContent = "Install";
+  document.getElementById("foot").textContent =
+    `${rows.length} match “${ui.q}” across the whole catalogue — Esc clears the search`;
 }
 
 function visibleRows() {
@@ -449,6 +518,13 @@ function render() {
   }
 
   renderTabs();
+  if (searchMode()) {
+    // Search is global: no tabs, no banner, nothing narrowed behind your back.
+    document.getElementById("modes").textContent = "";
+    document.getElementById("launcherbanner").hidden = true;
+    renderSearch();
+    return;
+  }
   if (ui.view === "catalogue") { renderCatalogue(); return; }
   renderLauncherBanner();
 
