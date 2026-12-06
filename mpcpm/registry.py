@@ -97,6 +97,10 @@ class Recipe:
     # The archive shape `mpcpm classify` recognised, if it has been run. A layout
     # is a fact about the file list; it is not a claim that the build works.
     layout: str | None = None
+    # Hardware evidence someone else published: [{by, firmware, note, url}]. It is
+    # not `verified` — it says a system works, not that our install steps match the
+    # archive — so it is shown as a separate, attributed claim.
+    tested: list = field(default_factory=list)
     path: Path | None = None
     # What it runs *inside*, not what it runs on: a CLAP plug-in needs Melodee,
     # a Knob FX needs the stock app, an OS needs nothing but the card.
@@ -270,6 +274,7 @@ class Recipe:
             homepage=raw.get("homepage"),
             notes=raw.get("notes"),
             layout=raw.get("layout"),
+            tested=raw.get("tested") or [],
             path=path,
             hosts=[str(h) for h in raw.get("hosts") or []],
             tags=[str(t) for t in raw.get("tags") or []],

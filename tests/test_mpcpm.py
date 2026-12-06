@@ -546,6 +546,29 @@ def test_archive_shapes_are_recognised_from_the_file_list():
 
 
 
+def test_a_third_party_report_is_data_not_verification(tmp_path, card, monkeypatch):
+    """SampleBoot says a system works. That is evidence, not our install steps."""
+    import yaml
+
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing")
+    doc = yaml.safe_load((tmp_path / "thing.yaml").read_text())
+    doc["tested"] = [{"by": "SampleBoot 1.0.6 changelog", "firmware": "1.3.0.12",
+                      "url": "https://example.invalid"}]
+    (tmp_path / "thing.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
+
+    registry = Registry.load(tmp_path)
+    assert registry.get("thing").tested[0]["firmware"] == "1.3.0.12"
+    # ...and the recipe is still exactly as verified as it was before: unchanged.
+    assert registry.get("thing").status == "verified"
+
+    app = server.App(registry, card, github=FakeGitHub({}))
+    row = next(c for c in app.state()["catalogue"] if c["id"] == "thing")
+    assert row["tested"][0]["by"].startswith("SampleBoot")
+
+
 def test_the_page_reads_the_checked_in_layout_inventory(tmp_path, card, monkeypatch):
     """CI classifies layouts into registry/layouts.json; the page shows them."""
     import json as _json

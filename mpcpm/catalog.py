@@ -277,7 +277,7 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
             except yaml.YAMLError:
                 prior = {}
             if (prior.get("install") or prior.get("layout") or prior.get("proposed")
-                    or prior.get("status") == "verified"):
+                    or prior.get("tested") or prior.get("status") == "verified"):
                 local.append(entry.id)
                 kept.append(entry.id)
                 continue
@@ -302,6 +302,8 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
                 doc["layout"] = old["layout"]
             if old.get("proposed"):
                 doc["proposed"] = old["proposed"]
+            if old.get("tested"):
+                doc["tested"] = old["tested"]
         target.write_text(yaml.safe_dump(doc, sort_keys=False,
                                          width=100, allow_unicode=True))
         written.append(entry.id)

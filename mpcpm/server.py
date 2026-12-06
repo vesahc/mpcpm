@@ -284,6 +284,7 @@ class App:
                 "summary": (recipe.summary or "")[:140],
                 "watch": bool(recipe.watch_url),
                 "layout": recipe.layout or inventory.get(recipe.id, ""),
+                "tested": recipe.tested,
                 "staged": (staged.get(recipe.id) or {}).get("version"),
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
