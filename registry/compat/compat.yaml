@@ -1,7 +1,7 @@
 # Which software can read files made on other machines.
 #
 # Only entries with a quote from the maker's own documentation are listed. Absence
-# is not proof of inability — it means nobody has published the capability.
+# is not proof of inability - it means nobody has published the capability.
 
 readers:
   - id: mpc-simple
@@ -12,7 +12,7 @@ readers:
     source: https://mpcsimple.com/
     note: >-
       "Loads programs and beats from the MPC60, MPC3000, MPC2000XL, MPC1000/2500,
-      MPC4000 and MPC5000, their sounds, and MPC .xpm programs — a whole beat
+      MPC4000 and MPC5000, their sounds, and MPC .xpm programs - a whole beat
       folder at once with Load Folder." Loads only; it does not write those
       formats back.
 

@@ -2,7 +2,7 @@ name: codeql
 
 # Static analysis of what we wrote: path handling, subprocess use, the local web
 # server. It cannot see the card and it says nothing about the archives we
-# download — those arrive from other people's releases, and the defence there is
+# download - those arrive from other people's releases, and the defence there is
 # install.py's path/symlink guards and checksum verification, not a scanner.
 
 on:

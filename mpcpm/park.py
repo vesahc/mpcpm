@@ -50,7 +50,7 @@ def launcher_problem(card: Card) -> str | None:
     """Why parking cannot work on this card, or None when it can."""
     launcher = card.detect_launcher()
     if launcher is None:
-        return ("no boot menu on this card — nothing to hide a system from; "
+        return ("no boot menu on this card - nothing to hide a system from; "
                 "install SampleBoot first")
     if launcher != "sampleboot":
         return (f"{launcher} has no hidden-folder convention, so it cannot park. "
@@ -81,7 +81,7 @@ def candidates(registry: Registry, card: Card,
         # would otherwise rename folders on a menu that does not understand `_`.
         return [], [problem]
     if not firmware:
-        return [], ["card firmware unknown — run 'mpcpm card init --firmware X'"]
+        return [], ["card firmware unknown - run 'mpcpm card init --firmware X'"]
 
     for rid in sorted(card.installed):
         if rid not in registry:
@@ -98,7 +98,7 @@ def candidates(registry: Registry, card: Card,
             continue
         folder = menu_folder(card, rid)
         if folder is None:
-            unclear.append(f"{recipe.name}: not a single menu folder — "
+            unclear.append(f"{recipe.name}: not a single menu folder; "
                            f"installed at the card root? remove it first")
             continue
         if Path(folder).name.startswith(PREFIX):
@@ -122,7 +122,7 @@ def park(card: Card, ready: list[Candidate], firmware: str,
         src = card.root / cand.folder
         dst = card.root / cand.hidden
         if dst.exists():
-            refused.append(f"{cand.name}: {cand.hidden} already exists — "
+            refused.append(f"{cand.name}: {cand.hidden} already exists - "
                            f"rename or remove it first")
             continue
         if not dry_run:
@@ -157,10 +157,10 @@ def unpark(card: Card, ids: list[str] | None = None,
         src = card.root / hidden
         dst = card.root / folder
         if not src.is_dir():
-            missing.append(f"{rid}: {hidden} is not on the card — left as recorded")
+            missing.append(f"{rid}: {hidden} is not on the card - left as recorded")
             continue
         if dst.exists():
-            missing.append(f"{rid}: {folder} already exists — not overwriting it")
+            missing.append(f"{rid}: {folder} already exists - not overwriting it")
             continue
         if not dry_run:
             try:

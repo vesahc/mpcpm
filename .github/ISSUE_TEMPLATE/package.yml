@@ -15,7 +15,7 @@ body:
     id: source
     attributes:
       label: Where it comes from
-      description: GitHub repo, itch page, shop page — whatever publishes the build.
+      description: GitHub repo, itch page, shop page - whatever publishes the build.
     validations:
       required: true
 

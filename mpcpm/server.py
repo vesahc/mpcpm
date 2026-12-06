@@ -2,7 +2,7 @@
 
 Deliberately a local HTTP server and one static page: no packaging, no signing,
 no Electron, and it behaves the same on macOS and Windows. It calls the same
-resolver as the CLI — there is one source of truth for what is installable.
+resolver as the CLI - there is one source of truth for what is installable.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def _is_newer(latest: str, installed: str) -> bool:
     """True only when the two versions order: an unordered pair is not an update."""
     try:
         return compare_versions(latest, installed) > 0
-    except Exception:  # noqa: BLE001 — a version we cannot order is not an update
+    except Exception:  # noqa: BLE001 - a version we cannot order is not an update
         return False
 
 
@@ -107,7 +107,7 @@ class App:
             # The recipes on disk just changed; a stale registry would keep
             # serving six packages until the server was restarted.
             self.registry = Registry.load(self.registry.root)
-        except Exception as exc:  # noqa: BLE001 — surfaced to the page
+        except Exception as exc:  # noqa: BLE001 - surfaced to the page
             job["error"] = str(exc)
         finally:
             job["running"] = False
@@ -120,7 +120,7 @@ class App:
                 clash = resolve.conflicts(rows, self.card, {row.recipe.id})
                 if clash:
                     row.clash = True
-                    row.reason = clash[0].replace(" — only one can own it", "")
+                    row.reason = clash[0].replace(" - only one can own it", "")
         # The card view answers "what can this card run"; a watched shop page with
         # no install steps is a catalogue entry, not a card item. It stays visible
         # there (and in search) without pretending it belongs on the card.
@@ -217,7 +217,7 @@ class App:
                 f"still missing).")
 
     def _inventoried(self) -> dict:
-        """`registry/layouts.json` — shapes checked in CI, not in this file.
+        """`registry/layouts.json` - shapes checked in CI, not in this file.
 
         Cached on the file's mtime: a scheduled Action rewrites it, but a page
         load should not re-read it 141 times.
@@ -239,7 +239,7 @@ class App:
         return data
 
     def _latest(self, recipe) -> str:
-        """Newest known release version, from cache only — no request per row."""
+        """Newest known release version, from cache only - no request per row."""
         if not recipe.repo:
             return ""
         cached = getattr(self.github, "cached_release", None)
@@ -259,7 +259,7 @@ class App:
             return None
         try:
             return latest if compare_versions(latest, installed) > 0 else None
-        except Exception:  # noqa: BLE001 — a version we cannot order is not an update
+        except Exception:  # noqa: BLE001 - a version we cannot order is not an update
             return None
 
     def catalogue(self) -> list[dict]:
@@ -375,8 +375,8 @@ class App:
     def start_sync(self, ids: list[str], dry_run: bool = False) -> dict:
         """Install in a background thread so the page can show progress.
 
-        An install is a download plus a card write per package — minutes for a
-        batch — and a single POST that returns at the end looks like a hang.
+        An install is a download plus a card write per package - minutes for a
+        batch - and a single POST that returns at the end looks like a hang.
         """
         # Reject nonsense before starting a job: an unknown id is a caller bug,
         # not something to report from inside a thread.
@@ -403,7 +403,7 @@ class App:
                 out = self._sync(ids, dry_run, on_item=self._note_progress)
             job["results"] = out.get("results", [])
             job["error"] = "; ".join(out.get("errors") or []) or None
-        except Exception as exc:  # noqa: BLE001 — surfaced to the page
+        except Exception as exc:  # noqa: BLE001 - surfaced to the page
             job["error"] = str(exc)
         finally:
             job["done"] = job["total"]
@@ -422,7 +422,7 @@ class App:
         # once it is there. Judging the whole batch up front therefore refuses the
         # normal first run ("the menu, plus one system"), so menus install first
         # and every item is re-checked against the card as it stands at that
-        # moment — after the menu has landed, the system nests and passes.
+        # moment - after the menu has landed, the system nests and passes.
         ordered = sorted(ids, key=lambda i: (by_id[i].recipe.kind != "launcher",
                                              ids.index(i)))
         results = []
@@ -432,7 +432,7 @@ class App:
             if on_item:
                 on_item(n, len(ordered), rid)
             row = by_id[rid]
-            # An explicitly named REMOVED row is a reinstall — that is what the
+            # An explicitly named REMOVED row is a reinstall - that is what the
             # Reinstall button is for. `actionable` stays narrow so "install all"
             # never resurrects something the user took off.
             if not row.actionable and row.state != resolve.REMOVED:
@@ -451,16 +451,16 @@ class App:
             problems = resolve.conflicts(rows, self.card, accepted | {rid},
                                          launcher=planned_launcher)
             if problems:
-                message = problems[0].replace(" — only one can own it", "")
+                message = problems[0].replace(" - only one can own it", "")
                 holders = [r.recipe.name for r in rows
                            if r.installed and r.recipe.id != rid
                            and r.recipe.id in message]
                 if holders:
-                    message += f" — remove {holders[0]} first"
+                    message += f" - remove {holders[0]} first"
                 results.append({"id": rid, "ok": False, "message": message})
                 continue
             try:
-                # A parked build sits in `_<name>` — off the menu but still on the
+                # A parked build sits in `_<name>` - off the menu but still on the
                 # card. An update writes the claimed paths, so the folder has to
                 # come back first, or the card keeps the hidden copy and gains a
                 # live one beside it.
@@ -513,7 +513,7 @@ class App:
                              "removed_at": i.get("removed_at") or 0} for i in items]}
 
     def restore(self, rid: str) -> dict:
-        """Put a removed package back from the trash — the undo for `remove`."""
+        """Put a removed package back from the trash - the undo for `remove`."""
         with self._lock:
             try:
                 out = install.restore(self.card, rid)
@@ -546,7 +546,7 @@ class App:
         """Launch a file that `mpcpm stage` put on the card."""
         entry = (self.card.state().get("staged") or {}).get(rid)
         if not entry:
-            raise RegistryError(f"{rid} is not carried on this card — 'mpcpm stage {rid}'")
+            raise RegistryError(f"{rid} is not carried on this card - 'mpcpm stage {rid}'")
         base = (self.card.root / "_mpcpm" / "tools").resolve()
         target = (self.card.root / str(entry.get("file") or "")).resolve()
         # Never trust a stored path either: it must live under the tools folder.
@@ -724,11 +724,11 @@ def _warm_caches(app: "App") -> None:
 
     A cold `serve` otherwise pays one slow HTTP call for the firmware map and one
     GitHub round trip per recipe while the browser waits on /api/state. Failing
-    here is fine — the page falls back to "unknown" and retries on the TTL.
+    here is fine - the page falls back to "unknown" and retries on the TTL.
     """
     try:
         stock.fetch()
-    except Exception:  # noqa: BLE001 — best effort
+    except Exception:  # noqa: BLE001 - best effort
         pass
     # Only what the page actually resolves. Drafts never reach the API (they have
     # no install steps), so warming them was ~130 requests the first paint waited
@@ -748,7 +748,7 @@ def serve(registry: Registry, card: Card, port: int = 8765,
     app = App(registry, card, github=github)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     url = f"http://127.0.0.1:{port}/"
-    print(f"  {url}  — {card.root}")
+    print(f"  {url}  - {card.root}")
     print("  Ctrl-C to stop")
     threading.Thread(target=_warm_caches, args=(app,), daemon=True).start()
     if open_browser:

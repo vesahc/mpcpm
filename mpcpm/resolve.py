@@ -72,7 +72,7 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
         if installed_version:
             return Row(recipe, State.CURRENT, installed_version, None,
                        "installed from a local file; no page to watch")
-        tail = f" — {recipe.known_version}" if recipe.known_version else ""
+        tail = f" - {recipe.known_version}" if recipe.known_version else ""
         return Row(recipe, State.REVIEW, installed_version, None,
                    f"manual download{tail}; install with {add_hint}")
 
@@ -87,12 +87,12 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
     label = "watched page" if opaque else f"page last changed {display}"
     if not installed_version:
         row = Row(recipe, State.REVIEW, None, None,
-                  f"manual download — {label}; install with {add_hint}")
+                  f"manual download - {label}; install with {add_hint}")
         row.detail = token
         return row
     if seen and token != seen:
         row = Row(recipe, State.UPDATE, installed_version, None,
-                  f"{label} — grab the new build")
+                  f"{label} - grab the new build")
         row.detail = token
         return row
     row = Row(recipe, State.CURRENT, installed_version, None,
@@ -102,11 +102,11 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
 
 
 def evaluate(recipe: Recipe, card: Card, github, firmware: str | None = None) -> Row:
-    """What this recipe looks like on the card — or on the firmware you name.
+    """What this recipe looks like on the card - or on the firmware you name.
 
     `firmware` is the read-only preview: the card keeps its recorded version, and
     the gate is asked about the one you are considering. Nothing is written, which
-    is the whole point — a downgrade should be a look before it is a flash.
+    is the whole point - a downgrade should be a look before it is a flash.
     """
     preview = firmware is not None
     row = _evaluate(recipe, card, github, firmware or card.firmware, preview=preview)
@@ -132,7 +132,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         return _manual_row(recipe, installed, installed_version)
 
     # A draft has no install steps and can never be installed, so it is not worth
-    # a GitHub request — with a large registry that is the difference between a
+    # a GitHub request - with a large registry that is the difference between a
     # handful of API calls and hitting the hourly limit.
     if not recipe.verified:
         launcher = card.detect_launcher()
@@ -140,15 +140,15 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         if str(known.get("status", "")).lower().startswith("work"):
             tested = known.get("checked_by") or "reported"
             return Row(recipe, State.REVIEW, installed_version, None,
-                       f"draft — no install steps yet, but {launcher} lists it as "
+                       f"draft - no install steps yet, but {launcher} lists it as "
                        f"working ({tested})")
         return Row(recipe, State.REVIEW, installed_version, None,
-                   "draft — no install steps yet, layout needs verifying")
+                   "draft - no install steps yet, layout needs verifying")
 
     # Nothing that runs on a desktop or in a browser belongs on a card.
     if not recipe.card_installable:
         return Row(recipe, State.REVIEW, installed_version, None,
-                   f"runs on {', '.join(recipe.runs_on)} — not an SD-card install")
+                   f"runs on {', '.join(recipe.runs_on)} - not an SD-card install")
 
     # No repo: a hand-downloaded copy plus an optional watched page.
     if not recipe.repo:
@@ -169,10 +169,10 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     # 1. Card identity. Without a firmware we cannot judge anything safely.
     if firmware is None:
         row.state = State.HELD
-        row.reason = "card firmware unknown — run 'mpcpm card init --firmware X'"
+        row.reason = "card firmware unknown - run 'mpcpm card init --firmware X'"
         return row
 
-    # 2. Firmware gate — the whole point. Gated on the release that would be
+    # 2. Firmware gate - the whole point. Gated on the release that would be
     # installed, because support can arrive mid-series (Melodee 0.8.0+ for 1.4.0.8).
     ok, why = recipe.check_firmware(firmware, latest, on_card=not preview)
     if not ok:
@@ -188,7 +188,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         wanted = {HOST_ALIASES.get(h, h) for h in recipe.hosts}
         if not (wanted & present):
             row.state = State.HELD
-            row.reason = f"runs inside {', '.join(recipe.hosts)} — not on this card"
+            row.reason = f"runs inside {', '.join(recipe.hosts)} - not on this card"
             return row
 
     # 4. Version comparison, with the tombstone first: something you took off is
@@ -197,7 +197,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     if installed_version is None and tomb:
         when = time.strftime("%Y-%m-%d", time.localtime(tomb.get("removed_at") or 0))
         row.state = State.REMOVED
-        row.reason = (f"removed {when} (was {tomb.get('version') or 'unknown'}) — "
+        row.reason = (f"removed {when} (was {tomb.get('version') or 'unknown'}) - "
                       f"install again to restore")
         return row
 
@@ -207,7 +207,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     if installed_version and installed_launcher and installed_launcher != card.detect_launcher():
         row.state = State.HELD
         row.reason = (f"installed under {installed_launcher}, which is no longer on the "
-                      f"card — reinstall it to make this bootable again")
+                      f"card - reinstall it to make this bootable again")
         return row
 
     if installed_version is None:
@@ -238,7 +238,7 @@ def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,
     """Path claims across everything that would be on the card at once.
 
     With `selected=None` this audits the card as it stands. With a selection it
-    audits the card as it would stand after installing those packages — which is
+    audits the card as it would stand after installing those packages - which is
     the check that stops a launcher and a root-level system being written together.
 
     `launcher` overrides what the card currently reports: a batch that installs a
@@ -263,7 +263,7 @@ def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,
                 label = ("the boot slot (autorun.sh / autorun/)" if path == "@boot"
                          else f"'{path}'")
                 problems.append(
-                    f"{owners[path]} and {row.recipe.id} both claim {label} — only one can own it"
+                    f"{owners[path]} and {row.recipe.id} both claim {label} - only one can own it"
                 )
             else:
                 owners[path] = row.recipe.id

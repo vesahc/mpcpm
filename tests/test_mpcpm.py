@@ -112,7 +112,7 @@ def test_install_writes_files_and_records_them(tmp_path, card):
     assert state["installed"]["thing"]["version"] == "1.0"
     assert "autorun/thing.bin" in state["installed"]["thing"]["files"]
     # Claims are frozen at install time so later launcher changes cannot rewrite
-    # them — including @boot, the shared boot-slot marker.
+    # them - including @boot, the shared boot-slot marker.
     assert state["installed"]["thing"]["claims"] == ["@boot", "autorun"]
 
 
@@ -245,8 +245,8 @@ def test_firmware_gate_holds_a_build_for_another_release(tmp_path, card):
 def test_a_refused_build_is_a_warning_flag_not_just_a_state(tmp_path, card):
     """The page warns on the row ("park it, or upgrade") rather than blanking.
 
-    `held` covers several refusals — unknown firmware, a missing host, a build
-    newer than published — so the firmware refusal needs its own flag; the UI
+    `held` covers several refusals - unknown firmware, a missing host, a build
+    newer than published - so the firmware refusal needs its own flag; the UI
     reads it to tell a non-fatal, this-build-only problem from a real blocker.
     """
     refused = resolve.evaluate(write_recipe(tmp_path, firmware='"1.3.0.12"'),
@@ -584,7 +584,7 @@ def test_archive_shapes_are_recognised_from_the_file_list():
 
 
 def test_a_root_app_can_be_hosted_under_a_menu():
-    """GRIDZILLA alone owns the boot slot; nested it must not — that's the whole
+    """GRIDZILLA alone owns the boot slot; nested it must not - that's the whole
     point of modelling `hosted:` instead of telling people to copy folders."""
     from pathlib import Path
 
@@ -674,7 +674,7 @@ def test_the_report_block_is_one_function_shared_by_cli_and_page(tmp_path):
     assert "id: thing" in block
     assert "firmware gate" in block
     assert "what actually happened" in block
-    # The page calls the same function — not a second copy of the format.
+    # The page calls the same function - not a second copy of the format.
     assert server.report_block is cli.report_block
 
 
@@ -892,7 +892,7 @@ def test_plan_on_a_bare_card_asks_for_one_menu_instead_of_pairwise_clashes(
     assert "clash:" not in out
 
     # With a menu installed the claim sets are nested, so the real clash is the
-    # second menu wanting the same root — that one must still be reported.
+    # second menu wanting the same root - that one must still be reported.
     (card.root / "autorun").mkdir(exist_ok=True)
     state = card.state()
     state["installed"]["sampleboot"] = {
@@ -1234,7 +1234,7 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
     monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
     # Watched pages are fetched with a bare httpx.get and a 25 s timeout, so a
     # registry entry with a watch_url would reach the network from a "no network"
-    # test — and hang for the full timeout where egress is blackholed instead of
+    # test - and hang for the full timeout where egress is blackholed instead of
     # refused. Stub the token lookup so the state endpoint stays hermetic.
     monkeypatch.setattr(resolve_module, "watch_token",
                         lambda url, pattern=None, ttl=None: ("tok123456789", "v1"))
@@ -1242,7 +1242,7 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
     registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
 
     # Non-card targets (desktop/browser/docs) only appear in the catalogue via
-    # imported drafts, and registry/drafts*/ is gitignored — a fresh clone has
+    # imported drafts, and registry/drafts*/ is gitignored - a fresh clone has
     # none of them. Inject one so this invariant is checked on every checkout
     # instead of only on a working tree that happens to carry generated data.
     import dataclasses
@@ -1390,7 +1390,7 @@ def test_park_hides_a_system_this_firmware_cannot_run(tmp_path, card):
     assert not refused
     assert done[0]["hidden"] == "autorun/mods/_Thing"
     assert not (card.root / "autorun/mods/Thing").exists()
-    # The bytes are still there — this is a rename, not a removal.
+    # The bytes are still there - this is a rename, not a removal.
     assert (card.root / "autorun/mods/_Thing/autorun/autorun.sh").is_file()
     assert card.parked["thing"]["folder"] == "autorun/mods/Thing"
     # Once hidden it is no longer offered: the menu already ignores it.
@@ -1427,7 +1427,7 @@ def test_a_parked_build_keeps_tracking_its_release(tmp_path, card, monkeypatch):
 
 
 def test_updating_a_parked_build_unparks_the_folder_first(tmp_path, card, monkeypatch):
-    """Install writes the claimed paths, so the hidden folder has to come back —
+    """Install writes the claimed paths, so the hidden folder has to come back -
     otherwise the card ends up with the parked copy *and* a live one beside it."""
     from mpcpm import server
 

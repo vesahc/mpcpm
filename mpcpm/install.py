@@ -1,4 +1,4 @@
-"""Turning a release archive into files on a card — planned, then applied."""
+"""Turning a release archive into files on a card - planned, then applied."""
 
 from __future__ import annotations
 

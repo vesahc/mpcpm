@@ -1,7 +1,7 @@
 """Emulator hand-off: prove a card is bootable, and bundle what the emulator needs.
 
 The MPC Sample emulator (Phenix2417/mpc-sample-emulator) runs Akai's firmware in
-Android's Linux terminal, with the microSD card as a folder — so a card's autorun
+Android's Linux terminal, with the microSD card as a folder - so a card's autorun
 boots there exactly as on hardware. It cannot be launched from a desktop, so this
 does the two useful things instead: check the card would boot, and produce a
 bundle of just the bootable files to copy over.
@@ -39,10 +39,10 @@ def preflight(card: Card) -> Preflight:
     if launcher:
         out.note(f"launcher detected: {launcher}")
     elif card.has("autorun") or card.has("autorun.sh"):
-        out.note("autorun present without a recognised launcher — boots the stock app "
+        out.note("autorun present without a recognised launcher - boots the stock app "
                  "or a single system")
     else:
-        out.block("no autorun/ and no autorun.sh — the card would boot stock, nothing to test")
+        out.block("no autorun/ and no autorun.sh - the card would boot stock, nothing to test")
 
     if not card.firmware:
         out.note("card firmware not recorded; the emulator runs its own firmware, so "
@@ -50,7 +50,7 @@ def preflight(card: Card) -> Preflight:
     elif not card.firmware.startswith("1.3"):
         # The kit documents 1.3.0; a 1.4-only card is not a fair test there.
         out.block(f"this card is on {card.firmware}, but the emulator documents "
-                  f"firmware 1.3.0 — anything 1.4-only (MP Selector, GRIDZILLA 1.4) "
+                  f"firmware 1.3.0 - anything 1.4-only (MP Selector, GRIDZILLA 1.4) "
                   f"will not boot in it")
 
     for rid, entry in card.installed.items():
@@ -63,7 +63,7 @@ def preflight(card: Card) -> Preflight:
 
 
 def boot_paths(card: Card) -> list[str]:
-    """Top-level entries the MPC boots from — not samples, projects or our own state."""
+    """Top-level entries the MPC boots from - not samples, projects or our own state."""
     names: set[str] = set()
     for entry in card.installed.values():
         for rel in entry.get("files", []):

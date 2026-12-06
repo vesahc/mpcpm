@@ -3,7 +3,7 @@
 Almost every MPC Sample release is one of four layouts. The layout says where
 files go; it emphatically does not say whether the build runs, which firmware it
 wants, or whether it takes the card's boot slot. So a shape produces a *proposal*
-— steps a human still has to agree with — never a verified recipe.
+- steps a human still has to agree with - never a verified recipe.
 
 Shapes, from the archives actually seen in the wild:
 
@@ -128,8 +128,8 @@ def describe(names: list[str]) -> str:
     shape = classify(names)
     if shape is None:
         tops = sorted({n.split("/", 1)[0] for n in _strip_wrapper(names)})[:4]
-        return "unrecognised layout — top level: " + ", ".join(tops)
-    return f"{shape.id} — {shape.title}"
+        return "unrecognised layout - top level: " + ", ".join(tops)
+    return f"{shape.id} - {shape.title}"
 
 
 def basename(path: str) -> str:
