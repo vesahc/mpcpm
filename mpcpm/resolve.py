@@ -43,6 +43,10 @@ class Row:
     stars: int = 0
     pushed: str | None = None
     released: str | None = None
+    # Where the checksum of the installed archive came from: "upstream" (the
+    # release publishes one), "none" (it does not, so the bytes were accepted
+    # unverified), or None for anything installed before this was recorded.
+    checksum: str | None = None
 
     @property
     def actionable(self) -> bool:
@@ -93,10 +97,22 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
     return row
 
 
-def evaluate(recipe: Recipe, card: Card, github) -> Row:
+def evaluate(recipe: Recipe, card: Card, github, firmware: str | None = None) -> Row:
+    """What this recipe looks like on the card — or on the firmware you name.
+
+    `firmware` is the read-only preview: the card keeps its recorded version, and
+    the gate is asked about the one you are considering. Nothing is written, which
+    is the whole point — a downgrade should be a look before it is a flash.
+    """
+    row = _evaluate(recipe, card, github, firmware or card.firmware)
+    entry = card.installed.get(recipe.id) or {}
+    row.checksum = entry.get("checksum_source")
+    return row
+
+
+def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None) -> Row:
     installed = card.installed.get(recipe.id)
     installed_version = installed["version"] if installed else None
-    firmware = card.firmware
 
     # Reference entries identify compatibility; they are never installed by this
     # tool (JJOS-era machines take an OS image, not an SD-card autorun folder).
@@ -205,8 +221,9 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
     return row
 
 
-def evaluate_all(registry: Registry, card: Card, github) -> list[Row]:
-    return [evaluate(r, card, github) for r in registry]
+def evaluate_all(registry: Registry, card: Card, github,
+                 firmware: str | None = None) -> list[Row]:
+    return [evaluate(r, card, github, firmware) for r in registry]
 
 
 def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,
