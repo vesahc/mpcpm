@@ -7,6 +7,11 @@ pre-1.0, so minor versions may change behaviour.
 
 ### Added
 
+- **A backup warning and a disclaimer.** The README opens with a warning to back up
+  the card before the first install, `card init` prints the same reminder, and a
+  "Safety and disclaimer" section states plainly that `verified` is about install
+  steps and not about whether a package is safe, that a boot script runs at power-on,
+  and that installing a third-party package is at your own risk.
 - **Hardware evidence on the card view.** A `tested:` report for the firmware the
   card is on now shows under the row, with who reported it and a link to where
   they said so - kept quieter than the row and separate from `verified`, which is

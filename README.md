@@ -10,6 +10,16 @@ it, parked. Installing is how it acts on what it finds.
 
 Version **0.2.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
+> **Back up your card before the first install.** mpcpm writes files to the card,
+> and some packages it installs add a boot script the MPC runs at power-on. Copy
+> the whole card to your computer first and keep that copy until you know the card
+> boots. mpcpm keeps a backup of every file it replaces under `.mpcpm/backup/`, but
+> that only covers what this tool wrote: a card that was already broken, or built by
+> hand from a forum post, has no such copy.
+>
+> Nothing here has been audited for you. `verified` is about install steps, not about
+> whether a package is safe. See [Safety and disclaimer](#safety-and-disclaimer).
+
 ## Install
 
 ```sh
@@ -377,6 +387,27 @@ python -m pytest tests -q
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import.
+
+## Safety and disclaimer
+
+Back up the card before the first install, and again before a firmware change. The
+warning at the top is not boilerplate: this tool writes files to a card that the MPC
+boots from, and one of the things it can write is a boot script.
+
+**No warranty, and no responsibility for what a third-party package does.** mpcpm
+downloads and extracts releases that other people publish. `verified` means the
+install steps were checked against the archive: where the files go, the checksum the
+release publishes, the firmware it claims to want. It does not mean the package is
+safe, that anyone audited it, or that it will boot on your card. A package that runs
+on the MPC can read and write the card, and a boot script runs at power-on with
+whatever the device gives it.
+
+You install at your own risk. The authors accept no liability for data loss, a card
+that will not boot, samples or projects that disappear, or anything malicious inside
+a package someone chose to install. What is actually done about it is listed under
+[Security](#security): checksums where a release publishes one, a record of where
+each checksum came from, refused archive paths and symlinks, and a card view that
+marks anything installed without a published checksum.
 
 ## Security
 

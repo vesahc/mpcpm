@@ -427,6 +427,8 @@ def cmd_card(args) -> int:
     if args.action == "init":
         state = card.init(args.firmware, force=args.force)
         print(f"  initialised {card.root} (firmware {state['firmware'] or 'unset'})")
+        print(c("  back up this card before installing: copy the whole card somewhere "
+                "safe first. .mpcpm/backup covers only the files mpcpm replaces.", DIM))
     elif args.action == "set-firmware":
         card.set_firmware(args.firmware)
         print(f"  firmware recorded as {args.firmware}")
