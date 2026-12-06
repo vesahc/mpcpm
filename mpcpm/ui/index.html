@@ -559,6 +559,12 @@ function renderCatalogue() {
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
 
     if (r.paid) name.append(el("span", "tag paid", "paid"));
+    // Installed, but the author published no checksum for the bytes we kept.
+    if (r.installed && r.checksum === "none") {
+      const u = el("span", "tag", "no sha256");
+      u.title = "installed without a published checksum — nothing to check this build against";
+      name.append(u);
+    }
     // Hidden from the boot menu, still installed: a state, not an action.
     if (r.parked) {
       const p = el("span", "tag", "parked");
@@ -965,6 +971,12 @@ function render() {
     }
     if (r.verified) name.append(el("span", "tag verified", "verified"));
     if (r.paid) name.append(el("span", "tag paid", "paid"));
+    // Installed, but the author published no checksum for the bytes we kept.
+    if (r.installed && r.checksum === "none") {
+      const u = el("span", "tag", "no sha256");
+      u.title = "installed without a published checksum — nothing to check this build against";
+      name.append(u);
+    }
     // Hidden from the boot menu, still installed: a state, not an action.
     if (r.parked) {
       const p = el("span", "tag", "parked");

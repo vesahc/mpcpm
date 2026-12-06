@@ -59,7 +59,9 @@ pip install -e .
 mpcpm card init --card /Volumes/SAMPLER64 --firmware 1.4.0.8   # once per card
 mpcpm import                                                   # the rest of the catalogue (see below)
 mpcpm check                                                    # what is there, what could be
+mpcpm check --firmware 1.3.0.12                                # "if I downgraded?" — nothing written
 mpcpm plan                                                     # exact releases, sizes, checksums
+mpcpm plan --firmware 1.3.0.12                                 # the same look, against another firmware
 mpcpm sync --only melodee                                      # download, verify, install
 mpcpm sync                                                     # everything safe
 mpcpm remove mpctracker                                        # only files we installed
@@ -292,7 +294,7 @@ confirmation to you.
 python -m pytest tests -q
 ```
 
-69 tests, no network: archive layout parsing (including archives with no
+72 tests, no network: archive layout parsing (including archives with no
 directory entries), hosted remaps and generated name files, the firmware gate
 including per-release floors, user-data preservation, symlink refusal, conflict
 detection, version ordering, catalogue import.
@@ -313,8 +315,11 @@ What runs, and what it does not cover:
   by a scanner: absolute paths and `..` entries in an archive are refused,
   symlinks are refused, and a download is checked against the checksum its release
   publishes.
-- **Known gap:** a release that publishes no checksum installs unverified, and
-  nothing on the row says so yet.
+- **Provenance, not just a hash.** Every install records where its checksum came
+  from — `upstream` when the release publishes one, `none` when the bytes were
+  accepted without one — and the row says so (`no sha256`), because an installed
+  archive is not a verified one. Installs made before this was recorded show
+  `checksum unrecorded` rather than being quietly assumed fine.
 
 ## License
 
