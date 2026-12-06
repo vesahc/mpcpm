@@ -14,6 +14,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -333,6 +334,35 @@ RUNMPC_KINDS = {
 }
 
 
+def github_repo(url: str) -> str:
+    """`https://github.com/owner/repo` -> `owner/repo`; empty for anything else.
+
+    Parse the host instead of looking for "github.com/" inside the string. A
+    catalogue entry whose link is `https://evil.example/github.com/o/r` would
+    otherwise be attributed to github.com/o/r, and every release, star and
+    checksum lookup would follow it there.
+    """
+    text = (url or "").strip()
+    if not text:
+        return ""
+    if "://" not in text:
+        text = "https://" + text
+    try:
+        parts_url = urlsplit(text)
+        host = (parts_url.hostname or "").lower()
+    except ValueError:
+        return ""
+    if host not in ("github.com", "www.github.com"):
+        return ""
+    parts = [p for p in parts_url.path.split("/") if p]
+    if len(parts) < 2:
+        return ""
+    owner, name = parts[0], parts[1]
+    if name.endswith(".git"):
+        name = name[:-4]
+    return f"{owner}/{name}" if owner and name else ""
+
+
 def load_runmpc(path: Path) -> list[Entry]:
     raw = json.loads(Path(path).read_text())
     items = raw if isinstance(raw, list) else (raw.get("items") or [])
@@ -343,7 +373,7 @@ def load_runmpc(path: Path) -> list[Entry]:
             continue
         links = item.get("links") or {}
         home = str(links.get("home") or links.get("repo") or "")
-        repo = home.split("github.com/", 1)[1].strip("/") if "github.com/" in home else ""
+        repo = github_repo(home)
         cost = str(item.get("cost") or "").lower()
         installs = [str(i) for i in item.get("install") or []]
         out.append(Entry(
