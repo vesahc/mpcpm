@@ -152,7 +152,7 @@
           (needs network). Verified recipes are never overwritten.">Re-import catalogue</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
-    <label class="check"><input type="checkbox" id="cardonly"> on my SD card</label>
+    <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="instonly"> installed</label>
     <select id="sort">
@@ -229,8 +229,8 @@ const KIND_ORDER = ["os", "launcher", "mod", "plugin", "game", "tool", "dev", "g
 const KIND_RANK = Object.fromEntries(KIND_ORDER.map((k, i) => [k, i]));
 const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
                      launcher: "Menu", tool: "Tool", dev: "Dev", guide: "Guide" };
-const WHERE = { desktop: "on a computer", browser: "in a browser", docs: "docs",
-                other: "elsewhere" };
+const WHERE = { desktop: "runs on this computer", browser: "runs in a browser",
+                docs: "documentation", other: "elsewhere" };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -514,16 +514,17 @@ function renderCatalogue() {
     } else if (r.hosts && r.hosts.length) {
       right.textContent = "needs " + r.hosts.join(", ");
     } else {
-      right.textContent = "on your SD card";
+      // Target, not state: this row is not installed, and "on your SD card" read
+      // as if it were.
+      right.textContent = "installs to the card";
     }
     row.append(left, right);
     box.append(row);
   });
 
-  const btn = document.getElementById("update");
-  btn.disabled = true;
-  btn.textContent = "Card view only";
-  document.getElementById("dry").disabled = true;
+  for (const id of ["update", "installall", "dry"]) {
+    document.getElementById(id).hidden = true;
+  }
   document.getElementById("foot").textContent =
     `${rows.length} projects for the MPC Sample · ` +
     `${(state.catalogue || []).filter(r => r.verified).length} installable today · ` +
@@ -641,6 +642,10 @@ function renderLauncherBanner() {
 
 function render() {
   const s = state;
+  // Card-only actions; the catalogue view hides them (it has per-row actions).
+  for (const id of ["update", "installall", "dry"]) {
+    document.getElementById(id).hidden = false;
+  }
   // Anything ticked that is no longer installable drops out of the selection.
   for (const id of [...picked]) {
     if (!s.rows.find(r => r.id === id && (r.state === "new" || r.state === "removed"))) {
