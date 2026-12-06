@@ -111,6 +111,13 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
     # a GitHub request — with a large registry that is the difference between a
     # handful of API calls and hitting the hourly limit.
     if not recipe.verified:
+        launcher = card.detect_launcher()
+        known = (recipe.compat or {}).get(launcher or "") or {}
+        if str(known.get("status", "")).lower().startswith("work"):
+            tested = known.get("checked_by") or "reported"
+            return Row(recipe, State.REVIEW, installed_version, None,
+                       f"draft — no install steps yet, but {launcher} lists it as "
+                       f"working ({tested})")
         return Row(recipe, State.REVIEW, installed_version, None,
                    "draft — no install steps yet, layout needs verifying")
 

@@ -101,6 +101,9 @@ class Recipe:
     # Topics from the catalogue (synth, sequencer, drum-machine…), not a taxonomy
     # this tool invents.
     tags: list[str] = field(default_factory=list)
+    # Per-launcher compatibility quoted from the catalogue: launcher → {status,
+    # versions, notes}. Claims made by the launcher's own docs, not by us.
+    compat: dict = field(default_factory=dict)
     # Which hardware family. JJOS-era MPCs are a different family entirely.
     devices: list[str] = field(default_factory=lambda: ["mpc-sample"])
     runs_on: list[str] = field(default_factory=lambda: ["device"])
@@ -257,6 +260,7 @@ class Recipe:
             path=path,
             hosts=[str(h) for h in raw.get("hosts") or []],
             tags=[str(t) for t in raw.get("tags") or []],
+            compat=raw.get("compat") or {},
             devices=([str(raw["device"])] if isinstance(raw.get("device"), str)
                      else [str(d) for d in raw.get("device") or ["mpc-sample"]]),
             runs_on=[str(r) for r in raw.get("runs_on") or ["device"]],

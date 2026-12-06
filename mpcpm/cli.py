@@ -371,11 +371,13 @@ def cmd_import(args) -> int:
     if args.runmpc:
         source_root = Path(args.runmpc).expanduser()
         entries = catalog.load_runmpc(source_root)
+        compat: dict = {}
         default_out = registry.root / "drafts-runmpc"
     else:
         source_root = (Path(args.catalog).expanduser() if args.catalog
                        else catalog.clone_catalog(CACHE / "samplemods"))
         entries = catalog.load_catalog(source_root)
+        compat = catalog.load_compat(source_root)
         default_out = registry.root / "drafts"
     out = Path(args.out) if args.out else default_out
     if args.device:
@@ -395,6 +397,7 @@ def cmd_import(args) -> int:
         # runmpc is the secondary source: if a project already has a recipe under
         # another slug, it keeps the existing one instead of duplicating it.
         existing_repos=({r.repo for r in registry if r.repo} if args.runmpc else set()),
+        compat=compat,
     )
     print(f"  catalogue {source_root} — {result['total']} entries "
           f"({len([e for e in entries if e.repo])} with a GitHub repo)")

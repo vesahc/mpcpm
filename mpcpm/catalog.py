@@ -119,7 +119,21 @@ def load_catalog(root: Path) -> list[Entry]:
     return entries
 
 
-def to_recipe(entry: Entry) -> dict:
+HOST_BASES = {"sampleboot": "autorun/mods/{name}", "mpselector": "firmware/{id}"}
+
+
+def load_compat(root: Path) -> dict[str, dict]:
+    """The catalogue's per-launcher compatibility table: launcher → {slug: entry}."""
+    path = root / "data" / "compat.json"
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return {launcher: body.get("entries") or {}
+            for launcher, body in raw.items() if isinstance(body, dict)}
+
+
+def to_recipe(entry: Entry, compat: dict | None = None) -> dict:
     firmware = entry.firmware or []
     doc = {
         "id": entry.id,
@@ -159,12 +173,43 @@ def to_recipe(entry: Entry) -> dict:
         doc["version"] = entry.version
     if entry.website:
         doc["homepage"] = entry.website
+
+    # Per-launcher compatibility, quoted from the catalogue, plus the hosting block
+    # it implies — so a promoted draft does not have to rediscover this.
+    if compat:
+        per_launcher = {name: table[entry.id]
+                        for name, table in compat.items() if entry.id in table}
+        if per_launcher:
+            doc["compat"] = {
+                name: {"status": body.get("status"),
+                       "versions": body.get("versions"),
+                       "notes": (body.get("notes") or "")[:240]}
+                for name, body in per_launcher.items()
+            }
+            hosted: dict[str, dict] = {}
+            for name, body in per_launcher.items():
+                if not str(body.get("status", "")).lower().startswith("work"):
+                    continue
+                if name not in HOST_BASES or entry.kind == "launcher":
+                    continue
+                block: dict = {"base": HOST_BASES[name]}
+                notes = (body.get("notes") or "").lower()
+                # "0.1.0 needs sampleboot.inplace; 0.1.1 doesn't" must not set it.
+                if ("inplace" in notes and "doesn't" not in notes
+                        and "does not" not in notes):
+                    block["inplace"] = True
+                if name == "sampleboot":
+                    block["write"] = {"sampleboot.txt": "{name} {version}"}
+                hosted[name] = block
+            if hosted:
+                doc["hosted"] = hosted
     return doc
 
 
 def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = None,
                  force: bool = False, existing_ids: set[str] | None = None,
-                 existing_repos: set[str] | None = None) -> dict:
+                 existing_repos: set[str] | None = None,
+                 compat: dict | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     existing_ids = existing_ids or set()
     existing_repos = set(existing_repos or set())
@@ -184,7 +229,22 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
         if target.exists() and not force:
             kept.append(entry.id)
             continue
-        target.write_text(yaml.safe_dump(to_recipe(entry), sort_keys=False,
+        doc = to_recipe(entry, compat)
+        # Re-importing refreshes catalogue metadata but must not throw away work a
+        # human did on this file: install steps, a verified status, hand notes.
+        if target.exists():
+            try:
+                old = yaml.safe_load(target.read_text()) or {}
+            except yaml.YAMLError:
+                old = {}
+            if old.get("install"):
+                doc["install"] = old["install"]
+            if old.get("status") == "verified":
+                doc["status"] = "verified"
+            if old.get("notes") and old.get("install"):
+                doc["notes"] = (str(doc.get("notes") or "").rstrip()
+                                + "\n" + str(old["notes"]).rstrip())
+        target.write_text(yaml.safe_dump(doc, sort_keys=False,
                                          width=100, allow_unicode=True))
         written.append(entry.id)
         if entry.repo:

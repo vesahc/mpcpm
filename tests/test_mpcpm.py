@@ -370,6 +370,29 @@ def test_topic_tags_are_parsed_and_carried(tmp_path):
     assert doc["tags"] == ["drum-machine", "effect"]
 
 
+def test_launcher_compat_fills_hosting_and_respects_inplace_negation(tmp_path):
+    from mpcpm.catalog import Entry, to_recipe
+
+    compat = {"sampleboot": {
+        "x": {"status": "Works", "versions": "1.0", "notes": "needs an empty "
+              "sampleboot.inplace file", "checked_by": "Tested"},
+        "y": {"status": "Works", "versions": "0.1", "notes":
+              "0.1.0 needs an empty sampleboot.inplace file; 0.1.1 doesn't"},
+        "z": {"status": "Broken", "versions": "?", "notes": ""},
+    }}
+
+    doc = to_recipe(Entry(id="x", name="X", kind="os", repo="a/x"), compat)
+    assert doc["hosted"]["sampleboot"]["base"] == "autorun/mods/{name}"
+    assert doc["hosted"]["sampleboot"]["inplace"] is True
+    assert doc["compat"]["sampleboot"]["status"] == "Works"
+
+    doc2 = to_recipe(Entry(id="y", name="Y", kind="os", repo="a/y"), compat)
+    assert "inplace" not in doc2["hosted"]["sampleboot"]
+
+    doc3 = to_recipe(Entry(id="z", name="Z", kind="os", repo="a/z"), compat)
+    assert "hosted" not in doc3
+
+
 def test_draft_recipes_load_but_refuse_to_install(tmp_path, card):
     from mpcpm.catalog import Entry, to_recipe
     import yaml as _yaml
