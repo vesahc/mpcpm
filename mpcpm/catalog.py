@@ -209,7 +209,8 @@ def to_recipe(entry: Entry, compat: dict | None = None) -> dict:
 
 def import_samples(registry, out: Path | None = None, device: str | None = None,
                    force: bool = False, only: str | None = None,
-                   catalog_root: Path | None = None, progress=None) -> dict:
+                   catalog_root: Path | None = None, progress=None,
+                   skip_local: bool = True) -> dict:
     """Clone/refresh the samplemods catalogue and write its drafts into a registry.
 
     Shared by `mpcpm import` and the web UI's Import button, so both paths write
@@ -232,6 +233,7 @@ def import_samples(registry, out: Path | None = None, device: str | None = None,
         existing_ids=claimed,
         compat=compat,
         progress=progress,
+        skip_local=skip_local,
     )
     result["source"] = str(source_root)
     result["out"] = str(out)
@@ -248,11 +250,12 @@ def _cache() -> Path:
 def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = None,
                  force: bool = False, existing_ids: set[str] | None = None,
                  existing_repos: set[str] | None = None,
-                 compat: dict | None = None, progress=None) -> dict:
+                 compat: dict | None = None, progress=None,
+                 skip_local: bool = True) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     existing_ids = existing_ids or set()
     existing_repos = set(existing_repos or set())
-    written, kept, no_repo = [], [], []
+    written, kept, no_repo, local = [], [], [], []
     for entry in entries:
         if only and entry.id not in only:
             continue
@@ -268,6 +271,16 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
         if target.exists() and not force:
             kept.append(entry.id)
             continue
+        if skip_local and target.exists():
+            try:
+                prior = yaml.safe_load(target.read_text()) or {}
+            except yaml.YAMLError:
+                prior = {}
+            if (prior.get("install") or prior.get("layout") or prior.get("proposed")
+                    or prior.get("status") == "verified"):
+                local.append(entry.id)
+                kept.append(entry.id)
+                continue
         doc = to_recipe(entry, compat)
         # Re-importing refreshes catalogue metadata but must not throw away work a
         # human did on this file: install steps, a verified status, hand notes.
@@ -299,7 +312,7 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
             # progress bar that sits still.
             progress(len(written), entry.id)
     return {"written": written, "skipped_existing": kept, "no_repo": no_repo,
-            "total": len(entries)}
+            "skipped_local": local, "total": len(entries)}
 
 
 # ---------------------------------------------------------------- runmpc.com

@@ -62,7 +62,7 @@ class App:
         self._import_lock = threading.Lock()
         self._sync_lock = threading.Lock()
         self.import_job = {"running": False, "started": None, "done_at": None,
-                           "written": 0, "error": None}
+                           "written": 0, "kept_local": 0, "error": None}
         self.sync_job = {"running": False, "started": None, "done_at": None,
                          "total": 0, "done": 0, "current": "", "results": [],
                          "error": None, "dry_run": False}
@@ -93,6 +93,7 @@ class App:
                 self.registry,
                 progress=lambda n, rid: job.__setitem__("written", n))
             job["written"] = len(result["written"])
+            job["kept_local"] = len(result.get("skipped_local") or [])
             # The recipes on disk just changed; a stale registry would keep
             # serving six packages until the server was restarted.
             self.registry = Registry.load(self.registry.root)
