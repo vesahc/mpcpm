@@ -545,6 +545,11 @@ function renderCatalogue() {
       right.append(status, document.createTextNode(" "));
     }
     if (r.latest) right.append(el("span", "meta", "v" + r.latest));
+    if (r.pushed) {
+      const when = el("span", "meta", r.pushed.slice(0, 10));
+      when.title = "last push to the repo";
+      right.append(when);
+    }
     if (r.staged) {
       right.append(el("span", "badge", `carried ${r.staged}`), document.createTextNode(" "));
       const b = el("button", "invite", "Open ▸");
@@ -839,6 +844,12 @@ function render() {
       b.onclick = () => sync([r.id], false);
       act.append(b);
     } else if (r.installed) {
+      // An installed package is the only thing worth reporting hardware evidence
+      // about, so the action lives here rather than in the catalogue.
+      const rep = el("button", "ghost", "Report");
+      rep.title = "Build a hardware verification report and open the GitHub form";
+      rep.onclick = () => reportTool(r.id, r.name);
+      act.append(rep);
       const b = el("button", "ghost", "Remove");
       b.onclick = () => remove(r.id, r.name);
       act.append(b);
@@ -959,6 +970,25 @@ async function sync(ids, dryRun) {
   } finally {
     busy = false;
     await refresh();
+  }
+}
+
+async function reportTool(id, name) {
+  try {
+    const res = await fetch("/api/report?id=" + encodeURIComponent(id));
+    const data = await res.json();
+    if (data.error) { log("✗ " + data.error, true); return; }
+    let copied = false;
+    try { await navigator.clipboard.writeText(data.block); copied = true; } catch (_) {}
+    if (copied) {
+      log(`report for ${name} copied — paste it into the form that just opened`);
+    } else {
+      log(`clipboard unavailable; the report is below — the form opened in a new tab`);
+      log(data.block);
+    }
+    window.open(data.url, "_blank");
+  } catch (e) {
+    log("✗ " + e, true);
   }
 }
 

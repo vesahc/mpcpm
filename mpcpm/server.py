@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import urllib.parse
 import subprocess
 import threading
 import time
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from . import catalog, install, resolve, stock
 from .card import Card
-from .cli import _host_asset, install_row
+from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError
 from .resolve import HOST_ALIASES as _HOST_ALIASES
 from .source import GitHub, SourceError, compare_versions, download
@@ -185,6 +186,28 @@ class App:
                 f"the community catalogue (about 130 more, unverified, install steps "
                 f"still missing).")
 
+    def _inventoried(self) -> dict:
+        """`registry/layouts.json` — shapes checked in CI, not in this file.
+
+        Cached on the file's mtime: a scheduled Action rewrites it, but a page
+        load should not re-read it 141 times.
+        """
+        path = self.registry.root / "layouts.json"
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            return {}
+        cached = getattr(self, "_inventory_cache", None)
+        if cached and cached[0] == mtime:
+            return cached[1]
+        try:
+            data = {k: v.get("layout", "")
+                    for k, v in json.loads(path.read_text()).items()}
+        except (OSError, ValueError, AttributeError):
+            return {}
+        self._inventory_cache = (mtime, data)
+        return data
+
     def _latest(self, recipe) -> str:
         """Newest known release version, from cache only — no request per row."""
         if not recipe.repo:
@@ -226,6 +249,7 @@ class App:
         except (OSError, ValueError):
             pass
         out = []
+        inventory = self._inventoried()
         staged = (self.card.state().get("staged") or {})
         for recipe in self.registry:
             if recipe.is_reference or "mpc-sample" not in recipe.devices:
@@ -253,7 +277,7 @@ class App:
                 "released": (releases.get(recipe.repo) or {}).get("published"),
                 "summary": (recipe.summary or "")[:140],
                 "watch": bool(recipe.watch_url),
-                "layout": recipe.layout or "",
+                "layout": recipe.layout or inventory.get(recipe.id, ""),
                 "staged": (staged.get(recipe.id) or {}).get("version"),
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
@@ -487,6 +511,20 @@ def make_handler(app: App):
                     self._json(app.state())
                 except Exception as exc:  # noqa: BLE001 - surface it to the page
                     self._json({"error": str(exc)}, 500)
+            elif self.path.startswith("/api/report"):
+                rid = (self.path.split("?")[1] if "?" in self.path else "").split("&")
+                rid = next((p.split("=", 1)[1] for p in rid if p.startswith("id=")), "")
+                try:
+                    recipe = app.registry.get(rid)
+                    block = report_block(recipe, app.github)
+                    title = (f"[verify] {recipe.id} "
+                             f"{(app.card.installed.get(recipe.id) or {}).get('version', '')}"
+                             f" on {app.card.firmware or 'unknown'}")
+                    url = ("https://github.com/vesahc/mpcpm/issues/new"
+                           "?template=verification.yml&title=" + urllib.parse.quote(title))
+                    self._json({"id": rid, "block": block, "url": url})
+                except RegistryError as exc:
+                    self._json({"error": str(exc)}, 404)
             elif self.path.startswith("/api/tools"):
                 # ?scope=carried checks only what is already on this card: the
                 # full sweep is ~33 repos, which is not what you want every time.

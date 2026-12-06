@@ -703,6 +703,17 @@ def cmd_classify(args) -> int:
     github = GitHub()
     if args.ids:
         targets = [registry.get(x.strip()) for x in args.ids.split(",")]
+    elif args.jsonpath and not args.refresh:
+        # Already-classified ids are skipped so a scheduled run only spends
+        # requests on what it has not looked at yet.
+        known = set()
+        try:
+            known = set(json.loads(Path(args.jsonpath).read_text()))
+        except (OSError, ValueError):
+            known = set()
+        targets = [r for r in registry
+                   if not r.verified and r.repo and "device" in r.runs_on
+                   and r.id not in known]
     else:
         # Card installs only: a shape describes where card files go, and says
         # nothing useful about a desktop app.
@@ -728,6 +739,17 @@ def cmd_classify(args) -> int:
         label = shape.id if shape else "unrecognised"
         counts[label] = counts.get(label, 0) + 1
         print(f"  {recipe.id:30} {label if shape else c(label, DIM)}")
+        if args.jsonpath and shape:
+            entry = {"layout": shape.id, "title": shape.title,
+                     "proposed": shape.as_proposal(),
+                     "checked": time.strftime("%Y-%m-%d")}
+            try:
+                inventory = json.loads(Path(args.jsonpath).read_text())
+            except (OSError, ValueError):
+                inventory = {}
+            inventory[recipe.id] = entry
+            Path(args.jsonpath).write_text(
+                json.dumps(dict(sorted(inventory.items())), indent=1) + "\n")
         if args.apply and shape and recipe.path:
             doc = _yaml.safe_load(recipe.path.read_text()) or {}
             doc["layout"] = shape.id
@@ -743,16 +765,13 @@ def cmd_classify(args) -> int:
     return 0
 
 
-def cmd_report(args) -> int:
-    """Print a paste-ready verification report for one package.
+def report_block(recipe, github: GitHub) -> str:
+    """The paste-ready verification report for one recipe.
 
-    The other half of the issue template: facts the tool already knows, so a
-    report is evidence rather than transcription, plus the blanks only the person
-    holding the hardware can fill in.
+    Shared by `mpcpm report` and the page's Report button so the two cannot drift:
+    everything the tool knows, followed by the blanks only someone holding the
+    hardware can fill in.
     """
-    registry = Registry.load(Path(args.registry) if args.registry else None)
-    recipe = registry.get(args.id)
-    github = GitHub()
 
     release = asset = expect = None
     lookup_note = ""
@@ -791,8 +810,14 @@ def cmd_report(args) -> int:
         "```",
     ]
     if lookup_note:
-        out.insert(0, c(f"  note: {lookup_note}", YELLOW))
-    print("\n".join(out))
+        out.insert(0, f"note: {lookup_note}")
+    return "\n".join(out)
+
+
+def cmd_report(args) -> int:
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    recipe = registry.get(args.id)
+    print(report_block(recipe, GitHub()))
     print(c("\n  paste the whole block into: "
             "https://github.com/vesahc/mpcpm/issues/new?template=verification.yml", DIM))
     return 0
@@ -1135,6 +1160,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--apply", action="store_true",
                    help="write the shape and the proposed steps into the recipe")
     s.add_argument("--limit", type=int, help="only the first N (for a quick sample)")
+    s.add_argument("--json", dest="jsonpath", metavar="PATH",
+                   help="merge results into a tracked inventory, e.g. registry/layouts.json")
+    s.add_argument("--refresh", action="store_true",
+                   help="re-check ids already present in --json")
     s.set_defaults(func=cmd_classify)
 
     s = sub.add_parser("report", help="print a paste-ready verification report")

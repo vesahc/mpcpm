@@ -545,6 +545,37 @@ def test_archive_shapes_are_recognised_from_the_file_list():
     assert shapes.classify(["notes.txt", "art.png"]) is None
 
 
+
+def test_the_page_reads_the_checked_in_layout_inventory(tmp_path, card, monkeypatch):
+    """CI classifies layouts into registry/layouts.json; the page shows them."""
+    import json as _json
+
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing")
+    (tmp_path / "layouts.json").write_text(_json.dumps(
+        {"thing": {"layout": "autorun-fragment", "checked": "2026-12-07"}}))
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    row = next(c for c in app.state()["catalogue"] if c["id"] == "thing")
+    assert row["layout"] == "autorun-fragment"
+
+
+def test_the_report_block_is_one_function_shared_by_cli_and_page(tmp_path):
+    """`mpcpm report` and the page's Report button must not drift apart."""
+    from mpcpm import cli, server
+
+    recipe = write_recipe(tmp_path, id="thing", name="Thing", repo="")
+    block = cli.report_block(recipe, FakeGitHub({}))
+
+    assert "id: thing" in block
+    assert "firmware gate" in block
+    assert "what actually happened" in block
+    # The page calls the same function — not a second copy of the format.
+    assert server.report_block is cli.report_block
+
+
 def test_a_launcher_and_a_root_os_cannot_both_own_the_boot_slot(tmp_path, card):
     """The real card that prompted this: SampleBoot and GRIDZILLA installed
     together, each writing the card's boot entry, with no conflict reported."""

@@ -141,6 +141,19 @@ form](.github/ISSUE_TEMPLATE/verification.yml) with what actually happened on th
 device. A report is evidence, not a merge: a maintainer still writes or corrects
 the recipe, and the report is credited in the commit that lands it.
 
+The page does the same thing: every installed row has a **Report** button that
+copies that block to the clipboard and opens the form. Same function, so the two
+cannot produce different text.
+
+**Layouts, not verification.** `mpcpm classify` reads each draft's archive
+listing over range requests and names its shape — `autorun-fragment`,
+`autorun-root`, `app-dir` or `mpcselector-firmware`. With `--json
+registry/layouts.json` it writes a tracked inventory instead of touching the
+recipe, which is what [the scheduled
+workflow](.github/workflows/classify.yml) opens a PR with. A recognised layout
+means "the files go here", never "this build runs": promotion to `verified` still
+needs an install on hardware.
+
 Recipe shape (`verified` installs; `draft` is shown and refused):
 
 ```yaml
