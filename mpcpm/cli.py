@@ -816,14 +816,35 @@ def cmd_recipes(args) -> int:
     total = len(registry)
     drafts = total - verified - refs
     filtered = "" if len(keep) == total else f" ({len(keep)} shown)"
-    print(c(f"\n  {verified} verified, {drafts} draft, {refs} reference — "
-            f"{registry.root}{filtered}", DIM))
+    parts = [f"{verified} verified", f"{drafts} draft"]
+    if refs:
+        parts.append(f"{refs} reference")
+    print(c(f"\n  {', '.join(parts)} — {registry.root}{filtered}", DIM))
     if args.sort == "stars" and not args.fetch_stats:
         print(c("  stars come from cache — add --fetch-stats to refresh them", DIM))
     return 0
 
 
 # ---------------------------------------------------------------- entry
+def _allow_global_flags_on_subcommands(parser: argparse.ArgumentParser,
+                                       names: tuple[str, ...]) -> None:
+    """Let `--card`/`--registry` be typed after the subcommand too.
+
+    `mpcpm --card /Volumes/X check` and `mpcpm check --card /Volumes/X` should be
+    the same command: the documented form put the flag after the subcommand, and
+    argparse rejects that unless every parser in the tree knows the option.
+    `default=SUPPRESS` keeps the top-level value when the subcommand omits it.
+    """
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for child in action.choices.values():
+                for name in names:
+                    if not any(name in a.option_strings for a in child._actions):
+                        child.add_argument(name, default=argparse.SUPPRESS,
+                                           help=f"{name} path (same as the global flag)")
+                _allow_global_flags_on_subcommands(child, names)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mpcpm", description="A package manager for MPC Sample SD cards")
     p.add_argument("--card", help="path to the mounted card")
@@ -867,7 +888,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host", help="only items that run inside this software (melodee, mpselector…)")
     s.add_argument("--kind", choices=["launcher", "os", "plugin", "mod", "game",
                                       "tool", "dev", "guide"])
-    s.add_argument("--device", help="hardware family: mpc-sample, mpc1000, mpc2500")
+    s.add_argument("--device", help="hardware family (default: mpc-sample)")
     s.add_argument("--stock", action="store_true",
                    help="only what runs inside the unmodified stock app")
     s.add_argument("--desktop", action="store_true",
@@ -952,6 +973,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--max-download", type=float, default=50.0, metavar="MB",
                    help="download only below this size; peek above it (default 50)")
     s.set_defaults(func=cmd_inspect)
+    _allow_global_flags_on_subcommands(p, ("--card", "--registry"))
     return p
 
 

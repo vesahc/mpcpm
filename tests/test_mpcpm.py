@@ -436,10 +436,41 @@ def test_paid_and_free_are_distinguishable(tmp_path):
     assert paid.paid and pwyw.paid and not free.paid
 
 
-def test_jjos_reference_recipe_identifies_but_never_installs(card):
-    from pathlib import Path
+def test_card_and_registry_flags_work_on_either_side_of_the_subcommand():
+    """The README documented `card init --card …`; argparse only accepts --card
+    before the subcommand unless every parser in the tree knows the option."""
+    from mpcpm import cli
 
-    path = Path(__file__).resolve().parent.parent / "registry/classic/jjos-128xl.yaml"
+    parser = cli.build_parser()
+    for argv in (["--card", "/tmp/x", "check"],
+                 ["check", "--card", "/tmp/x"],
+                 ["card", "init", "--card", "/tmp/x", "--firmware", "1.4.0.8"]):
+        args = parser.parse_args(argv)
+        assert args.card == "/tmp/x", argv
+    assert parser.parse_args(["card", "init", "--card", "/tmp/x",
+                              "--firmware", "1.4.0.8"]).action == "init"
+
+    # A subcommand flag wins over the global one rather than being ignored.
+    args = parser.parse_args(["--card", "/tmp/global", "check", "--card", "/tmp/local"])
+    assert args.card == "/tmp/local"
+    # Absent everywhere is None, not a missing attribute.
+    assert parser.parse_args(["check"]).card is None
+
+
+def test_a_reference_recipe_is_identified_but_never_installed(tmp_path, card):
+    """A reference entry identifies something and is never installed. The JJOS
+    family was modelled this way before it was dropped; the guard stays tested so
+    re-adding a reference family cannot silently become installable."""
+    path = tmp_path / "ref-os.yaml"
+    path.write_text(
+        "id: ref-os\nname: Reference OS\nkind: os\nstatus: reference\n"
+        "device: [mpc1000, mpc2500]\n"
+        "summary: An OS image, not a card install.\n"
+        "notes: os image only\n"
+        "source: {type: manual}\n"
+        "requires: {firmware: [], hardware: [240x128-screen]}\n"
+        "hosts: [jjos-free]\n"
+    )
     recipe = Recipe.load(path)
     assert recipe.is_reference and not recipe.verified
     assert recipe.devices == ["mpc1000", "mpc2500"]
@@ -448,7 +479,7 @@ def test_jjos_reference_recipe_identifies_but_never_installs(card):
 
     row = resolve.evaluate(recipe, card, FakeGitHub({}))
     assert row.state == resolve.REVIEW
-    assert "240x128" in row.reason
+    assert "os image only" in row.reason
 
 
 # ------------------------------------------------ cross-device file compatibility

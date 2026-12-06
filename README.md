@@ -164,34 +164,12 @@ Three more fields answer "will this even run here":
 hosts: ["melodee-sample"]   # it runs *inside* this software, so that must be on the card
 runs_on: ["device"]         # device | desktop | browser — desktop tools are never card installs
 price: pay-what-you-want    # free | paid | pay-what-you-want; paid items are tagged $
-device: mpc-sample          # hardware family; JJOS-era MPCs are a different family
+device: mpc-sample          # hardware family
 ```
 
 `hosts` is a real gate, not a label: a CLAP plug-in that needs Melodee is *held*
 with "runs inside melodee-sample — not on this card" until Melodee is present,
 however it got there.
-
-## JJOS and the classic MPCs
-
-The JJOS family is a different device family — MPC1000 / MPC2500, CF card, OS
-image, no SD-card autorun. It is modelled as **reference** recipes
-(`registry/classic/`): they identify which build fits which machine and are never
-installed by this tool.
-
-```
-$ mpcpm recipes --device mpc2500
-  jjos-free              os       any    JJOS (free)  [ref]  on mpc1000,mpc2500
-  jjos-light             os       any    JJOS Light  [ref]  on mpc1000,mpc2500  in jjos-free
-  jjos-128xl             os       any    JJOS OS128XL  $  [ref]  on mpc1000,mpc2500  in jjos-free  needs 240x128-screen
-  jjos-2xl               os       any    JJOS OS2XL / OS-XL  $  [ref]  on mpc1000,mpc2500  in jjos-free
-  jjos3                  os       any    JJOS OS3  $  [ref]  on mpc1000,mpc2500  in jjos-free
-```
-
-The compatibility facts that make this worth writing down: OS2XL and OS-XL are
-the *same* download under two names (1000 vs 2500); OS3 is a separate branch, not
-a newer OS2XL; OS128XL is only for machines with the 240×128 screen fitted; and
-everything paid installs from the free 3.17 base. `hardware:` carries the
-non-detectable requirements (screen upgrades) so the answer stays in data.
 
 ## Launchers: one per card, not both
 
@@ -254,9 +232,10 @@ confirmation to you.
 
 ## Known gaps
 
-- **JJOS-era MPCs (MPC1000/2500).** Identified as reference data, not managed:
-  no CF-card staging, no OS-image verification, no knowledge of which machine a
-  card is currently in.
+- **JJOS-era hardware is out of scope.** MPC1000/2500 use CF cards and an OS
+  image, not SD-card autorun — a different problem, and this tool does not model
+  it. What it does answer is which current software can *read* files made on
+  those machines (`mpcpm compat`).
 - **Extra root folders.** Some systems ship a top-level data folder alongside
   their autorun payload that must sit at the card root (MPC Simple's
   `MPC-Simple`). Not modelled yet, so those recipes stay drafts.
@@ -274,7 +253,7 @@ confirmation to you.
 python -m pytest tests -q
 ```
 
-46 tests, no network: archive layout parsing (including archives with no
+47 tests, no network: archive layout parsing (including archives with no
 directory entries), hosted remaps and generated name files, the firmware gate
 including per-release floors, user-data preservation, symlink refusal, conflict
 detection, version ordering, catalogue import.
