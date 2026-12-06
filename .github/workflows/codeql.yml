@@ -1,0 +1,45 @@
+name: codeql
+
+# Static analysis of what we wrote: path handling, subprocess use, the local web
+# server. It cannot see the card and it says nothing about the archives we
+# download — those arrive from other people's releases, and the defence there is
+# install.py's path/symlink guards and checksum verification, not a scanner.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "13 4 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write      # to upload results
+  packages: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: analyze python
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4
+        with:
+          languages: ${{ matrix.language }}
+          # Default suite: the extended one mostly adds style findings on a
+          # codebase this size, and noise is how a security tab stops being read.
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4
+        with:
+          category: "/language:${{ matrix.language }}"
