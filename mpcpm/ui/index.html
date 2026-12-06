@@ -145,7 +145,11 @@
     <button class="primary" id="update" disabled>Update</button>
     <button id="installall" class="cta" disabled>Install</button>
     <button id="dry">Dry run</button>
-    <button id="checktools">Check tools</button>
+    <button id="checktools" title="Checks the desktop and browser apps in the Catalogue
+          for newer releases. Nothing on the SD card is touched.">Check computer tools</button>
+    <button id="reimport" class="quiet"
+            title="Re-fetch the community catalogue and refresh the draft recipes
+          (needs network). Verified recipes are never overwritten.">Re-import catalogue</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> on my SD card</label>
@@ -583,7 +587,7 @@ function renderCatalogueBanner() {
 
   // It closes when it is done: the log line above reports the outcome, and a
   // banner that congratulates you for three minutes is just clutter.
-  if (!state.catalogue_hint) { banner.hidden = true; return; }
+  if (!state.catalogue_hint) { banner.hidden = true; banner.textContent = ""; return; }
   banner.hidden = false;
   text.textContent = job.error
     ? state.catalogue_hint + " Last attempt failed: " + job.error
@@ -594,17 +598,18 @@ function renderCatalogueBanner() {
 function renderLauncherBanner() {
   const banner = document.getElementById("launcherbanner");
   const s = state;
-  if (ui.view !== "card") { banner.hidden = true; return; }
+  if (ui.view !== "card") { banner.hidden = true; banner.textContent = ""; return; }
   if (s.card.launcher) {
     // A launcher got installed: forget the dismissal so a future removal prompts again.
     if (ui.dismissedLauncher) { ui.dismissedLauncher = false; saveUi(); }
     banner.hidden = true;
+    banner.textContent = "";
     return;
   }
-  if (ui.dismissedLauncher) { banner.hidden = true; return; }
+  if (ui.dismissedLauncher) { banner.hidden = true; banner.textContent = ""; return; }
   // The advice stops being useful the moment it is being followed.
   const launcherPicked = (s.rows || []).some(r => r.kind === "launcher" && picked.has(r.id));
-  if (launcherPicked) { banner.hidden = true; return; }
+  if (launcherPicked) { banner.hidden = true; banner.textContent = ""; return; }
 
   banner.hidden = false;
   const actions = document.getElementById("launcheractions");
@@ -963,6 +968,7 @@ document.getElementById("instonly").onchange = e => { ui.installedOnly = e.targe
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
 // Wired here as well as in the banner: a dead Import button is worse than none.
 document.getElementById("importcatalogue").onclick = importCatalogue;
+document.getElementById("reimport").onclick = importCatalogue;
 document.getElementById("limit").onchange = e => {
   ui.limit = Number(e.target.value); saveUi(); render();
 };
