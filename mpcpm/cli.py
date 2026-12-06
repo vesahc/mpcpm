@@ -34,6 +34,7 @@ STATE_STYLE = {
     resolve.NEW: (CYAN, "new"),
     resolve.HELD: (DIM, "held"),
     resolve.REVIEW: (DIM, "review"),
+    resolve.REMOVED: (DIM, "removed"),
     resolve.UNKNOWN: (DIM, "?"),
     resolve.ERROR: (RED, "error"),
 }
@@ -63,7 +64,8 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
     print()
 
     order = {resolve.UPDATE: 0, resolve.NEW: 1, resolve.CURRENT: 2,
-             resolve.ERROR: 3, resolve.REVIEW: 4, resolve.HELD: 5, resolve.UNKNOWN: 6}
+             resolve.ERROR: 3, resolve.REMOVED: 4, resolve.HELD: 4,
+             resolve.REVIEW: 5, resolve.UNKNOWN: 6}
     for row in sorted(rows, key=lambda r: (order.get(r.state, 9), r.recipe.name.lower())):
         code, label = STATE_STYLE.get(row.state, (DIM, row.state))
         name = row.recipe.name.ljust(width)
@@ -310,9 +312,22 @@ def cmd_remove(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
     recipe = registry.get(args.id)
+    if args.forget:
+        state = card.state()
+        had = state.setdefault("removed", {}).pop(recipe.id, None)
+        card.save_state(state)
+        print(f"  forgot the removal record for {recipe.name}" if had
+              else f"  no removal record for {recipe.name}")
+        if recipe.id not in card.installed:
+            return 0
+    stranded = install.stranded_by_removing(card, recipe)
     entry = install.uninstall(recipe, card)
     print(f"  removed {recipe.name} {entry['version']} ({len(entry['files'])} files)")
-    print(c("  user data outside the installed file list was left alone", DIM))
+    if stranded:
+        print(c(f"  still on the card but will not boot now: {', '.join(stranded)} — "
+                f"reinstall them under a launcher", YELLOW))
+    print(c("  user data outside the installed file list was left alone; the removal "
+            "is remembered so it shows as 'removed', not 'new'", DIM))
     return 0
 
 
@@ -725,6 +740,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("remove", help="remove only the files we installed")
     s.add_argument("id")
+    s.add_argument("--forget", action="store_true",
+                   help="also drop the 'removed' record for it")
     s.set_defaults(func=cmd_remove)
 
     s = sub.add_parser("import", help="import draft recipes from a catalogue")

@@ -94,6 +94,11 @@ class Card:
     def installed(self) -> dict[str, dict]:
         return self.state().get("installed", {})
 
+    @property
+    def removed(self) -> dict[str, dict]:
+        """Tombstones: what was taken off this card, and when."""
+        return self.state().get("removed", {})
+
     # ---- probing -----------------------------------------------------
     def detect_launcher(self) -> str | None:
         for launcher, markers in LAUNCHER_MARKERS.items():

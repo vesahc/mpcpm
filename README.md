@@ -183,6 +183,28 @@ a newer OS2XL; OS128XL is only for machines with the 240×128 screen fitted; and
 everything paid installs from the free 3.17 base. `hardware:` carries the
 non-detectable requirements (screen upgrades) so the answer stays in data.
 
+## Launchers: one per card, not both
+
+MP Selector and SampleBoot do the same job — a menu at power-on — and both take
+over the card root (`autorun/`, `autorun.sh`), so `mpcpm` refuses to install them
+together. Pick one:
+
+| | MP Selector 1.3.0 | SampleBoot 1.0.6 |
+|---|---|---|
+| Firmware | 1.4.0.8 only | 1.3.0.12 and 1.4.0.8 (1.0.5+) |
+| Systems live in | `firmware/<id>/` | `autorun/mods/<Name>/` + `sampleboot.txt` |
+| Failure mode | pick the Akai cover to boot stock | falls back to stock if a system doesn't start in 60s |
+| Diagnostics | — | boot logs written to the card |
+| Extras | cover flow, favourites, quit-to-menu | timeout, beeps, themes, hidden entries |
+
+For a first install on real hardware, **SampleBoot** is the safer pick: the 60s
+fallback and the on-card boot logs mean a system that fails to start doesn't cost
+you a recovery session. MP Selector is the nicer menu once you know the card
+works.
+
+Switching later means removing one first (`mpcpm remove mpselector`), because
+their claims collide.
+
 ## GUI
 
 `mpcpm serve --card /Volumes/SAMPLER64` opens a dashboard on `127.0.0.1:8765`:

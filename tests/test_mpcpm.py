@@ -111,6 +111,8 @@ def test_install_writes_files_and_records_them(tmp_path, card):
     state = json.loads((card.root / ".mpcpm/state.json").read_text())
     assert state["installed"]["thing"]["version"] == "1.0"
     assert "autorun/thing.bin" in state["installed"]["thing"]["files"]
+    # Claims are frozen at install time so later launcher changes cannot rewrite them.
+    assert state["installed"]["thing"]["claims"] == ["autorun"]
 
 
 def test_user_data_directory_is_never_overwritten(tmp_path, card):
@@ -151,6 +153,36 @@ def test_uninstall_removes_only_installed_paths(tmp_path, card):
     install.uninstall(recipe, card)
     assert not (card.root / "autorun/a.bin").exists()
     assert (card.root / "autorun/user-added.txt").exists()
+    # A tombstone remains, so the card remembers what was taken off.
+    tomb = card.removed["thing"]
+    assert tomb["version"] == "1.0" and tomb["removed_at"] > 0
+
+
+def test_removed_package_reports_as_removed_not_new(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    state = card.state()
+    state["removed"] = {"thing": {"version": "0.9", "sha256": "x", "files": 2,
+                                  "removed_at": 0}}
+    card.save_state(state)
+
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "1.0"}))
+    assert row.state == resolve.REMOVED
+    assert "removed" in row.reason and "0.9" in row.reason
+    assert row.actionable is False
+
+
+def test_stranded_install_reports_that_it_will_not_boot(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    state = card.state()
+    state["installed"] = {"thing": {"version": "1.0", "sha256": "x", "files": [],
+                                    "claims": ["firmware/thing"],
+                                    "launcher": "mpselector", "installed_at": 0,
+                                    "source_url": ""}}
+    card.save_state(state)  # no launcher on disk any more
+
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "1.0"}))
+    assert row.state == resolve.HELD
+    assert "no longer on the card" in row.reason
 
 
 # ------------------------------------------------------------- resolution
@@ -563,6 +595,26 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
             headers={"Content-Type": "application/json"})
         assert json.load(urllib.request.urlopen(req, timeout=10))["ok"] is True
         assert card.firmware == "1.3.0.12"
+
+        # Seed an installed launcher the way the CLI would leave it, then remove it.
+        (card.root / "autorun").mkdir(exist_ok=True)
+        (card.root / "autorun/mpc-select").write_text("")
+        (card.root / "autorun/autorun.sh").write_text("")
+        seeded = card.state()
+        seeded["installed"]["mpselector"] = {
+            "version": "1.3.0", "sha256": "x",
+            "files": ["autorun/mpc-select", "autorun/autorun.sh"],
+            "installed_at": 0, "source_url": ""}
+        card.save_state(seeded)
+
+        req = urllib.request.Request(
+            base + "/api/remove", method="POST",
+            data=json.dumps({"id": "mpselector"}).encode(),
+            headers={"Content-Type": "application/json"})
+        removed = json.load(urllib.request.urlopen(req, timeout=10))
+        assert removed["ok"] is True
+        assert "mpselector" not in card.state()["installed"]
+        assert not (card.root / "autorun/mpc-select").exists()
     finally:
         httpd.shutdown()
         httpd.server_close()

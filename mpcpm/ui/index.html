@@ -66,6 +66,8 @@
   .p-ok { color:var(--ok); } .p-up { color:var(--warn); } .p-new { color:var(--accent); }
   .p-blk { color:var(--dim); } .p-err { color:var(--err); }
   .act { text-align:right; }
+  button.ghost { border-color:transparent; color:var(--dim); padding:6px 8px; }
+  button.ghost:hover:not(:disabled) { color:var(--err); border-color:var(--err); }
   .stars { color:var(--dim); font-size:11.5px; margin-left:6px; }
 
   .switch { display:inline-flex; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
@@ -128,10 +130,11 @@ const ui = { view: "card", kind: "all", sort: "status", stockOnly: false, deskOn
 
 const PILL = {
   current: ["p-ok", "current"], update: ["p-up", "update"], new: ["p-new", "new"],
-  held: ["p-blk", "held"], review: ["p-blk", "review"], unknown: ["p-blk", "?"],
+  held: ["p-blk", "held"], review: ["p-blk", "review"], removed: ["p-blk", "removed"],
+  unknown: ["p-blk", "?"],
   error: ["p-err", "error"],
 };
-const RANK = { update: 0, new: 1, error: 2, current: 3, held: 4, review: 5, unknown: 6 };
+const RANK = { update: 0, new: 1, error: 2, current: 3, held: 4, removed: 5, review: 6, unknown: 7 };
 const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
                      launcher: "Menu", tool: "Tool", dev: "Dev", guide: "Guide" };
 const WHERE = { desktop: "on your Mac", browser: "in a browser", docs: "docs", other: "elsewhere" };
@@ -316,6 +319,14 @@ function render() {
       const b = el("button", "", r.state === "new" ? "Install" : "Update");
       b.onclick = () => sync([r.id], false);
       act.append(b);
+    } else if (r.state === "removed" && !r.clash) {
+      const b = el("button", "", "Reinstall");
+      b.onclick = () => sync([r.id], false);
+      act.append(b);
+    } else if (r.installed) {
+      const b = el("button", "ghost", "Remove");
+      b.onclick = () => remove(r.id, r.name);
+      act.append(b);
     }
     row.append(left, ver, pill, act);
     box.append(row);
@@ -368,6 +379,33 @@ async function sync(ids, dryRun) {
     busy = false;
     await refresh();
   }
+}
+
+async function remove(id, name) {
+  const ok = confirm(
+    `Remove ${name}?\n\nIts files are deleted from the card. Projects and samples are kept.`);
+  if (!ok) return;
+  try {
+    const res = await fetch("/api/remove", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const n = (data.removed && data.removed.files ? data.removed.files.length : 0);
+      log(`removed ${name} — ${n} files` +
+          (data.stranded && data.stranded.length
+            ? `\n   still on the card but will not boot now: ${data.stranded.join(", ")}`
+            : "") +
+          (data.dependents && data.dependents.length
+            ? `\n   note: ${data.dependents.join(", ")} expect it to be there` : ""));
+    } else {
+      log("✗ " + ((data.errors || ["failed"]).join("; ")), true);
+    }
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
 }
 
 document.getElementById("update").onclick = () => sync(

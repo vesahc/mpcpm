@@ -17,9 +17,15 @@ from . import install, resolve, stock
 from .card import Card
 from .cli import install_row
 from .registry import Registry
+from .resolve import HOST_ALIASES as _HOST_ALIASES
 from .source import GitHub, SourceError
 
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
+
+
+def HOST_ALIAS_GET(host: str) -> str:
+    """Catalogue host id → registry id, so dependence can be checked."""
+    return _HOST_ALIASES.get(host, host)
 
 
 class App:
@@ -173,6 +179,18 @@ class App:
                     results.append({"id": rid, "ok": False, "message": str(exc)})
             return {"ok": all(r.get("ok") for r in results), "results": results, "errors": []}
 
+    def remove(self, rid: str) -> dict:
+        with self._lock:
+            recipe = self.registry.get(rid)
+            dependents = [r.name for r in self.registry
+                          if rid in {HOST_ALIAS_GET(h) for h in r.hosts}]
+            # Systems installed under a launcher live inside it: taking the
+            # launcher away leaves them on the card but unbootable.
+            stranded = install.stranded_by_removing(self.card, recipe)
+            entry = install.uninstall(recipe, self.card)
+            return {"ok": True, "id": rid, "removed": entry, "dependents": dependents,
+                    "stranded": stranded}
+
     def set_firmware(self, firmware: str) -> dict:
         self.card.set_firmware(firmware.strip())
         return {"ok": True}
@@ -232,6 +250,12 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no firmware"]}, 400)
                         return
                     self._json(app.set_firmware(value))
+                elif self.path == "/api/remove":
+                    rid = str(body.get("id") or "")
+                    if not rid:
+                        self._json({"ok": False, "errors": ["no id"]}, 400)
+                        return
+                    self._json(app.remove(rid))
                 else:
                     self._send(b"not found", "text/plain", 404)
             except Exception as exc:  # noqa: BLE001

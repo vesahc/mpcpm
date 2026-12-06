@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import time
 
 from .card import Card
 from .registry import Recipe, Registry
@@ -14,6 +15,7 @@ UPDATE = "update"
 NEW = "new"
 HELD = "held"
 REVIEW = "review"
+REMOVED = "removed"
 UNKNOWN = "unknown"
 ERROR = "error"
 
@@ -24,6 +26,7 @@ class State(str, Enum):
     NEW = NEW
     HELD = HELD
     REVIEW = REVIEW
+    REMOVED = REMOVED
     UNKNOWN = UNKNOWN
     ERROR = ERROR
 
@@ -154,7 +157,25 @@ def evaluate(recipe: Recipe, card: Card, github) -> Row:
             row.reason = f"runs inside {', '.join(recipe.hosts)} — not on this card"
             return row
 
-    # 4. Version comparison.
+    # 4. Version comparison, with the tombstone first: something you took off is
+    # reported as removed, not as never-installed.
+    tomb = card.removed.get(recipe.id)
+    if installed_version is None and tomb:
+        when = time.strftime("%Y-%m-%d", time.localtime(tomb.get("removed_at") or 0))
+        row.state = State.REMOVED
+        row.reason = (f"removed {when} (was {tomb.get('version') or 'unknown'}) — "
+                      f"install again to restore")
+        return row
+
+    # Something installed under a launcher that has since gone is still on the
+    # card, but nothing will boot it.
+    installed_launcher = (installed or {}).get("launcher")
+    if installed_version and installed_launcher and installed_launcher != card.detect_launcher():
+        row.state = State.HELD
+        row.reason = (f"installed under {installed_launcher}, which is no longer on the "
+                      f"card — reinstall it to make this bootable again")
+        return row
+
     if installed_version is None:
         row.state = State.NEW
         row.reason = (f"not installed "
@@ -191,7 +212,11 @@ def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None) -> 
         wanted = row.recipe.id in selected if selected is not None else False
         if not (row.installed or wanted):
             continue
-        for path in sorted(row.recipe.claims_for(card.detect_launcher())):
+        # An installed package's claims are whatever they were when it was written;
+        # recomputing them from the launcher present *now* invents conflicts.
+        recorded = (card.installed.get(row.recipe.id) or {}).get("claims")
+        claims = set(recorded) if recorded else row.recipe.claims_for(card.detect_launcher())
+        for path in sorted(claims):
             if path in owners:
                 problems.append(
                     f"{owners[path]} and {row.recipe.id} both claim '{path}' — only one can own it"

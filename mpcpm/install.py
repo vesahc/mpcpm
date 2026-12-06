@@ -162,12 +162,16 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
                 _try_chmod(target, zf.getinfo(entry).external_attr >> 16)
                 files.append(str(target.relative_to(card.root)))
 
-    # 3. Record, in the card's own state file.
+    # 3. Record, in the card's own state file. Claims are stored as installed, so
+    # removing a launcher later cannot rewrite where a system was put.
+    launcher = card.detect_launcher()
     state = card.state()
     state.setdefault("installed", {})[recipe.id] = {
         "version": version,
         "sha256": sha256,
         "files": files,
+        "claims": sorted(recipe.claims_for(launcher)),
+        "launcher": launcher,
         "installed_at": time.time(),
         "source_url": source_url,
     }
@@ -196,8 +200,20 @@ def stage(recipe: Recipe, archive: Path, card: Card, version: str, sha256: str) 
     return state["staged"][recipe.id]
 
 
+def stranded_by_removing(card: Card, recipe: Recipe) -> list[str]:
+    """Installed packages that live inside a launcher and stop booting without it."""
+    if recipe.kind != "launcher":
+        return []
+    return [other for other, entry in card.installed.items()
+            if other != recipe.id and any("/" in c for c in entry.get("claims") or [])]
+
+
 def uninstall(recipe: Recipe, card: Card) -> dict:
-    """Remove only the files we recorded; leave user data alone."""
+    """Remove only the files we recorded; leave user data alone.
+
+    A tombstone is kept so the card remembers what was taken off and when — the
+    UI can offer it back instead of pretending it was never there.
+    """
     state = card.state()
     entry = state.get("installed", {}).pop(recipe.id, None)
     if not entry:
@@ -210,5 +226,11 @@ def uninstall(recipe: Recipe, card: Card) -> dict:
         top = card.root / rel
         if top.is_dir() and not any(top.iterdir()):
             top.rmdir()
+    state.setdefault("removed", {})[recipe.id] = {
+        "version": entry.get("version"),
+        "sha256": entry.get("sha256"),
+        "files": len(entry.get("files", [])),
+        "removed_at": time.time(),
+    }
     card.save_state(state)
     return entry
