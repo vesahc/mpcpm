@@ -515,6 +515,36 @@ def test_a_batch_installs_a_menu_then_its_system_but_refuses_a_rival(tmp_path, c
     assert "rival" not in calls
 
 
+def test_archive_shapes_are_recognised_from_the_file_list():
+    """The four layouts that cover almost every MPC Sample release."""
+    from mpcpm import shapes
+
+    fragment = shapes.classify([
+        "SampleBoot-1.0.6/autorun/autorun.sh",
+        "SampleBoot-1.0.6/autorun/sampleboot/sampleboot.sh",
+    ])
+    assert fragment and fragment.id == "autorun-fragment"
+    assert fragment.install[0]["from"] == "autorun"
+
+    root = shapes.classify(["Melodee-0.13.1/autorun/melodee/app",
+                            "Melodee-0.13.1/autorun.sh"])
+    assert root and root.id == "autorun-root"
+    assert {s["to"] for s in root.install} == {"autorun", "autorun.sh"}
+    assert "sampleboot" in root.hosted
+
+    app = shapes.classify(["GRIDZILLA-1.4/WaveGrid/start.sh",
+                           "GRIDZILLA-1.4/autorun.sh"])
+    assert app and app.id == "app-dir"
+    assert app.install[0]["to"] == "WaveGrid"
+    assert not app.hosted, "a root app cannot be hosted under a menu"
+
+    selector = shapes.classify(["SD Card Files/autorun.sh",
+                                "SD Card Files/firmware/mpselector/app"])
+    assert selector and selector.id == "mpselector-firmware"
+
+    assert shapes.classify(["notes.txt", "art.png"]) is None
+
+
 def test_a_launcher_and_a_root_os_cannot_both_own_the_boot_slot(tmp_path, card):
     """The real card that prompted this: SampleBoot and GRIDZILLA installed
     together, each writing the card's boot entry, with no conflict reported."""

@@ -10,7 +10,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import catalog, compat, emulate, inspect, install, resolve, stock
+from . import catalog, compat, emulate, inspect, install, resolve, shapes, stock
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, download, peek_namelist, sha256_file,
@@ -683,6 +683,59 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_classify(args) -> int:
+    """Name the archive shape of each draft, and optionally write the proposal.
+
+    This is the part of "verify this" that can be done without judgement: where
+    the files go. It cannot say whether the build runs, so it never sets
+    status: verified — it writes a proposal a human still has to accept.
+    """
+    import yaml as _yaml
+
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    github = GitHub()
+    if args.ids:
+        targets = [registry.get(x.strip()) for x in args.ids.split(",")]
+    else:
+        # Card installs only: a shape describes where card files go, and says
+        # nothing useful about a desktop app.
+        targets = [r for r in registry
+                   if not r.verified and r.repo and "device" in r.runs_on]
+    if args.limit:
+        targets = targets[:args.limit]
+    if not targets:
+        print("  nothing to classify")
+        return 0
+
+    counts: dict[str, int] = {}
+    for recipe in targets:
+        try:
+            release = github.latest_release(recipe.repo)
+            asset = github.pick_asset(release, recipe.asset)
+            names = peek_namelist(asset)
+        except (SourceError, RegistryError) as exc:
+            print(f"  {recipe.id:30} {c('unreadable', YELLOW)}  {exc}")
+            counts["unreadable"] = counts.get("unreadable", 0) + 1
+            continue
+        shape = shapes.classify(names)
+        label = shape.id if shape else "unrecognised"
+        counts[label] = counts.get(label, 0) + 1
+        print(f"  {recipe.id:30} {label if shape else c(label, DIM)}")
+        if args.apply and shape and recipe.path:
+            doc = _yaml.safe_load(recipe.path.read_text()) or {}
+            doc["layout"] = shape.id
+            doc["proposed"] = shape.as_proposal()
+            recipe.path.write_text(_yaml.safe_dump(doc, sort_keys=False, width=100,
+                                                   allow_unicode=True))
+    print()
+    for key, n in sorted(counts.items(), key=lambda kv: -kv[1]):
+        print(c(f"  {n:3}  {key}", DIM))
+    if args.apply:
+        print(c("  proposals written as 'proposed:' — status stays draft until a human "
+                "checks the steps against a real install", DIM))
+    return 0
+
+
 def cmd_report(args) -> int:
     """Print a paste-ready verification report for one package.
 
@@ -1068,6 +1121,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="where to write the bundle")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_emulate)
+
+    s = sub.add_parser("classify",
+                       help="name each draft's archive shape (and propose its steps)")
+    s.add_argument("ids", nargs="?", help="comma-separated ids; default: every draft with a repo")
+    s.add_argument("--apply", action="store_true",
+                   help="write the shape and the proposed steps into the recipe")
+    s.add_argument("--limit", type=int, help="only the first N (for a quick sample)")
+    s.set_defaults(func=cmd_classify)
 
     s = sub.add_parser("report", help="print a paste-ready verification report")
     s.add_argument("id")

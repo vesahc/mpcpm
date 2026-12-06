@@ -94,6 +94,9 @@ class Recipe:
     device_action: str | None = None
     homepage: str | None = None
     notes: str | None = None
+    # The archive shape `mpcpm classify` recognised, if it has been run. A layout
+    # is a fact about the file list; it is not a claim that the build works.
+    layout: str | None = None
     path: Path | None = None
     # What it runs *inside*, not what it runs on: a CLAP plug-in needs Melodee,
     # a Knob FX needs the stock app, an OS needs nothing but the card.
@@ -266,6 +269,7 @@ class Recipe:
             device_action=raw.get("device_action"),
             homepage=raw.get("homepage"),
             notes=raw.get("notes"),
+            layout=raw.get("layout"),
             path=path,
             hosts=[str(h) for h in raw.get("hosts") or []],
             tags=[str(t) for t in raw.get("tags") or []],

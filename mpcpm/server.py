@@ -218,6 +218,7 @@ class App:
                 "released": (releases.get(recipe.repo) or {}).get("published"),
                 "summary": (recipe.summary or "")[:140],
                 "watch": bool(recipe.watch_url),
+                "layout": recipe.layout or "",
                 "staged": (staged.get(recipe.id) or {}).get("version"),
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))

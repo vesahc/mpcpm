@@ -487,6 +487,9 @@ function renderCatalogue() {
     if (r.paid) name.append(el("span", "tag paid", "paid"));
     name.append(r.verified ? el("span", "tag verified", "verified")
                            : el("span", "tag", "draft"));
+    // A recognised archive shape is a fact about the file list, not a promise:
+    // it names where the files go and nothing more.
+    if (r.layout) name.append(el("span", "tag", "layout: " + r.layout));
     left.append(name, el("div", "meta", r.summary || ""));
 
     const right = el("div", "ver");
