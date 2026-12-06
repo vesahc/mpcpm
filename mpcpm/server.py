@@ -110,7 +110,10 @@ class App:
                 if clash:
                     row.clash = True
                     row.reason = clash[0].replace(" — only one can own it", "")
-        visible = [r for r in rows if r.recipe.verified or r.installed or r.recipe.watch_url]
+        # The card view answers "what can this card run"; a watched shop page with
+        # no install steps is a catalogue entry, not a card item. It stays visible
+        # there (and in search) without pretending it belongs on the card.
+        visible = [r for r in rows if r.recipe.verified or r.installed]
         try:
             models = stock.fetch()
             sample = models.get("mpc-sample")
@@ -220,25 +223,41 @@ class App:
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
         return out
 
-    def tools(self) -> list[dict]:
+    def tools(self, only_installed: bool = False) -> list[dict]:
         """Desktop/browser items with their newest release, for update checking.
 
         Deliberately separate from /api/state: polling ~30 repos on every page
         load would burn the API budget, so the page asks for this on demand.
+
+        The lookups are independent HTTP calls, so they run together: sequential
+        they were 33 round trips of waiting, which is why this felt broken.
         """
-        out = []
+        from concurrent.futures import ThreadPoolExecutor
+
+        entries = []
+        staged = self.card.state().get("staged") or {}
         for recipe in self.registry:
             if recipe.is_reference or "device" in recipe.runs_on or not recipe.repo:
                 continue
-            entry = {"id": recipe.id, "name": recipe.name, "kind": recipe.kind,
-                     "repo_url": f"https://github.com/{recipe.repo}",
-                     "homepage": recipe.homepage or "", "latest": None, "error": ""}
+            entries.append({"id": recipe.id, "name": recipe.name, "kind": recipe.kind,
+                            "repo_url": f"https://github.com/{recipe.repo}",
+                            "homepage": recipe.homepage or "", "latest": None,
+                            "error": "", "carried": bool(staged.get(recipe.id))})
+        if only_installed:
+            entries = [e for e in entries if e["carried"]]
+
+        def look(entry):
             try:
-                entry["latest"] = self.github.latest_release(recipe.repo).version
+                entry["latest"] = self.github.latest_release(
+                    self.registry.get(entry["id"]).repo).version
             except SourceError as exc:
                 entry["error"] = str(exc)
-            out.append(entry)
-        return out
+            return entry
+
+        if not entries:
+            return []
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return list(pool.map(look, entries))
 
     def firmware_options(self, stock_info: dict | None) -> list[str]:
         from .source import version_key
@@ -432,9 +451,12 @@ def make_handler(app: App):
                     self._json(app.state())
                 except Exception as exc:  # noqa: BLE001 - surface it to the page
                     self._json({"error": str(exc)}, 500)
-            elif self.path == "/api/tools":
+            elif self.path.startswith("/api/tools"):
+                # ?scope=carried checks only what is already on this card: the
+                # full sweep is ~33 repos, which is not what you want every time.
+                carried_only = "scope=carried" in (self.path.split("?")[1] if "?" in self.path else "")
                 try:
-                    self._json({"tools": app.tools()})
+                    self._json({"tools": app.tools(only_installed=carried_only)})
                 except Exception as exc:  # noqa: BLE001
                     self._json({"error": str(exc)}, 500)
             else:

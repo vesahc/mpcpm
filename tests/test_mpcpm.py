@@ -1090,7 +1090,7 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert tools and all(t["repo_url"] for t in tools)
         assert all("latest" in t for t in tools)
         # Drafts without a watch page stay out of the dashboard; watched ones show.
-        assert all(r["verified"] or r["installed"] or r["watch"] for r in state["rows"])
+        assert all(r["verified"] or r["installed"] for r in state["rows"])
         # A row may only describe something the catalogue knows about (drafts are
         # generated and gitignored, so this must not name a specific one).
         assert all(r["id"] in {c["id"] for c in state["catalogue"]} for r in state["rows"])
