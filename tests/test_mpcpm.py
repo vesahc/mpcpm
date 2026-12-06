@@ -201,6 +201,24 @@ def test_removed_package_reports_as_removed_not_new(tmp_path, card):
     assert row.actionable is False
 
 
+def test_sync_selection_splits_updates_from_new(tmp_path, card):
+    from mpcpm.cli import _select
+
+    installed = write_recipe(tmp_path, id="a", name="A", repo="a/a")
+    fresh = write_recipe(tmp_path, id="b", name="B", repo="a/b")
+    gh = FakeGitHub({"a/a": "2.0", "a/b": "1.0"})
+    state = card.state()
+    state["installed"]["a"] = {"version": "1.0", "sha256": "x", "files": [],
+                               "claims": ["autorun"], "installed_at": 0,
+                               "source_url": ""}
+    card.save_state(state)
+    rows = [resolve.evaluate(installed, card, gh), resolve.evaluate(fresh, card, gh)]
+
+    assert [r.recipe.id for r in _select(rows, None, updates_only=True)] == ["a"]
+    assert [r.recipe.id for r in _select(rows, None, new_only=True)] == ["b"]
+    assert {r.recipe.id for r in _select(rows, None)} == {"a", "b"}
+
+
 def test_stranded_install_reports_that_it_will_not_boot(tmp_path, card):
     recipe = write_recipe(tmp_path)
     state = card.state()

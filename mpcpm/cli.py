@@ -161,7 +161,8 @@ def cmd_check(args) -> int:
     return 0
 
 
-def _select(rows: list[resolve.Row], only: str | None) -> list[resolve.Row]:
+def _select(rows: list[resolve.Row], only: str | None,
+            updates_only: bool = False, new_only: bool = False) -> list[resolve.Row]:
     if only:
         wanted = {x.strip() for x in only.split(",") if x.strip()}
         known = {r.recipe.id for r in rows} | {r.recipe.name.lower() for r in rows}
@@ -169,7 +170,12 @@ def _select(rows: list[resolve.Row], only: str | None) -> list[resolve.Row]:
         if unknown:
             raise RegistryError("unknown recipe(s): " + ", ".join(sorted(unknown)))
         return [r for r in rows if r.recipe.id in wanted]
-    return [r for r in rows if r.actionable]
+    selected = [r for r in rows if r.actionable]
+    if updates_only:
+        selected = [r for r in selected if r.installed]
+    if new_only:
+        selected = [r for r in selected if not r.installed]
+    return selected
 
 
 def cmd_plan(args) -> int:
@@ -234,11 +240,16 @@ def cmd_sync(args) -> int:
     card = pick_card(args)
     github = GitHub()
     rows = resolve.evaluate_all(registry, card, github)
-    selected = _select(rows, args.only)
+    selected = _select(rows, args.only, args.updates, args.new)
 
     if not selected:
         print("  nothing to do")
         return 0
+    updates = sum(1 for r in selected if r.installed)
+    fresh = len(selected) - updates
+    if not args.only:
+        print(f"  {updates} update(s), {fresh} new — "
+              f"{'updates only' if args.updates else 'new only' if args.new else 'both'}")
 
     problems = resolve.conflicts(rows, card, {r.recipe.id for r in selected})
     if problems:
@@ -750,6 +761,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("sync", help="download, verify and install")
     s.add_argument("--only")
+    s.add_argument("--updates", action="store_true",
+                   help="only update what is already installed")
+    s.add_argument("--new", action="store_true",
+                   help="only install things that are not on the card yet")
     s.add_argument("--dry-run", action="store_true")
     s.add_argument("--yes", "-y", action="store_true")
     s.add_argument("--verbose", "-v", action="store_true")

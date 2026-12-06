@@ -104,6 +104,7 @@
 
   <div class="bar">
     <button class="primary" id="update" disabled>Update</button>
+    <button id="installall" disabled>Install</button>
     <button id="dry">Dry run</button>
     <button id="checktools">Check tools</button>
     <span class="spacer"></span>
@@ -185,6 +186,16 @@ function visibleRows() {
 
 function actionable(rows) {
   return rows.filter(r => (r.state === "update" || r.state === "new") && !r.clash);
+}
+
+// Two different jobs: keeping what is on the card current, and putting new things
+// on it. Conflating them means "update all" quietly installs things you never chose.
+function updatable(rows) {
+  return rows.filter(r => r.state === "update" && !r.clash);
+}
+
+function installable(rows) {
+  return rows.filter(r => r.state === "new" && !r.clash);
 }
 
 function renderTabs() {
@@ -375,15 +386,27 @@ function render() {
     box.append(row);
   });
 
-  const ready = actionable(rows);
+  const ready = updatable(rows);
+  const fresh = installable(rows);
   const narrowed = ui.kind !== "all" || ui.stockOnly || ui.installedOnly;
+
   const btn = document.getElementById("update");
   btn.textContent = ready.length
     ? (narrowed ? `Update ${ready.length} here` : `Update ${ready.length}`)
-    : "Up to date";
-  btn.title = "Installs every verified, firmware-matched item listed here";
+    : "Nothing to update";
+  btn.title = "Updates only what is already installed — it never installs anything new";
   btn.disabled = busy || ready.length === 0;
-  document.getElementById("dry").disabled = busy || ready.length === 0;
+
+  const instBtn = document.getElementById("installall");
+  instBtn.textContent = fresh.length
+    ? (narrowed ? `Install ${fresh.length} here` : `Install ${fresh.length}`)
+    : "Install";
+  instBtn.title = "Installs the new items listed here; refused if they conflict";
+  instBtn.disabled = busy || fresh.length === 0;
+
+  document.getElementById("dry").disabled = busy || (ready.length + fresh.length) === 0;
+  document.getElementById("dry").title =
+    "Shows what the two buttons above would do, without downloading anything";
   document.getElementById("foot").textContent =
     ((s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
      (s.trash && s.trash.items
@@ -407,6 +430,8 @@ function log(msg, isErr) {
 
 async function sync(ids, dryRun) {
   if (busy) return;
+  const wasInstalled = new Set(
+    ((state && state.rows) || []).filter(r => r.installed).map(r => r.id));
   busy = true; render();
   try {
     const res = await fetch("/api/sync", {
@@ -416,9 +441,12 @@ async function sync(ids, dryRun) {
     const data = await res.json();
     (data.errors || []).forEach(e => log("✗ " + e, true));
     (data.results || []).forEach(r => {
+      const verb = dryRun ? "would " : "";
+      const was = wasInstalled.has(r.id);
+      const action = was ? "update" : "install";
       if (r.ok) {
-        log(`${dryRun ? "would install" : "installed"} ${r.name || r.id} ` +
-            `${r.version || ""} — ${r.files || 0} files` +
+        log(`${dryRun ? verb + action : (was ? "updated" : "installed")} ` +
+            `${r.name || r.id} ${r.version || ""} — ${r.files || 0} files` +
             (r.device_action ? `\n   on the MPC: ${r.device_action}` : ""));
       } else {
         log("✗ " + (r.name || r.id) + ": " + (r.message || "failed"), true);
@@ -461,9 +489,13 @@ async function remove(id, name) {
 }
 
 document.getElementById("update").onclick = () => sync(
-  actionable(visibleRows()).map(r => r.id), false);
-document.getElementById("dry").onclick = () => sync(
-  actionable(visibleRows()).map(r => r.id), true);
+  updatable(visibleRows()).map(r => r.id), false);
+document.getElementById("installall").onclick = () => sync(
+  installable(visibleRows()).map(r => r.id), false);
+document.getElementById("dry").onclick = () => {
+  const rows = visibleRows();
+  sync(updatable(rows).concat(installable(rows)).map(r => r.id), true);
+};
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; saveUi(); render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("deskonly").onchange = e => { ui.deskOnly = e.target.checked; saveUi(); render(); };
