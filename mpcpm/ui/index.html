@@ -232,6 +232,12 @@ const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
 const WHERE = { desktop: "runs on this computer", browser: "runs in a browser",
                 docs: "documentation", other: "elsewhere" };
 
+function hideBanner(banner, textId) {
+  banner.hidden = true;
+  const t = textId && document.getElementById(textId);
+  if (t) t.textContent = "";
+}
+
 function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -588,7 +594,7 @@ function renderCatalogueBanner() {
 
   // It closes when it is done: the log line above reports the outcome, and a
   // banner that congratulates you for three minutes is just clutter.
-  if (!state.catalogue_hint) { banner.hidden = true; banner.textContent = ""; return; }
+  if (!state.catalogue_hint) { hideBanner(banner, "cataloguetext"); return; }
   banner.hidden = false;
   text.textContent = job.error
     ? state.catalogue_hint + " Last attempt failed: " + job.error
@@ -599,18 +605,17 @@ function renderCatalogueBanner() {
 function renderLauncherBanner() {
   const banner = document.getElementById("launcherbanner");
   const s = state;
-  if (ui.view !== "card") { banner.hidden = true; banner.textContent = ""; return; }
+  if (ui.view !== "card") { hideBanner(banner, "launchertext"); return; }
   if (s.card.launcher) {
     // A launcher got installed: forget the dismissal so a future removal prompts again.
     if (ui.dismissedLauncher) { ui.dismissedLauncher = false; saveUi(); }
-    banner.hidden = true;
-    banner.textContent = "";
+    hideBanner(banner, "launchertext");
     return;
   }
-  if (ui.dismissedLauncher) { banner.hidden = true; banner.textContent = ""; return; }
+  if (ui.dismissedLauncher) { hideBanner(banner, "launchertext"); return; }
   // The advice stops being useful the moment it is being followed.
   const launcherPicked = (s.rows || []).some(r => r.kind === "launcher" && picked.has(r.id));
-  if (launcherPicked) { banner.hidden = true; banner.textContent = ""; return; }
+  if (launcherPicked) { hideBanner(banner, "launchertext"); return; }
 
   banner.hidden = false;
   const actions = document.getElementById("launcheractions");
@@ -969,6 +974,10 @@ document.getElementById("cardonly").onchange = e => {
   }
   saveUi(); render();
 };
+window.onerror = (msg, src, line, col, err) => {
+  try { log("✗ page error: " + ((err && err.message) || msg), true); } catch (_) {}
+};
+
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
 // Wired here as well as in the banner: a dead Import button is worse than none.
