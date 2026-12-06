@@ -596,6 +596,7 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert isinstance(state["kinds"], list)
         assert state["catalogue"] and all(r["kind"] for r in state["catalogue"])
         assert "trash" in state and "items" in state["trash"]
+        assert all("released" in r for r in state["rows"])
 
         # Emptying the trash stays a deliberate CLI act: no page endpoint for it.
         import urllib.error

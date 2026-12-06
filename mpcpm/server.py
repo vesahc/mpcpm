@@ -79,6 +79,7 @@ class App:
                 "hosts": r.recipe.hosts,
                 "stars": r.stars,
                 "pushed": r.pushed,
+                "released": r.released,
                 "device_action": r.recipe.device_action,
             } for r in visible],
         }
@@ -86,12 +87,17 @@ class App:
     def catalogue(self) -> list[dict]:
         """Everything known for this card's device family, installable or not."""
         stats = {}
+        releases: dict = {}
         try:
             import json as _json
 
             from .source import CACHE as _CACHE
 
             stats = _json.loads((_CACHE / "stats.json").read_text())
+        except (OSError, ValueError):
+            pass
+        try:
+            releases = _json.loads((_CACHE / "releases.json").read_text())
         except (OSError, ValueError):
             pass
         out = []
@@ -114,6 +120,7 @@ class App:
                 "repo_url": f"https://github.com/{recipe.repo}" if recipe.repo else "",
                 "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),
                 "pushed": stats.get(recipe.repo, {}).get("pushed"),
+                "released": (releases.get(recipe.repo) or {}).get("published"),
                 "summary": (recipe.summary or "")[:140],
                 "watch": bool(recipe.watch_url),
             })
