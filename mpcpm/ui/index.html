@@ -99,6 +99,11 @@
   .meta.tested a { color:inherit; text-decoration:none; margin-left:4px; }
   .meta.tested a:hover { color:var(--accent); }
   .meta.where { font-size:11px; letter-spacing:.02em; opacity:.85; margin-bottom:2px; }
+  /* Parked systems sit under the list: installed, not runnable here, and off the
+     menu. Quieter than a live row, but still a row with an action. */
+  .row.parked { opacity: .9; }
+  .row.parked .name a { color: var(--dim); }
+  .parkedwait { padding: 8px 2px 0; }
   .meta.why { color:var(--warn); font-size:11.5px; margin-top:2px; }
   /* Non-fatal compatibility: this build, not the card. Say it where the build is
      listed, and keep the page-level banner for the one thing that is critical. */
@@ -391,8 +396,18 @@ function renderSearch() {
     `${rows.length} match “${ui.q}” across the whole catalogue — Esc clears the search`;
 }
 
+function trashedIds() {
+  // A removed package with files in the trash is listed under Trash, not twice:
+  // there it carries Restore, which is the action the tombstone row was offering.
+  return new Set(((state.trash && state.trash.entries) || []).map(t => t.id));
+}
+
 function visibleRows() {
-  let rows = state.rows.slice();
+  // Parked systems are installed but off the menu, so they leave the list of
+  // what this card runs; renderParked draws them under it. Same for what is
+  // sitting in the trash.
+  const gone = trashedIds();
+  let rows = state.rows.filter(r => !r.parked && !gone.has(r.id));
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.installedOnly) rows = rows.filter(r => r.installed);
@@ -415,6 +430,13 @@ function visibleRows() {
   // sort is. Sort is stable, so the chosen order survives inside each group.
   if (!state.card.launcher) {
     rows.sort((a, b) => (a.kind === "launcher" ? 0 : 1) - (b.kind === "launcher" ? 0 : 1));
+  }
+  // Presence last, and stable: "on this card" and "could be installed here" are
+  // two different claims, and their headers only mean something if each block is
+  // contiguous. Within a block the chosen sort is untouched. Grouping by kind is
+  // the one sort that already draws its own headers, so it is left alone.
+  if (!(ui.sort === "kind" && ui.kind === "all")) {
+    rows.sort((a, b) => (a.installed ? 0 : 1) - (b.installed ? 0 : 1));
   }
   return rows;
 }
@@ -469,7 +491,12 @@ function togglePick(row, tick) {
 function renderTabs() {
   const box = document.getElementById("modes");
   box.textContent = "";
-  const list = (ui.view === "catalogue" ? catalogueRows() : state.rows) || [];
+  // Parked systems are off the menu: they are counted in their own block at the
+  // bottom, not in the tabs of what this card can run. Trash is not on the card
+  // at all, only its bytes are.
+  const gone = ui.view === "card" ? trashedIds() : new Set();
+  const list = (ui.view === "catalogue" ? catalogueRows()
+    : (state.rows || []).filter(r => !r.parked && !gone.has(r.id))) || [];
   const kinds = [["all", "All"]].concat(
     [...new Set(list.map(r => r.kind))].sort().map(k => [k, KIND_LABEL[k] || k]));
   kinds.forEach(([key, label]) => {
@@ -486,7 +513,8 @@ function renderTabs() {
       + "card. “Stock app” is the maker's claim, not something tested here. "
       + "“Newest update” uses the latest release date where one is known, and the repo's "
       + "last push otherwise."
-    : "Card view lists only what is on this card or can be installed on it. "
+    : "Card view: what is on the card first, then what could be installed on it. "
+      + "Parked systems and the trash are listed underneath. "
       + "“Most starred” and “newest update” come from GitHub; stars are a rough "
       + "popularity signal, not a quality one.";
   const desk = document.getElementById("deskonly");
@@ -805,7 +833,9 @@ function renderLauncherBanner() {
 // Only a boot menu that cannot start is critical (nothing boots), and only a
 // batch is worth a page-level control. Everything else is one build's problem,
 // so its row carries the warning and its own Park button — a banner for a single
-// mod read as "your card is broken", which it is not.
+// mod read as "your card is broken", which it is not. Parked systems have their
+// own block under the list; a banner at the top of the page was the wrong place
+// for something you go looking for only after the list disappoints you.
 function renderParkBanner() {
   const banner = document.getElementById("parkbanner");
   const info = (state && state.park) || { ready: [], parked: [], problem: null };
@@ -815,7 +845,7 @@ function renderParkBanner() {
   const parked = (info.parked || []).length;
 
   if (!state || !state.card || ui.view !== "card" ||
-      (!launcherStuck && ready.length < 2 && !parked)) {
+      (!launcherStuck && ready.length < 2)) {
     hideBanner(banner, "parktext");
     return;
   }
@@ -837,11 +867,6 @@ function renderParkBanner() {
       + `and built for another firmware — the MPC will boot the stock app instead. `
       + `Install a menu that runs on ${fw} (its row above), or update the MPC. `
       + `Parking cannot hide a menu: it is the thing doing the hiding.`;
-  } else if (!ready.length) {
-    // Nothing to park: this banner is here for the way back.
-    title.textContent = "Parked systems";
-    text.textContent = `${hidden} hidden from the menu — it will not start on ${fw}, so the `
-      + `menu skipping it costs nothing. Unpark puts it back under the name it had.`;
   } else {
     title.textContent = "Systems this firmware cannot run";
     text.textContent = `${names(ready)} will not start on ${fw}` +
@@ -878,11 +903,142 @@ function renderParkBanner() {
     parkBtn.onclick = () => post("/api/park", {}, parkBtn, "Parking…");
     actions.append(parkBtn);
   }
-  if (parked) {
-    const backBtn = el("button", "quiet", "Unpark all");
-    backBtn.onclick = () => post("/api/unpark", {}, backBtn, "Restoring…");
-    actions.append(backBtn);
+}
+
+// Parked systems are installed but off the menu, so they belong *under* the list,
+// not above it: the page's first job is what this card can run now. They keep
+// tracking their release — a build that runs on this firmware turns into
+// "Update & unpark" — and one that does not is shown only under "all firmware",
+// because on this card the only honest instruction is to wait.
+function renderParked(box) {
+  const all = (state.rows || []).filter(r => r.parked);
+  if (!all.length) return;
+  const fw = (state.card && state.card.firmware) || "this firmware";
+  const shown = all.filter(r => (ui.showAllFirmware || !r.not_compatible) &&
+                                (ui.kind === "all" || r.kind === ui.kind));
+  const waiting = all.filter(r => !ui.showAllFirmware && r.not_compatible).length;
+
+  box.append(el("div", "group",
+    `Parked — ${all.length} installed, hidden from the menu`));
+  shown.forEach(r => {
+    const row = el("div", "row parked");
+    const left = el("div");
+    const name = el("div", "name");
+    const href = r.repo_url || r.homepage;
+    if (href) {
+      const a = el("a", "", r.name);
+      a.href = href; a.target = "_blank"; a.rel = "noreferrer";
+      a.title = href.replace(/^https?:\/\//, "");
+      name.append(a);
+    } else {
+      name.append(document.createTextNode(r.name));
+    }
+    name.append(el("span", "tag", "parked"));
+    if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
+    left.append(name, el("div", "meta", r.reason || ""));
+    if (r.state === "update") {
+      left.append(el("div", "meta warnline",
+        `${r.installed || "?"} → ${r.latest} runs on ${fw} — updating puts it back on the menu`));
+    } else if (r.newer && r.newer !== r.installed) {
+      left.append(el("div", "meta",
+        `${r.installed} → ${r.newer} is out, but still built for another firmware`));
+    } else {
+      left.append(el("div", "meta", `nothing to do until a release supports ${fw}`));
+    }
+
+    const ver = el("div", "ver");
+    ver.textContent = r.installed || "";
+
+    const [cls, label] = r.state === "update" ? ["p-up", "update"] : ["p-blk", "parked"];
+    const pill = el("span", "pill " + cls);
+    pill.append(el("i"), el("span", "", label));
+
+    const act = el("div", "act");
+    if (r.state === "update") {
+      const b = el("button", "primary", "Update & unpark");
+      b.title = "Unparks the folder, then installs the release that runs on this firmware";
+      b.onclick = () => sync([r.id], false);
+      act.append(b);
+    } else if (!r.not_compatible) {
+      const b = el("button", "", "Unpark");
+      b.title = "Put it back on the menu under the name it had";
+      b.onclick = () => unparkOne(r.id, r.name);
+      act.append(b);
+    }
+    row.append(left, ver, pill, act);
+    box.append(row);
+  });
+
+  if (waiting) {
+    box.append(el("div", "meta parkedwait",
+      `${waiting} parked ${waiting === 1 ? "system needs" : "systems need"} another `
+      + `firmware — tick “all firmware” to list ${waiting === 1 ? "it" : "them"}.`));
   }
+}
+
+async function unparkOne(id, name) {
+  try {
+    const res = await fetch("/api/unpark", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [id] }),
+    });
+    const data = await res.json();
+    if (data.ok) log(`${name} is back on the menu under its old name`);
+    else log("✗ " + ((data.errors || ["could not unpark it"]).join("; ")), true);
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
+}
+
+// Taken off the card, still on it in .mpcpm/trash: an undo, not a state to hide.
+// Emptying the trash stays on the command line — it is the one irreversible step.
+function renderTrash(box) {
+  const entries = (state.trash && state.trash.entries) || [];
+  if (!entries.length) return;
+  const mib = n => (n / 1e6).toFixed(1) + " MB";
+  box.append(el("div", "group",
+    `Trash — ${entries.length} removed, ${mib((state.trash && state.trash.bytes) || 0)}`));
+
+  entries.forEach(t => {
+    const row = el("div", "row parked");
+    const left = el("div");
+    const name = el("div", "name", t.name);
+    name.append(el("span", "tag", "in trash"));
+    left.append(name,
+      el("div", "meta", `removed ${fmtDate(t.removed_at)}` +
+        (t.version ? ` · was ${t.version}` : "") + ` · ${mib(t.bytes)}`));
+
+    const act = el("div", "act");
+    const b = el("button", "", "Restore");
+    b.title = "Move its files back where they were and put it on the menu again";
+    b.onclick = () => restoreOne(t.id, t.name);
+    act.append(b);
+
+    row.append(left, el("div", "ver"), el("div"), act);
+    box.append(row);
+  });
+}
+
+function fmtDate(epoch) {
+  if (!epoch) return "unknown";
+  const d = new Date(epoch * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+async function restoreOne(id, name) {
+  try {
+    const res = await fetch("/api/restore", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id }),
+    });
+    const data = await res.json();
+    if (data.ok) log(`restored ${name} — ${data.restored} files back on the card`);
+    else log("✗ " + ((data.errors || ["could not restore it"]).join("; ")), true);
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
 }
 
 async function parkOne(id, name) {
@@ -978,9 +1134,22 @@ function render() {
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
 
   let lastKind = null;
+  let lastBucket = null;
+  const kindGrouped = ui.sort === "kind" && ui.kind === "all";
   const prov = provisioning();
   rows.forEach(r => {
-    if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
+    if (!kindGrouped) {
+      // Two different claims share this list: what is on the card, and what could
+      // be put on it. Side by side they read as one list of card contents ("even
+      // GRIDZILLA shows as being on the card"), so say which is which.
+      const bucket = r.installed ? "on" : "off";
+      if (bucket !== lastBucket) {
+        box.append(el("div", "group", bucket === "on"
+          ? `On this card · ${rows.filter(x => x.installed).length}`
+          : `Not on this card — available to install · ${rows.filter(x => !x.installed).length}`));
+        lastBucket = bucket;
+      }
+    } else if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
       box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
       lastKind = r.kind;
     }
@@ -1047,11 +1216,9 @@ function render() {
     if (softBlocked) {
       // The warning belongs to the listing: it is this build's problem, not the
       // card's, and it survives whatever else the page is doing.
-      const hint = r.parked ? "already parked, so the menu skips it"
-        : r.parkable ? "park it"
-        : "it cannot be parked on this card";
       left.append(el("div", "meta warnline",
-        `⚠ not compatible — ${hint}; upgrade the firmware to run it`));
+        `⚠ not compatible — ${r.parkable ? "park it" : "it cannot be parked on this card"}; `
+        + `upgrade the firmware to run it`));
     }
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
@@ -1097,6 +1264,9 @@ function render() {
     box.append(row);
   });
 
+  renderParked(box);
+  renderTrash(box);
+
   const ready = updatable(rows);
   const fresh = installable(rows);
   const narrowed = ui.kind !== "all" || ui.stockOnly || ui.installedOnly;
@@ -1140,8 +1310,8 @@ function render() {
     ((ui.q ? `${rows.length} of ${state.rows.length} match “${ui.q}”. ` : "") +
      (s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
      (s.trash && s.trash.items
-       ? `Trash: ${s.trash.names.join(", ")} — ${(s.trash.bytes / 1e6).toFixed(1)} MB ` +
-         `(restore with mpcpm restore <id>, empty with mpcpm empty-trash --all). `
+       ? `Trash: ${(s.trash.bytes / 1e6).toFixed(1)} MB — restore from the list, ` +
+         `empty it with mpcpm empty-trash --all. `
        : "") +
      "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
 }

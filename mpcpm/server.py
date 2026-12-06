@@ -28,6 +28,14 @@ from .source import GitHub, SourceError, compare_versions, download
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
 
 
+def _is_newer(latest: str, installed: str) -> bool:
+    """True only when the two versions order: an unordered pair is not an update."""
+    try:
+        return compare_versions(latest, installed) > 0
+    except Exception:  # noqa: BLE001 — a version we cannot order is not an update
+        return False
+
+
 def HOST_ALIAS_GET(host: str) -> str:
     """Catalogue host id → registry id, so dependence can be checked."""
     return _HOST_ALIASES.get(host, host)
@@ -166,6 +174,9 @@ class App:
                 "state": r.state.value if hasattr(r.state, "value") else str(r.state),
                 "installed": r.installed,
                 "latest": r.latest,
+                # A parked build still tracks its release: 0.2.0 being out is
+                # information even when 0.2.0 will not run here either.
+                "newer": r.latest if (r.installed and r.latest and _is_newer(r.latest, r.installed)) else None,
                 "parked": r.recipe.id in self.card.parked,
                 "not_compatible": r.not_compatible,
                 "parkable": r.recipe.id in parkable,
@@ -448,11 +459,31 @@ class App:
                 results.append({"id": rid, "ok": False, "message": message})
                 continue
             try:
-                results.append(install_row(row, self.card, self.github, dry_run=dry_run))
+                # A parked build sits in `_<name>` — off the menu but still on the
+                # card. An update writes the claimed paths, so the folder has to
+                # come back first, or the card keeps the hidden copy and gains a
+                # live one beside it.
+                was_parked = rid in self.card.parked
+                if was_parked and not dry_run:
+                    park.unpark(self.card, [rid])
+                out = install_row(row, self.card, self.github, dry_run=dry_run)
+                if was_parked:
+                    out["unparked"] = True
+                results.append(out)
                 accepted.add(rid)
             except (SourceError, install.InstallError) as exc:
+                if was_parked and not dry_run:
+                    self._repark(rid)   # leave the card as it was
                 results.append({"id": rid, "ok": False, "message": str(exc)})
         return {"ok": all(r.get("ok") for r in results), "results": results, "errors": []}
+
+    def _repark(self, rid: str) -> None:
+        """Put a build back behind `_` when the install that unpacked it failed."""
+        target = self.card.firmware or ""
+        ready, _ = park.candidates(self.registry, self.card, target)
+        again = [cand for cand in ready if cand.id == rid]
+        if again:
+            park.park(self.card, again, target)
 
     def remove(self, rid: str) -> dict:
         with self._lock:
@@ -470,7 +501,24 @@ class App:
         items = install.trashed(self.card)
         return {"items": len(items),
                 "bytes": sum(i["bytes"] for i in items),
-                "names": [i["id"] for i in items]}
+                "names": [i["id"] for i in items],
+                # The page lists them under the card, so an id alone is not enough
+                # to recognise what was taken off.
+                "entries": [{"id": i["id"],
+                             "name": (self.registry.get(i["id"]).name
+                                      if i["id"] in self.registry else i["id"]),
+                             "version": i.get("version"),
+                             "bytes": i["bytes"],
+                             "removed_at": i.get("removed_at") or 0} for i in items]}
+
+    def restore(self, rid: str) -> dict:
+        """Put a removed package back from the trash — the undo for `remove`."""
+        with self._lock:
+            try:
+                out = install.restore(self.card, rid)
+            except install.InstallError as exc:
+                return {"ok": False, "errors": [str(exc)]}
+            return {"ok": True, **out}
 
     def stage(self, rid: str) -> dict:
         """Download a computer-side tool's release and keep it on the card."""
@@ -642,6 +690,12 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no id"]}, 400)
                         return
                     self._json(app.remove(rid))
+                elif self.path == "/api/restore":
+                    rid = str(body.get("id") or "")
+                    if not rid:
+                        self._json({"ok": False, "errors": ["no id"]}, 400)
+                        return
+                    self._json(app.restore(rid))
                 elif self.path == "/api/open":
                     rid = str(body.get("id") or "")
                     if not rid:

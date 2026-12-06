@@ -1402,6 +1402,81 @@ def test_park_hides_a_system_this_firmware_cannot_run(tmp_path, card):
     assert card.parked == {}
 
 
+def test_a_parked_build_keeps_tracking_its_release(tmp_path, card, monkeypatch):
+    """Parked means off the menu, not forgotten: a release that runs here is an
+    offer, and one that does not is still worth saying out loud."""
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='{version: "1.4.0.8", min: "0.2.0"}')
+    _installed_system(card)                      # 0.1.1, the build that does not run on 1.4
+    registry = Registry.load(tmp_path)
+    ready, _ = park.candidates(registry, card, "1.4.0.8")
+    park.park(card, ready, "1.4.0.8")
+
+    # The newest release still needs 0.2.0, so the parked row reports no update...
+    app = server.App(registry, card, github=FakeGitHub({"a/b": "0.1.1"}))
+    row = next(r for r in app.state()["rows"] if r["id"] == "thing")
+    assert row["parked"] is True and row["not_compatible"] is True
+    assert row["newer"] is None and row["state"] == "held"
+
+    # ...and a release that does run on the card's firmware is an actual update.
+    app = server.App(registry, card, github=FakeGitHub({"a/b": "0.2.0"}))
+    row = next(r for r in app.state()["rows"] if r["id"] == "thing")
+    assert row["state"] == "update" and row["newer"] == "0.2.0"
+
+
+def test_updating_a_parked_build_unparks_the_folder_first(tmp_path, card, monkeypatch):
+    """Install writes the claimed paths, so the hidden folder has to come back —
+    otherwise the card ends up with the parked copy *and* a live one beside it."""
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing",
+                 firmware='{version: "1.4.0.8", min: "0.2.0"}')
+    _installed_system(card)
+    registry = Registry.load(tmp_path)
+    ready, _ = park.candidates(registry, card, "1.4.0.8")
+    park.park(card, ready, "1.4.0.8")
+    assert (card.root / "autorun/mods/_Thing").is_dir()
+
+    monkeypatch.setattr(server, "install_row", lambda row, card, github, dry_run=False:
+                        {"id": row.recipe.id, "ok": True, "files": 2, "version": "0.2.0"})
+    app = server.App(registry, card, github=FakeGitHub({"a/b": "0.2.0"}))
+    out = app.sync(["thing"])
+
+    assert out["ok"] is True, out
+    assert out["results"][0]["unparked"] is True
+    assert card.parked == {}
+    assert (card.root / "autorun/mods/Thing").is_dir()
+    assert not (card.root / "autorun/mods/_Thing").exists()
+
+
+def test_a_failed_update_leaves_the_build_parked(tmp_path, card, monkeypatch):
+    """Unparking is part of the install: if the download fails, put it back."""
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing",
+                 firmware='{version: "1.4.0.8", min: "0.2.0"}')
+    _installed_system(card)
+    registry = Registry.load(tmp_path)
+    ready, _ = park.candidates(registry, card, "1.4.0.8")
+    park.park(card, ready, "1.4.0.8")
+
+    def boom(row, card, github, dry_run=False):
+        raise install.InstallError("download failed")
+
+    monkeypatch.setattr(server, "install_row", boom)
+    app = server.App(registry, card, github=FakeGitHub({"a/b": "0.2.0"}))
+    out = app.sync(["thing"])
+
+    assert out["ok"] is False
+    assert "thing" in card.parked
+    assert (card.root / "autorun/mods/_Thing").is_dir()
+    assert not (card.root / "autorun/mods/Thing").exists()
+
+
 def test_park_leaves_what_the_firmware_runs_alone(tmp_path, card):
     write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.3.0.12", "1.4.0.8"')
     _installed_system(card)
@@ -1538,3 +1613,39 @@ def test_a_preview_answers_for_a_firmware_the_card_is_not_on(tmp_path, card):
 
     # The preview is read-only: the card still records 1.4.0.8 afterwards.
     assert card.firmware == "1.4.0.8"
+
+
+# ------------------------------------------------------- trash in the page
+def test_the_page_can_restore_what_it_emptied(tmp_path, card, monkeypatch):
+    """Remove moves to the trash; the page offers the undo for each package."""
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    recipe = write_recipe(tmp_path, id="thing", name="Thing")
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({"a/b": "1.0"}))
+    assert app.remove("thing")["ok"] is True
+
+    trash = app.state()["trash"]
+    assert trash["items"] == 1
+    # A row that says "thing" is not something to recognise on a card page.
+    assert trash["entries"][0]["name"] == "Thing"
+    assert trash["entries"][0]["bytes"] > 0
+
+    out = app.restore("thing")
+    assert out["ok"] is True and out["restored"] == 1
+    assert (card.root / "autorun/a.bin").is_file()
+    assert app.state()["trash"]["items"] == 0
+
+
+def test_restoring_something_that_is_not_there_is_a_message_not_a_crash(tmp_path, card, monkeypatch):
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path)
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({"a/b": "1.0"}))
+    out = app.restore("nothing-here")
+    assert out["ok"] is False and "nothing removed" in out["errors"][0]
+
