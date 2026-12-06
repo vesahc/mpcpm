@@ -169,6 +169,8 @@
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
+    <label class="check"><input type="checkbox" id="fwall"
+      title="Also list packages that need a different stock firmware">all firmware</label>
     <label class="check"><input type="checkbox" id="instonly"> installed</label>
     <select id="sort">
       <option value="stars">sort: most starred</option>
@@ -226,6 +228,7 @@ const SAVED_UI = (() => {
 })();
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
+  showAllFirmware: false,
     cardOnly: false, installedOnly: false, dismissedLauncher: false, q: "", limit: 50 },
   SAVED_UI);
 function saveUi() {
@@ -484,6 +487,7 @@ function renderCatalogue() {
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
 
   let last = null;
+  let hiddenByFirmware = 0;
   rows.forEach(r => {
     if (r.kind !== last) {
       box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
@@ -524,13 +528,17 @@ function renderCatalogue() {
     // its own installer; a guide is a link.
     const fw = state.card && state.card.firmware;
     const fits = !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
+    if (!fits && !ui.showAllFirmware) {
+      hiddenByFirmware += 1;
+      return;                                    // not a dim row: not this firmware
+    }
     const why = r.target !== "card" ? ""
       : !fits ? `not for ${fw} — this build targets ${(r.firmware || []).join(", ")}`
       : r.verified ? ""
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     if (!fits) row.classList.add("blocked");
-    const where = r.target === "card" ? "installs to the card"
+    const where = r.target === "card" ? "installs to the SD card"
                 : r.target === "desktop" ? "runs on this computer"
                 : r.target === "browser" ? "opens in a browser"
                 : r.target === "docs" ? "reference material" : "elsewhere";
@@ -577,18 +585,16 @@ function renderCatalogue() {
       b.title = "Download the installer and keep it on this card";
       b.onclick = () => carry(r.id, r.name);
       right.append(b);
-    } else if (r.stock) {
-      right.textContent = "stock app · per maker";
-    } else if (r.hosts && r.hosts.length) {
-      right.textContent = "needs " + r.hosts.join(", ");
     } else if (r.target === "card" && r.installed) {
-      right.textContent = `installed ${r.installed} on the card`;
-    } else {
-      // Target, not state: this row is not installed, and "on your SD card" read
-      // as if it were.
-      right.textContent = r.target === "card" ? "installs to the card"
-                                              : "not on the card";
+      const b = el("span", "badge ok", `installed ${r.installed}`);
+      b.title = "on this SD card";
+      right.append(b);
+    } else if (r.stock) {
+      right.append(el("span", "badge", "stock app · per maker"));
+    } else if (r.hosts && r.hosts.length) {
+      right.append(el("span", "badge", "needs " + r.hosts.join(", ")));
     }
+    // Nothing else: "where it goes" already has its own line under the title.
     row.append(left, right);
     box.append(row);
   });
@@ -601,6 +607,7 @@ function renderCatalogue() {
   document.getElementById("foot").textContent =
     `${rows.length} projects for the MPC Sample · ` +
     `${(state.catalogue || []).filter(r => r.verified).length} installable today` +
+    (hiddenByFirmware ? ` · ${hiddenByFirmware} need another firmware (tick “all firmware”)` : "") +
     (newer ? ` · ${newer} newer than what is on the card` : "") +
     " · drafts are listed for reference and cannot be installed yet";
 }
@@ -719,6 +726,7 @@ function renderLauncherBanner() {
 }
 
 function render() {
+  if (!state || !state.card) return;   // first paint can beat /api/state
   const s = state;
   // Card-only actions; the catalogue view hides them (it has per-row actions).
   for (const id of ["update", "installall", "dry"]) {
@@ -1064,6 +1072,9 @@ document.getElementById("dry").onclick = () => {
 };
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; saveUi(); render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
+document.getElementById("fwall").onchange = e => {
+  ui.showAllFirmware = e.target.checked; saveUi(); render();
+};
 document.getElementById("deskonly").onchange = e => {
   ui.deskOnly = e.target.checked;
   if (ui.deskOnly) {
@@ -1154,6 +1165,7 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
 document.getElementById("sort").value = ui.sort;
 document.getElementById("stockonly").checked = ui.stockOnly;
 document.getElementById("instonly").checked = ui.installedOnly && ui.view === "card";
+document.getElementById("fwall").checked = !!ui.showAllFirmware;
 document.getElementById("q").value = ui.q || "";
 document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";

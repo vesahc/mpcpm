@@ -18,7 +18,14 @@ notes: >-
   autorun/. Systems live in autorun/mods/<name>/ and take their menu name from
   the first line of a sampleboot.txt inside the folder.
 install:
+  # The archive ships two things, and the boot entry is the second one:
+  # `SampleBoot-1.0.6/autorun.sh` at the card root plus `autorun/`. Installing
+  # only the tree leaves a card the MPC ignores — it boots stock, silently.
   - mode: tree
     from: '*/autorun'
     to: 'autorun'
     claims: ["autorun"]
+  - mode: file
+    from: '*/autorun.sh'
+    to: 'autorun.sh'
+    claims: ["autorun.sh"]
