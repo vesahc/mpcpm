@@ -926,6 +926,24 @@ def test_runmpc_catalogue_maps_to_entries(tmp_path):
     assert entry.firmware == [{"version": "1.3.0.12"}, {"version": "1.4.0.8"}]
 
 
+def test_github_repo_parses_the_host_not_a_substring():
+    """CWE-20: a link only counts as GitHub if GitHub is its host."""
+    from mpcpm.catalog import github_repo
+
+    assert github_repo("https://github.com/a/b") == "a/b"
+    assert github_repo("https://github.com/a/b/") == "a/b"
+    assert github_repo("https://github.com/a/b.git") == "a/b"
+    assert github_repo("https://github.com/a/b/tree/main") == "a/b"
+    assert github_repo("https://www.github.com/a/b") == "a/b"
+    assert github_repo("github.com/a/b") == "a/b"
+    assert github_repo("https://github.com/a") == ""
+    assert github_repo("") == ""
+    # The substring check the alert was filed against accepted both of these.
+    assert github_repo("https://evil.example/github.com/a/b") == ""
+    assert github_repo("https://github.com.evil.example/a/b") == ""
+    assert github_repo("https://gitlab.com/github.com/a/b") == ""
+
+
 # ------------------------------------------------ watched manual projects
 def test_install_survives_a_filesystem_without_permissions(tmp_path, card, monkeypatch):
     """exFAT has no chmod; an install must not die on a permission error mid-write."""
