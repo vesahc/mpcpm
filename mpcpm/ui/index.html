@@ -152,6 +152,21 @@
   </header>
   <div class="stockline" id="stock"></div>
 
+  <div class="banner" id="submitpanel" hidden>
+    <div>
+      <h2>Submit hardware evidence</h2>
+      <p class="sub" id="submithelp">This is not a bug report. It says a package
+        installed and what the MPC did on boot — the half of "verified" this tool
+        cannot see.</p>
+      <p class="sub"><select id="subpick"></select>
+        <button id="subcopy">Copy report &amp; open form</button></p>
+    </div>
+    <div class="actions">
+      <a id="sublink" target="_blank" rel="noreferrer">or open the form yourself ↗</a>
+      <button id="subclose" class="quiet">Close</button>
+    </div>
+  </div>
+
   <div class="modes" id="modes"></div>
   <div class="legend" id="legend"></div>
 
@@ -159,6 +174,11 @@
     <button class="primary" id="update" disabled>Update</button>
     <button id="installall" class="cta" disabled>Install</button>
     <button id="dry">Dry run</button>
+    <button id="rescan" class="quiet" title="Re-read the card and the registry">
+      Rescan</button>
+    <button id="submit-open" class="quiet"
+            title="Report that a package ran — or didn't — on your machine">
+      Submit evidence…</button>
     <button id="checktools" title="Checks every app in the Catalogue for a newer release —
           card packages and computer tools alike. Nothing is written to the card.">Check app updates</button>
     <button id="reimport" class="quiet"
@@ -858,12 +878,6 @@ function render() {
       b.onclick = () => sync([r.id], false);
       act.append(b);
     } else if (r.installed) {
-      // An installed package is the only thing worth reporting hardware evidence
-      // about, so the action lives here rather than in the catalogue.
-      const rep = el("button", "ghost", "Report");
-      rep.title = "Build a hardware verification report and open the GitHub form";
-      rep.onclick = () => reportTool(r.id, r.name);
-      act.append(rep);
       const b = el("button", "ghost", "Remove");
       b.onclick = () => remove(r.id, r.name);
       act.append(b);
@@ -1093,6 +1107,40 @@ document.getElementById("cardonly").onchange = e => {
 };
 window.onerror = (msg, src, line, col, err) => {
   try { log("✗ page error: " + ((err && err.message) || msg), true); } catch (_) {}
+};
+
+document.getElementById("rescan").onclick = async () => {
+  await refresh();
+  log(`rescanned ${state.card.path}`);
+};
+
+document.getElementById("submit-open").onclick = () => {
+  const panel = document.getElementById("submitpanel");
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) {
+    const installed = (state.rows || []).filter(r => r.installed);
+    const pick = document.getElementById("subpick");
+    pick.textContent = "";
+    installed.forEach(r => {
+      const o = el("option", "", `${r.name} ${r.installed}`);
+      o.value = r.id;
+      pick.append(o);
+    });
+    document.getElementById("sublink").href =
+      "https://github.com/vesahc/mpcpm/issues/new/choose";
+    if (!installed.length) {
+      document.getElementById("submithelp").textContent =
+        "Nothing is installed on this card yet — install something first.";
+    }
+  }
+};
+document.getElementById("subclose").onclick = () => {
+  document.getElementById("submitpanel").hidden = true;
+};
+document.getElementById("subcopy").onclick = () => {
+  const id = document.getElementById("subpick").value;
+  const row = (state.rows || []).find(r => r.id === id);
+  if (row) reportTool(row.id, row.name);
 };
 
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
