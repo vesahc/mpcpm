@@ -230,11 +230,20 @@ the firmware it is about. A report about 1.3 says nothing about a 1.4 card.
 
 **Layouts, not verification.** `mpcpm classify` reads each draft's archive listing
 over range requests and names its shape: `autorun-fragment`, `autorun-root`,
-`app-dir` or `mpcselector-firmware`. With `--json registry/layouts.json` it writes a
+`app-dir`, `mpselector-firmware`, `stock-plugin`, `melodee-plugin`,
+`plugin-installer` or `card-folder`. With `--json registry/layouts.json` it writes a
 tracked inventory instead of touching the recipe, which is what [the scheduled
 workflow](.github/workflows/classify.yml) opens a PR with. A recognised layout
 means "the files go here", never "this build runs": promotion to `verified` still
 needs an install on hardware.
+
+The plug-in shapes exist to keep that class honest. `stock-plugin` claims each
+`.clap` file on its own, so two plug-ins share `Plugins/` instead of clashing over
+the folder. `melodee-plugin` copies the vendor folder for the app it belongs to.
+`plugin-installer` is a package that ships its own `install.sh` and expects to run
+as root: it gets a shape and **no steps**, because copying its files leaves a
+plug-in the app never registered. `card-folder` is data with nothing that runs,
+proposed at the card root with the destination still to be confirmed.
 
 Recipe shape (`verified` installs; `draft` is shown and refused):
 
@@ -385,7 +394,7 @@ claims collide.
 python -m pytest tests -q
 ```
 
-80 tests, no network: archive layout parsing (including archives with no directory
+81 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import.

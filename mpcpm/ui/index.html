@@ -653,6 +653,9 @@ function renderCatalogue() {
     const why = r.target !== "card" ? ""
       : !fits ? `not for ${state.card.firmware} - this build targets ${(r.firmware || []).join(", ")}`
       : r.verified ? ""
+      // Not a layout we have not read yet: one that installs itself, as root.
+      : r.layout === "plugin-installer"
+        ? "ships its own installer script, so mpcpm will not copy it in place"
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     if (!fits) row.classList.add("blocked");
