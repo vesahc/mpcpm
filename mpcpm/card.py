@@ -7,6 +7,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import __version__
+
 STATE_DIR = ".mpcpm"
 STATE_FILE = "state.json"
 
@@ -72,7 +74,7 @@ class Card:
                 "firmware": firmware,
                 "installed": {},
                 "created": time.time(),
-                "generator": "mpcpm 0.1.0",
+                "generator": f"mpcpm {__version__}",
             }
         )
         self.save_state(state)

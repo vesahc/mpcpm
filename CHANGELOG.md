@@ -1,0 +1,106 @@
+# Changelog
+
+All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`; this tool is
+pre-1.0, so minor versions may change behaviour.
+
+## [0.2.0] — 2026-12-06
+
+The card view became a set of subcategories, and moving a card between stock
+firmwares became a two-step you can look at before doing.
+
+### Added
+
+- **`mpcpm park` / `mpcpm unpark`** — hide a system the card's firmware cannot
+  run without deleting it. Renames `autorun/mods/<name>` to `_<name>` (which
+  SampleBoot skips), records the original name in `.mpcpm`, and restores it
+  exactly. Refuses on a launcher, a root-installed system, a card with no boot
+  menu, or a menu that has no hidden-folder convention instead of inventing one.
+  `--for <firmware>` is a target, so both directions work.
+- **Read-only firmware preview** — `mpcpm check --firmware X` and
+  `mpcpm plan --firmware X` answer the gate for a firmware the card is not on,
+  and write nothing. A downgrade is a look before a flash.
+- **Checksum provenance** — the install record now says where the hash came
+  from: `upstream` (the release publishes one), `none` (it does not, and the
+  bytes were accepted without one), or `unrecorded` for anything older. `check`
+  prints `· no published checksum`, the row carries a `no sha256` tag, and
+  `plan` says `sha256 unpinned` before installing.
+- **`mpcpm report <id>`** — a paste-ready evidence block (release, asset,
+  published checksum, firmware gate, claims) plus the blanks only someone
+  holding the machine can fill. The page has the same thing behind **Submit**,
+  which opens the issue form rather than writing to the repo.
+- **`tested:` in a recipe** — third-party evidence with who said it, on what
+  firmware, and a source link, kept deliberately apart from `status: verified`.
+- **`mpcpm classify`** — names a release archive's shape (`autorun-fragment`,
+  `autorun-root`, `app-dir`, `mpselector-firmware`) from its central directory
+  over range requests, so nothing is downloaded. `--apply` writes `layout:` and
+  a `proposed:` block, never a status.
+- **`registry/layouts.json`** — a tracked inventory of that classification,
+  backfilled by an hourly workflow that opens a PR. It never touches
+  `status: verified` and never writes to a card.
+- **Catalogue import from the page** — a background job with live counts, which
+  by construction never overwrites install steps, a layout, a proposal or a
+  verified status.
+- **Security gates** — `pip-audit` on push, PR and weekly, CodeQL static
+  analysis, and every Action pinned by commit SHA.
+
+### Changed
+
+- The **Card tab is four subcategories**: *On this card*, *Not on this card —
+  available to install*, *Parked*, and *Trash*. Installed and merely-installable
+  packages used to sit in one flat list, which read as "everything here is on my
+  card".
+- **A wrong-firmware build is a warning, not a failure.** Only a boot menu that
+  cannot start is critical (dimmed row plus banner). Everything else gets a
+  warning line on its own row, a `not compatible` pill, and its own **Park**
+  button. A page-level `Park N` is for a batch of two or more.
+- **Parked builds keep tracking their release.** One that publishes a version
+  for the card's firmware becomes **Update & unpark**; one that does not says so
+  and waits. Unpark is offered only when the card's firmware can run the build.
+- **Updating a parked build unparks the folder first**, then installs, and
+  re-parks it if the install fails — otherwise the card would keep the hidden
+  copy and gain a live one beside it.
+- **Trash rows carry Restore** in the page. Emptying the trash stays on the
+  command line; it is the only irreversible step.
+- The stock line names the published series once — `Akai's newest build 1.4.0 ·
+  your card 1.4.0.8 · current` — with the caveat in a title, instead of
+  explaining itself twice per load.
+
+### Fixed
+
+- **The card view could draw nothing at all.** Two identifiers were used but
+  never declared: one blanked the first paint inside the state fetch, the other
+  threw in the row loop, so the page had to be nudged to *Catalogue* before any
+  row appeared. The script is now linted for undeclared names and rendered under
+  a headless DOM as part of checking a change.
+- **Reinstall did nothing.** `State` is a `str`-mixin enum, and `row.state is
+  not resolve.REMOVED` is always true for a member versus a module-level string.
+- **Banners never hid.** `.banner { display:flex }` beat the user-agent `[hidden]`
+  rule, so `el.hidden = true` was a no-op; `[hidden] { display:none !important }`
+  fixed every one of them at once.
+- **Clearing a banner froze the page.** `banner.textContent = ""` deleted the
+  title, the paragraph and the buttons, and the next render threw on a null.
+- **Catalogue rows followed the firmware selector**, and the tab counts now come
+  from the same filtered list, so the selector no longer looks inert.
+- **A `github.com` substring is not a host.** A catalogue entry's `repo` is
+  derived by parsing the URL and requiring `github.com` as the *host*, so
+  `https://evil.example/github.com/o/r` cannot be attributed to `o/r` and drag
+  its release, star and checksum lookups along with it.
+- **MPCTRACKER's 1.4.0.8 claim is withdrawn** — upstream is a 1.3.0.12 build by
+  its own README, and a menu's compatibility table is evidence, not verification.
+- The lockfile's and the card state's `generator` now carry the real version
+  instead of a hardcoded `0.1.0`.
+
+### Notes
+
+- Card state, backups and trash live in `<card>/.mpcpm/`. Nothing is ever
+  deleted by an ordinary action.
+- Firmware is declared, not detected: the card carries no version stamp.
+
+## [0.1.0] — 2026-12-06
+
+First release. `check`, `plan`, `sync`, `lock`, `recipes`, `compat`, `stock`,
+`card`, and `serve`; six hand-verified recipes with the rest generated from the
+community catalogue; one boot slot per card; trashed removal with `restore`.
+
+[0.2.0]: https://github.com/vesahc/mpcpm/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/vesahc/mpcpm/releases/tag/v0.1.0

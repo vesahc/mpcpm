@@ -2,6 +2,8 @@
 
 **MPC package manager** — a package manager for Akai MPC Sample SD cards.
 
+Current version: **0.2.0** — see [CHANGELOG.md](CHANGELOG.md) for what changed.
+
 Custom systems for the MPC Sample — boot menus, alternative OSes, mods — are all
 just files on a microSD card. Nothing is flashed, so "updating" is copying new
 files into the right place, keeping user data intact, and not installing a build
@@ -234,18 +236,69 @@ works.
 Switching later means removing one first (`mpcpm remove mpselector`), because
 their claims collide.
 
+## Moving a card between firmwares
+
+A build made for another stock firmware does not start; SampleBoot falls back to
+stock either way, so this is hygiene rather than safety. Two commands, neither of
+which deletes anything:
+
+```sh
+mpcpm check --firmware 1.3.0.12     # what would 1.3 make of this card? nothing is written
+mpcpm park --for 1.3.0.12           # hide what that firmware refuses, from the menu only
+mpcpm unpark                        # put them back under the names they had
+```
+
+`park` renames `autorun/mods/<name>` to `_<name>`, which is SampleBoot's
+convention for a hidden entry, and records the original name in `.mpcpm` so
+`unpark` is exact. It refuses on any other launcher (that convention is
+SampleBoot's alone), on a launcher or a root-installed system (there is no menu
+folder to rename), and on a card with no menu — saying so rather than guessing.
+Parking is direction-agnostic: `--for` is the target, so 1.4-only builds park on
+a 1.3 card too.
+
+The GUI does the same thing per row, plus **Update & unpark** when a parked
+build publishes a version for the card's firmware.
+
 ## GUI
 
 `mpcpm serve --card /Volumes/SAMPLER64` opens a dashboard on `127.0.0.1:8765`:
-card identity, stock-firmware freshness, every package with its state and the
-one-line reason, an "Update N" action that only counts hash-verified,
-firmware-matched items, dry run, and an inline firmware field for the card.
+card identity, stock-firmware freshness, and the firmware the card is declared
+to be running.
+
+The **Card** tab is four subcategories, in order:
+
+1. **On this card** — installed, each row with its version, state and the one
+   line that explains it, plus Update or Remove.
+2. **Not on this card — available to install** — verified packages that run on
+   the recorded firmware, with Install.
+3. **Parked** — installed but hidden from the boot menu (see below). Parked
+   builds keep tracking their release: a version that runs on the card's
+   firmware becomes *Update & unpark*, one that does not is reported as "0.2.0
+   is out, but still built for another firmware", and Unpark only appears when
+   the card's firmware can actually run the build. Parked systems that need
+   another firmware are listed under `all firmware`, with a line saying how many
+   are hidden and why.
+4. **Trash** — what Remove took off, one row each with Restore. Emptying the
+   trash stays on the command line: it is the only irreversible step.
+
+The firmware selector filters both tabs; `all firmware` shows what needs a
+different stock version instead of hiding it. A build the firmware refuses gets
+a warning on its own row and its own **Park** button — only a boot *menu* that
+cannot start is treated as critical, because that is the one thing that leaves
+the card with nothing to boot.
+
+The **Catalogue** tab is everything the registry knows, with per-row Install,
+Carry, or Open depending on where the thing runs, and the community import as a
+background job with live counts. **Check app updates** sweeps the tool repos in
+parallel; **Submit** produces the paste-ready evidence block for
+`mpcpm report`.
 
 It is one static page plus a JSON API (`/api/state`, `/api/sync`,
-`/api/firmware`) served by a thread in the same process — no Electron, no
-packaging, no code signing, identical on macOS and Windows, and it binds to
-loopback only. The CLI remains the engine; the page cannot express anything the
-resolver does not already allow.
+`/api/firmware`, `/api/remove`, `/api/restore`, `/api/park`, `/api/unpark`,
+`/api/import`, `/api/tools`, `/api/report`) served by a thread in the same
+process — no Electron, no packaging, no code signing, identical on macOS and
+Windows, and it binds to loopback only. The CLI remains the engine; the page
+cannot express anything the resolver does not already allow.
 
 ## Stock firmware
 
@@ -285,8 +338,8 @@ confirmation to you.
   (`473fb726… 1.4.0.8`), which would allow a card-side check.
 - **In-app updaters.** Melodee and some others update themselves; the manager
   replaces folders rather than coordinating with them.
-- **Windows card paths** and a GUI. The CLI is the engine; a menu bar app is a
-  thin layer over `check`/`sync`.
+- **Windows card paths.** `serve` runs, but the emulator preflight and the
+  `open` verb assume a POSIX host; that is untested rather than supported.
 
 ## Tests
 

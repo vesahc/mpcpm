@@ -10,8 +10,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import (catalog, compat, emulate, inspect, install, park, resolve, shapes,
-               stock)
+from . import (__version__, catalog, compat, emulate, inspect, install, park, resolve,
+               shapes, stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, download, peek_namelist, sha256_file,
@@ -385,7 +385,7 @@ def cmd_lock(args) -> int:
             "installed_at": datetime.fromtimestamp(entry["installed_at"]).isoformat(timespec="seconds"),
         }
     lock = {
-        "generator": "mpcpm 0.1.0",
+        "generator": f"mpcpm {__version__}",
         "card": {"name": card.root.name, "firmware": card.firmware,
                  "launcher": card.detect_launcher()},
         "packages": packages,
