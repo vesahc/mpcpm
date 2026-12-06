@@ -553,7 +553,7 @@ def test_a_batch_installs_a_menu_then_its_system_but_refuses_a_rival(tmp_path, c
 
 
 def test_archive_shapes_are_recognised_from_the_file_list():
-    """The four layouts that cover almost every MPC Sample release."""
+    """The four layouts that take the boot slot, and what sits below them."""
     from mpcpm import shapes
 
     fragment = shapes.classify([
@@ -580,6 +580,61 @@ def test_archive_shapes_are_recognised_from_the_file_list():
     assert selector and selector.id == "mpselector-firmware"
 
     assert shapes.classify(["notes.txt", "art.png"]) is None
+
+
+def test_the_plug_in_class_is_shaped_by_what_runs_not_where_it_goes():
+    """Most of the catalogue is plug-ins, and the archive says which kind.
+
+    A `.clap` is a library a host app loads. A package that ships `install.sh`
+    instead wants to run as root and register itself in `MPC.settings`, which a
+    file copy cannot reproduce, so it gets a shape and no steps.
+    """
+    from mpcpm import shapes
+
+    stock = shapes.classify(["Plugins/Anvil.clap",
+                             "PluginDocs/hdslave Anvil-docs/INSTALL.txt"])
+    assert stock and stock.id == "stock-plugin"
+    assert [s["mode"] for s in stock.install] == ["file", "tree"]
+    assert stock.install[0]["to"] == "Plugins/Anvil.clap"
+    # Claims are per file: two plug-ins sharing Plugins/ must not read as a clash.
+    assert stock.install[0]["claims"] == ["Plugins/Anvil.clap"]
+    assert stock.install[1]["to"] == "PluginDocs/hdslave Anvil-docs"
+
+    melodee = shapes.classify(["Melodee/Plugins/hdslave/hdslave Machine.clap",
+                               "Melodee/Plugins/hdslave/hdslave Machine - README.md"])
+    assert melodee and melodee.id == "melodee-plugin"
+    assert melodee.install[0]["from"] == "Melodee/Plugins/hdslave"
+    assert melodee.install[0]["to"] == "Melodee/Plugins/hdslave"
+    assert melodee.install[0]["claims"] == [
+        "Melodee/Plugins/hdslave/hdslave Machine.clap"]
+
+    installer = shapes.classify([
+        "Melodee-Poly-1.0.0/install.sh",
+        "Melodee-Poly-1.0.0/portable/Ellic Studio - VST - Melodee Poly/melodee_poly.so",
+    ])
+    assert installer and installer.id == "plugin-installer"
+    assert installer.install == [], "no steps: a copy leaves it unregistered"
+    assert installer.as_proposal() == {}, "nothing is written for an installer package"
+
+    # A version wrapper above the destination is dropped, never copied inward.
+    wrapped = shapes.classify(["hdslave-Anvil-1.0/Plugins/Anvil.clap",
+                               "hdslave-Anvil-1.0/PluginDocs/x-docs/INSTALL.txt"])
+    assert wrapped and wrapped.id == "stock-plugin"
+    assert wrapped.install[0]["from"] == "hdslave-Anvil-1.0/Plugins/Anvil.clap"
+    assert wrapped.install[0]["to"] == "Plugins/Anvil.clap"
+    assert wrapped.install[1]["from"] == "hdslave-Anvil-1.0/PluginDocs/x-docs"
+
+    # A data folder with nothing that runs, at the root or under a wrapper.
+    folder = shapes.classify(["Clark F - VST - 1604 Drive/1604 Drive.clap",
+                              "1604-Drive-User-Guide.md"])
+    assert folder and folder.id == "card-folder"
+    assert folder.install[0]["from"] == "Clark F - VST - 1604 Drive"
+    wrapped = shapes.classify(["Pack-1.0/Samples/kick.wav"])
+    assert wrapped and wrapped.install[0]["from"] == "*/Samples"
+
+    # Nothing that boots may be read as a plug-in: the boot slot wins.
+    mixed = shapes.classify(["autorun/autorun.sh", "Plugins/Odd.clap"])
+    assert mixed and mixed.id == "autorun-fragment"
 
 
 

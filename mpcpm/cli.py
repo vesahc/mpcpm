@@ -813,8 +813,11 @@ def cmd_classify(args) -> int:
         print(f"  {recipe.id:30} {label if shape else c(label, DIM)}")
         if args.jsonpath and shape:
             entry = {"layout": shape.id, "title": shape.title,
-                     "proposed": shape.as_proposal(),
                      "checked": time.strftime("%Y-%m-%d")}
+            # A shape with no steps (its own installer) records the layout only:
+            # writing `proposed: {}` would look like a proposal that got lost.
+            if shape.as_proposal():
+                entry["proposed"] = shape.as_proposal()
             try:
                 inventory = json.loads(Path(args.jsonpath).read_text())
             except (OSError, ValueError):
@@ -825,7 +828,8 @@ def cmd_classify(args) -> int:
         if args.apply and shape and recipe.path:
             doc = _yaml.safe_load(recipe.path.read_text()) or {}
             doc["layout"] = shape.id
-            doc["proposed"] = shape.as_proposal()
+            if shape.as_proposal():
+                doc["proposed"] = shape.as_proposal()
             recipe.path.write_text(_yaml.safe_dump(doc, sort_keys=False, width=100,
                                                    allow_unicode=True))
     print()
