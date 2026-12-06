@@ -96,6 +96,10 @@
   .badge { border:1px solid var(--line); border-radius:999px; padding:2px 8px;
            font-size:11px; color:var(--dim); white-space:nowrap; }
   .badge.none { border-style:dashed; }
+  button.invite { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  button.invite:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
   .row.cat .ver button { margin-left:6px; }
   .empty { color:var(--dim); padding:22px 2px; font-size:13px; }
   .morebar { display:flex; gap:10px; align-items:center; padding:12px 0 4px;
@@ -462,8 +466,8 @@ function renderCatalogue() {
 
     const right = el("div", "ver");
     if (r.staged) {
-      right.append(document.createTextNode(`carried ${r.staged} `));
-      const b = el("button", "ghost", "Open");
+      right.append(el("span", "badge", `carried ${r.staged}`), document.createTextNode(" "));
+      const b = el("button", "invite", "Open ▸");
       b.title = "Run this carried installer on this computer";
       b.onclick = () => openTool(r.id, r.name);
       right.append(b);
