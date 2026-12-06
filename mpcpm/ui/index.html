@@ -105,6 +105,7 @@
     <button id="dry">Dry run</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
+    <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
     <select id="sort">
       <option value="status">sort: needs attention</option>
       <option value="stars">sort: most starred</option>
@@ -121,7 +122,7 @@
 <script>
 let state = null;
 let busy = false;
-const ui = { view: "card", kind: "all", sort: "status", stockOnly: false };
+const ui = { view: "card", kind: "all", sort: "status", stockOnly: false, deskOnly: false };
 
 const PILL = {
   current: ["p-ok", "current"], update: ["p-up", "update"], new: ["p-new", "new"],
@@ -131,6 +132,7 @@ const PILL = {
 const RANK = { update: 0, new: 1, error: 2, current: 3, held: 4, review: 5, unknown: 6 };
 const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
                      launcher: "Menu", tool: "Tool", dev: "Dev", guide: "Guide" };
+const WHERE = { desktop: "on your Mac", browser: "in a browser", docs: "docs", other: "elsewhere" };
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -168,15 +170,20 @@ function renderTabs() {
     box.append(b);
   });
   document.getElementById("legend").textContent = ui.view === "catalogue"
-    ? "Kinds say what a thing does. “Stock app” means the maker says it runs inside "
-      + "the unmodified MPC — this tool has not tested that claim."
+    ? "Kinds say what a thing does. Anything marked “on your Mac”, “in a browser” or "
+      + "“docs” runs on the computer, not the card — this tool only installs to the card. "
+      + "“Stock app” is the maker's claim, not something tested here."
     : "Card view lists only what is on this card or can be installed on it.";
+  const desk = document.getElementById("deskonly");
+  desk.disabled = ui.view !== "catalogue";
+  if (desk.disabled) desk.checked = false;
 }
 
 function catalogueRows() {
   let rows = (state.catalogue || []).slice();
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
+  if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "recent") rows.sort((a, b) => (b.pushed || "").localeCompare(a.pushed || ""));
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -198,14 +205,34 @@ function renderCatalogue() {
     const row = el("div", "row cat");
     const left = el("div");
     const name = el("div", "name");
-    name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
+    const label = r.name + (r.paid ? " $" : "");
+    if (r.target !== "card" && r.homepage) {
+      const a = el("a", "", label);
+      a.href = r.homepage;
+      a.target = "_blank";
+      a.rel = "noreferrer";
+      a.style.color = "inherit";
+      name.append(a);
+    } else {
+      name.append(document.createTextNode(label));
+    }
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
+    if (r.target && r.target !== "card") {
+      name.append(el("span", "tag", WHERE[r.target] || r.target));
+    }
     if (!r.verified) name.append(el("span", "tag", "draft"));
     left.append(name, el("div", "meta", r.summary || ""));
 
     const right = el("div", "ver");
-    right.textContent = r.stock ? "stock app · per maker"
-      : (r.hosts && r.hosts.length ? "needs " + r.hosts.join(", ") : "—");
+    if (r.target !== "card") {
+      right.textContent = "not installed here";
+    } else if (r.stock) {
+      right.textContent = "stock app · per maker";
+    } else if (r.hosts && r.hosts.length) {
+      right.textContent = "needs " + r.hosts.join(", ");
+    } else {
+      right.textContent = "card install";
+    }
     row.append(left, right);
     box.append(row);
   });
@@ -345,6 +372,7 @@ document.getElementById("dry").onclick = () => sync(
   actionable(visibleRows()).map(r => r.id), true);
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; render(); };
+document.getElementById("deskonly").onchange = e => { ui.deskOnly = e.target.checked; render(); };
 document.getElementById("fwselect").onchange = async e => {
   const value = e.target.value;
   if (!value) return;

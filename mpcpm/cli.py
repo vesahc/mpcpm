@@ -524,6 +524,8 @@ def cmd_recipes(args) -> int:
             continue
         if args.stock and "stock" not in {h.lower() for h in r.hosts}:
             continue
+        if args.desktop and "device" in r.runs_on:
+            continue
         keep.append(r)
 
     stats = _cached_stats()
@@ -614,6 +616,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--device", help="hardware family: mpc-sample, mpc1000, mpc2500")
     s.add_argument("--stock", action="store_true",
                    help="only what runs inside the unmodified stock app")
+    s.add_argument("--desktop", action="store_true",
+                   help="only things that run on a computer, not the card")
     s.add_argument("--sort", choices=["name", "stars", "recent"], default="name")
     s.add_argument("--fetch-stats", action="store_true",
                    help="refresh GitHub stars/last-push for the shown recipes")

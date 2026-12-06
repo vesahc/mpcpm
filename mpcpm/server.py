@@ -91,6 +91,8 @@ class App:
         for recipe in self.registry:
             if recipe.is_reference or "mpc-sample" not in recipe.devices:
                 continue
+            target = "card" if "device" in recipe.runs_on else next(
+                (t for t in recipe.runs_on if t in ("desktop", "browser", "docs")), "other")
             out.append({
                 "id": recipe.id,
                 "name": recipe.name,
@@ -100,6 +102,8 @@ class App:
                 "stock": "stock" in {h.lower() for h in recipe.hosts},
                 "hosts": recipe.hosts,
                 "firmware": [str(f) for f in recipe.firmware],
+                "target": target,
+                "homepage": recipe.homepage or "",
                 "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),
                 "pushed": stats.get(recipe.repo, {}).get("pushed"),
                 "summary": (recipe.summary or "")[:140],
