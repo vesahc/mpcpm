@@ -60,8 +60,17 @@ class App:
         self.github = github or GitHub()
         self._lock = threading.Lock()
         self._import_lock = threading.Lock()
+        self._sync_lock = threading.Lock()
         self.import_job = {"running": False, "started": None, "done_at": None,
                            "written": 0, "error": None}
+        self.sync_job = {"running": False, "started": None, "done_at": None,
+                         "total": 0, "done": 0, "current": "", "results": [],
+                         "error": None, "dry_run": False}
+
+    def _note_progress(self, n: int, total: int, rid: str) -> None:
+        """Called just before item n of `total` starts installing."""
+        self.sync_job["current"] = rid
+        self.sync_job["done"] = n - 1
 
     def start_import(self) -> dict:
         """Fetch the community catalogue in the background; the page polls state.
@@ -80,7 +89,9 @@ class App:
     def _run_import(self) -> None:
         job = self.import_job
         try:
-            result = catalog.import_samples(self.registry)
+            result = catalog.import_samples(
+                self.registry,
+                progress=lambda n, rid: job.__setitem__("written", n))
             job["written"] = len(result["written"])
             # The recipes on disk just changed; a stale registry would keep
             # serving six packages until the server was restarted.
@@ -119,6 +130,7 @@ class App:
             "catalogue": self.catalogue(),
             "catalogue_hint": self.catalogue_hint(),
             "import_job": dict(self.import_job),
+            "sync_job": dict(self.sync_job),
             "trash": self.trash_summary(),
             "hidden": len(rows) - len(visible),
             "rows": [{
@@ -246,40 +258,84 @@ class App:
 
     def sync(self, ids: list[str], dry_run: bool = False) -> dict:
         with self._lock:
-            rows = resolve.evaluate_all(self.registry, self.card, self.github)
-            by_id = {r.recipe.id: r for r in rows}
-            unknown = [i for i in ids if i not in by_id]
-            if unknown:
-                return {"ok": False, "errors": [f"unknown package(s): {', '.join(unknown)}"],
-                        "results": []}
-            # A boot menu owns the card root; everything else only nests under it
-            # once it is there. Judging the whole batch up front therefore refuses
-            # the normal first run ("the menu, plus one system"), so menus install
-            # first and every item is re-checked against the card as it stands at
-            # that moment — after the menu has landed, the system nests and passes.
-            ordered = sorted(ids, key=lambda i: (by_id[i].recipe.kind != "launcher",
-                                                 ids.index(i)))
-            results = []
-            for rid in ordered:
-                row = by_id[rid]
-                if not row.actionable:
-                    results.append({"id": rid, "ok": False,
-                                    "message": f"nothing to do ({row.state})"})
-                    continue
-                fresh = resolve.evaluate(row.recipe, self.card, self.github)
-                if fresh.actionable:
-                    row = fresh
-                problems = resolve.conflicts(rows, self.card, {rid})
-                if problems:
-                    results.append({
-                        "id": rid, "ok": False,
-                        "message": problems[0].replace(" — only one can own it", "")})
-                    continue
-                try:
-                    results.append(install_row(row, self.card, self.github, dry_run=dry_run))
-                except (SourceError, install.InstallError) as exc:
-                    results.append({"id": rid, "ok": False, "message": str(exc)})
-            return {"ok": all(r.get("ok") for r in results), "results": results, "errors": []}
+            return self._sync(ids, dry_run)
+
+    def start_sync(self, ids: list[str], dry_run: bool = False) -> dict:
+        """Install in a background thread so the page can show progress.
+
+        An install is a download plus a card write per package — minutes for a
+        batch — and a single POST that returns at the end looks like a hang.
+        """
+        # Reject nonsense before starting a job: an unknown id is a caller bug,
+        # not something to report from inside a thread.
+        known = {r.id for r in self.registry}
+        unknown = [i for i in ids if i not in known]
+        if unknown:
+            return {"ok": False,
+                    "errors": [f"unknown package(s): {', '.join(unknown)}"],
+                    "results": []}
+        with self._sync_lock:
+            if self.sync_job["running"]:
+                return dict(self.sync_job)
+            self.sync_job = {"running": True, "started": time.time(), "done_at": None,
+                             "total": len(ids), "done": 0, "current": "",
+                             "results": [], "error": None, "dry_run": dry_run}
+        threading.Thread(target=self._run_sync, args=(list(ids), dry_run),
+                         daemon=True).start()
+        return dict(self.sync_job)
+
+    def _run_sync(self, ids: list[str], dry_run: bool) -> None:
+        job = self.sync_job
+        try:
+            with self._lock:
+                out = self._sync(ids, dry_run, on_item=self._note_progress)
+            job["results"] = out.get("results", [])
+            job["error"] = "; ".join(out.get("errors") or []) or None
+        except Exception as exc:  # noqa: BLE001 — surfaced to the page
+            job["error"] = str(exc)
+        finally:
+            job["done"] = job["total"]
+            job["current"] = ""
+            job["running"] = False
+            job["done_at"] = time.time()
+
+    def _sync(self, ids: list[str], dry_run: bool = False, on_item=None) -> dict:
+        rows = resolve.evaluate_all(self.registry, self.card, self.github)
+        by_id = {r.recipe.id: r for r in rows}
+        unknown = [i for i in ids if i not in by_id]
+        if unknown:
+            return {"ok": False, "errors": [f"unknown package(s): {', '.join(unknown)}"],
+                    "results": []}
+        # A boot menu owns the card root; everything else only nests under it
+        # once it is there. Judging the whole batch up front therefore refuses the
+        # normal first run ("the menu, plus one system"), so menus install first
+        # and every item is re-checked against the card as it stands at that
+        # moment — after the menu has landed, the system nests and passes.
+        ordered = sorted(ids, key=lambda i: (by_id[i].recipe.kind != "launcher",
+                                             ids.index(i)))
+        results = []
+        for n, rid in enumerate(ordered, 1):
+            if on_item:
+                on_item(n, len(ordered), rid)
+            row = by_id[rid]
+            if not row.actionable:
+                results.append({"id": rid, "ok": False,
+                                "message": f"nothing to do ({row.state})"})
+                continue
+            fresh = resolve.evaluate(row.recipe, self.card, self.github)
+            if fresh.actionable:
+                row = fresh
+            problems = resolve.conflicts(rows, self.card, {rid})
+            if problems:
+                results.append({
+                    "id": rid, "ok": False,
+                    "message": problems[0].replace(" — only one can own it", "")})
+                continue
+            try:
+                results.append(install_row(row, self.card, self.github, dry_run=dry_run))
+            except (SourceError, install.InstallError) as exc:
+                results.append({"id": rid, "ok": False, "message": str(exc)})
+        return {"ok": all(r.get("ok") for r in results), "results": results, "errors": []}
 
     def remove(self, rid: str) -> dict:
         with self._lock:
@@ -387,7 +443,7 @@ def make_handler(app: App):
                     if not ids:
                         self._json({"ok": False, "errors": ["no ids"]}, 400)
                         return
-                    self._json(app.sync(ids, bool(body.get("dry_run"))))
+                    self._json(app.start_sync(ids, bool(body.get("dry_run"))))
                 elif self.path == "/api/firmware":
                     value = str(body.get("firmware") or "")
                     if not value:

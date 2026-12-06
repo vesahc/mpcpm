@@ -480,6 +480,37 @@ def test_report_prints_a_pasteable_block_even_when_offline(tmp_path, monkeypatch
     assert "release lookup failed" in out
 
 
+def test_start_sync_reports_progress_while_it_runs(tmp_path, card, monkeypatch):
+    """The page polls a running total instead of waiting on one silent POST."""
+    import time
+
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing", name="Thing")
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({"a/b": "1.0"}))
+    seen = []
+
+    def fake_install(row, card, github, dry_run=False):
+        seen.append(app.sync_job["current"])
+        time.sleep(0.1)
+        return {"id": row.recipe.id, "ok": True, "files": 1, "version": "1.0"}
+
+    monkeypatch.setattr(server, "install_row", fake_install)
+
+    job = app.start_sync(["thing"])
+    assert job["running"] is True and job["total"] == 1
+    for _ in range(200):
+        if not app.sync_job["running"]:
+            break
+        time.sleep(0.02)
+
+    assert seen == ["thing"], "current names the item being installed"
+    assert app.sync_job["done"] == app.sync_job["total"] == 1
+    assert app.sync_job["results"][0]["ok"] is True
+
+
 def test_sync_installs_the_menu_before_the_systems_that_need_it(tmp_path, card, monkeypatch):
     """Ticking a menu and a system together is the normal first run, not a clash."""
     from mpcpm import server

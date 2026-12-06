@@ -58,6 +58,10 @@
   button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg);
            border-radius:7px; padding:6px 12px; cursor:pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
+  /* The batch install is the action with consequences, so it should not look
+     like every other button once it has something to do. */
+  button.cta:not(:disabled) { border-color: var(--accent); color: var(--accent);
+                              font-weight:600; }
   button:disabled { opacity:.45; cursor:default; }
   button.primary { background:var(--fg); color:var(--bg); border-color:var(--fg); font-weight:600; }
   button.primary:hover:not(:disabled) { opacity:.88; }
@@ -137,7 +141,7 @@
 
   <div class="bar">
     <button class="primary" id="update" disabled>Update</button>
-    <button id="installall" disabled>Install</button>
+    <button id="installall" class="cta" disabled>Install</button>
     <button id="dry">Dry run</button>
     <button id="checktools">Check tools</button>
     <span class="spacer"></span>
@@ -561,29 +565,22 @@ function renderCatalogueBanner() {
 
   if (job.running) {
     banner.hidden = false;
-    text.textContent = "Fetching the community catalogue — cloning samplemods and " +
-                       "writing draft recipes. This can take a minute.";
+    text.textContent = "Fetching the community catalogue — ${n} recipes written so far."
+      .replace("${n}", job.written || 0);
     btn.disabled = true;
-    btn.textContent = "Importing…";
+    btn.textContent = `Importing… ${job.written || 0}`;
     return;
   }
   btn.disabled = false;
   btn.textContent = "Import catalogue";
 
-  // A finished job keeps its outcome on screen for a while: after a successful
-  // import the hint disappears, and the report would vanish with it.
-  const fresh = job.done_at && (Date.now() / 1000 - job.done_at) < 180;
-  if (!state.catalogue_hint && !job.error && !fresh) { banner.hidden = true; return; }
+  // It closes when it is done: the log line above reports the outcome, and a
+  // banner that congratulates you for three minutes is just clutter.
+  if (!state.catalogue_hint) { banner.hidden = true; return; }
   banner.hidden = false;
-  if (job.error) {
-    text.textContent = "Import failed: " + job.error;
-  } else if (!state.catalogue_hint && job.written) {
-    text.textContent = `Imported ${job.written} draft recipes. They are in the Catalogue ` +
-      "tab, listed for reference — they cannot be installed until their install steps " +
-      "are written and the recipe is promoted to verified.";
-  } else {
-    text.textContent = state.catalogue_hint;
-  }
+  text.textContent = job.error
+    ? state.catalogue_hint + " Last attempt failed: " + job.error
+    : state.catalogue_hint;
   if (!btn.onclick) btn.onclick = importCatalogue;
 }
 
@@ -598,6 +595,9 @@ function renderLauncherBanner() {
     return;
   }
   if (ui.dismissedLauncher) { banner.hidden = true; return; }
+  // The advice stops being useful the moment it is being followed.
+  const launcherPicked = (s.rows || []).some(r => r.kind === "launcher" && picked.has(r.id));
+  if (launcherPicked) { banner.hidden = true; return; }
 
   banner.hidden = false;
   const actions = document.getElementById("launcheractions");
@@ -772,7 +772,12 @@ function render() {
   btn.disabled = busy || ready.length === 0;
 
   const instBtn = document.getElementById("installall");
-  if (prov) {
+  const job = state.sync_job || {};
+  if (job.running) {
+    instBtn.textContent = `Installing ${Math.min(job.done + 1, job.total)}/${job.total}…`;
+    instBtn.title = job.current ? "Working on " + job.current : "";
+    instBtn.disabled = true;
+  } else if (prov) {
     instBtn.textContent = picked.size ? `Install ${picked.size} selected` : "Select items";
     instBtn.title = "Installs exactly what you ticked; picks that need the same files "
                   + "cannot both be selected";
@@ -818,28 +823,43 @@ function log(msg, isErr) {
 
 async function sync(ids, dryRun) {
   if (busy) return;
-  const wasInstalled = new Set(
-    ((state && state.rows) || []).filter(r => r.installed).map(r => r.id));
   busy = true; render();
+  const names = new Map(((state && state.rows) || []).map(r => [r.id, r.name]));
+  log(`${dryRun ? "checking" : "installing"} ${ids.length} package` +
+      `${ids.length === 1 ? "" : "s"}…`);
   try {
     const res = await fetch("/api/sync", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: ids, dry_run: dryRun }),
     });
-    const data = await res.json();
-    (data.errors || []).forEach(e => log("✗ " + e, true));
-    (data.results || []).forEach(r => {
-      const verb = dryRun ? "would " : "";
-      const was = wasInstalled.has(r.id);
-      const action = was ? "update" : "install";
-      if (r.ok) {
-        log(`${dryRun ? verb + action : (was ? "updated" : "installed")} ` +
-            `${r.name || r.id} ${r.version || ""} — ${r.files || 0} files` +
-            (r.device_action ? `\n   on the MPC: ${r.device_action}` : ""));
-      } else {
-        log("✗ " + (r.name || r.id) + ": " + (r.message || "failed"), true);
+    const started = await res.json();
+    if (started.error) throw new Error(started.error);
+    // The server runs the install in a thread; poll for the running total so a
+    // five-package batch is not five silent minutes on a 100 MB download.
+    let shown = "";
+    for (;;) {
+      await new Promise(r => setTimeout(r, 700));
+      state = await (await fetch("/api/state")).json();
+      render();
+      const j = state.sync_job || {};
+      if (j.running && j.current && j.current !== shown) {
+        shown = j.current;
+        log(`${j.done + 1}/${j.total} ${names.get(j.current) || j.current}…`);
       }
-    });
+      if (!j.running) {
+        (j.results || []).forEach(r => {
+          if (r.ok) {
+            log(`${dryRun ? "would install" : "installed"} ${r.name || r.id} ` +
+                `${r.version || ""} — ${r.files || 0} files` +
+                (r.device_action ? `\n   on the MPC: ${r.device_action}` : ""));
+          } else {
+            log("✗ " + (r.name || r.id) + ": " + (r.message || "failed"), true);
+          }
+        });
+        if (j.error) log("✗ " + j.error, true);
+        break;
+      }
+    }
   } catch (e) {
     log("✗ " + e, true);
   } finally {
