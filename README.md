@@ -66,6 +66,8 @@ mpcpm remove mpctracker                                        # only files we i
 mpcpm trash                                                    # what is sitting in the trash
 mpcpm restore mpctracker                                       # put it back
 mpcpm empty-trash --older-than 30                              # or --all, to delete for good
+mpcpm park --for 1.3.0.12                                      # hide systems that firmware cannot run
+mpcpm unpark                                                   # put them back on the menu
 mpcpm lock                                                     # mpcpm.lock.json
 mpcpm recipes --paid                                           # paid / pay-what-you-want only
 mpcpm recipes --host melodee                                   # plug-ins that run inside Melodee
@@ -290,7 +292,7 @@ confirmation to you.
 python -m pytest tests -q
 ```
 
-63 tests, no network: archive layout parsing (including archives with no
+69 tests, no network: archive layout parsing (including archives with no
 directory entries), hosted remaps and generated name files, the firmware gate
 including per-release floors, user-data preservation, symlink refusal, conflict
 detection, version ordering, catalogue import.

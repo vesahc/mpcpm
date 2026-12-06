@@ -99,6 +99,11 @@ class Card:
         """Tombstones: what was taken off this card, and when."""
         return self.state().get("removed", {})
 
+    @property
+    def parked(self) -> dict[str, dict]:
+        """Systems hidden from the menu: id → the folder name to restore."""
+        return self.state().get("parked", {})
+
     # ---- probing -----------------------------------------------------
     def detect_launcher(self) -> str | None:
         for launcher, markers in LAUNCHER_MARKERS.items():

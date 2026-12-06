@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from mpcpm import install, resolve
+from mpcpm import install, park, resolve
 from mpcpm.card import Card
 from mpcpm.registry import Recipe, Registry, RegistryError, tree_entries
 from mpcpm.source import Release, compare_versions
@@ -1303,3 +1303,118 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
 
 
 
+
+
+# --------------------------------------------------------------- parking
+def _installed_system(card, rid="thing", folder="autorun/mods/Thing", root_files=False):
+    """A card with SampleBoot on it and one OS installed in the menu."""
+    (card.root / "autorun/sampleboot").mkdir(parents=True, exist_ok=True)
+    (card.root / "autorun/sampleboot/sampleboot.sh").write_text("#!/bin/sh\n")
+    base = card.root / folder
+    (base / "autorun").mkdir(parents=True, exist_ok=True)
+    (base / "autorun.sh").write_text("#!/bin/sh\n")
+    (base / "autorun/autorun.sh").write_text("#!/bin/sh\n")
+    files = [f"{folder}/autorun.sh", f"{folder}/autorun/autorun.sh"]
+    state = card.state()
+    state["installed"][rid] = {"version": "0.1.1", "sha256": "0" * 64,
+                              "files": files, "installed_at": 0.0, "source_url": None}
+    card.save_state(state)
+    return base
+
+
+def test_park_hides_a_system_this_firmware_cannot_run(tmp_path, card):
+    """Renamed out of the menu, never deleted, and undoable from the state."""
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.3.0.12"')
+    _installed_system(card)
+    registry = Registry.load(tmp_path)
+
+    ready, unclear = park.candidates(registry, card, "1.4.0.8")
+    assert [c.id for c in ready] == ["thing"] and not unclear
+
+    done, refused = park.park(card, ready, "1.4.0.8")
+    assert not refused
+    assert done[0]["hidden"] == "autorun/mods/_Thing"
+    assert not (card.root / "autorun/mods/Thing").exists()
+    # The bytes are still there — this is a rename, not a removal.
+    assert (card.root / "autorun/mods/_Thing/autorun/autorun.sh").is_file()
+    assert card.parked["thing"]["folder"] == "autorun/mods/Thing"
+    # Once hidden it is no longer offered: the menu already ignores it.
+    assert park.candidates(registry, card, "1.4.0.8")[0] == []
+
+    back, missing = park.unpark(card)
+    assert not missing and back[0]["to"] == "autorun/mods/Thing"
+    assert (card.root / "autorun/mods/Thing/autorun.sh").is_file()
+    assert card.parked == {}
+
+
+def test_park_leaves_what_the_firmware_runs_alone(tmp_path, card):
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.3.0.12", "1.4.0.8"')
+    _installed_system(card)
+    ready, unclear = park.candidates(Registry.load(tmp_path), card, "1.4.0.8")
+    assert ready == [] and unclear == []
+
+
+def test_park_refuses_on_a_card_without_sampleboot(tmp_path, card):
+    """The `_` hide is SampleBoot's convention: do not invent one for another menu."""
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.3.0.12"')
+    _installed_system(card)
+    (card.root / "autorun/sampleboot/sampleboot.sh").unlink()
+    (card.root / "autorun/sampleboot").rmdir()
+
+    assert "no boot menu" in park.launcher_problem(card)
+    ready, unclear = park.candidates(Registry.load(tmp_path), card, "1.4.0.8")
+    assert ready == [] and "no boot menu" in unclear[0]
+    done, _ = park.park(card, [], "1.4.0.8")
+    assert done == [] and (card.root / "autorun/mods/Thing").is_dir()
+
+
+def test_park_reports_a_system_it_cannot_hide(tmp_path, card):
+    """A root install has no menu folder to rename, so it is said, not guessed."""
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.3.0.12"')
+    (card.root / "autorun/sampleboot").mkdir(parents=True)
+    (card.root / "autorun/sampleboot/sampleboot.sh").write_text("#!/bin/sh\n")
+    (card.root / "WaveGrid").mkdir()
+    state = card.state()
+    state["installed"]["thing"] = {"version": "0.1.1", "sha256": "0" * 64,
+                                   "files": ["WaveGrid/autorun.sh"],
+                                   "installed_at": 0.0, "source_url": None}
+    card.save_state(state)
+
+    ready, unclear = park.candidates(Registry.load(tmp_path), card, "1.4.0.8")
+    assert ready == []
+    assert "remove it first" in unclear[0]
+
+
+def test_the_page_offers_parking_from_the_same_list_it_would_write(tmp_path, card, monkeypatch):
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.3.0.12"')
+    _installed_system(card)
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    state = app.state()
+    assert [c["id"] for c in state["park"]["ready"]] == ["thing"]
+    assert state["park"]["problem"] is None
+
+    result = app.park()
+    assert result["ok"] and result["parked"][0]["id"] == "thing"
+    assert app.state()["park"]["ready"] == []
+    assert app.state()["park"]["parked"][0]["id"] == "thing"
+
+
+def test_park_works_in_the_other_direction(tmp_path, card):
+    """`--for` is a target, not a downgrade: 1.4-only builds park on a 1.3 card too."""
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.4.0.8"')
+    _installed_system(card)
+    card.set_firmware("1.3.0.12")
+    registry = Registry.load(tmp_path)
+
+    # The target decides, not the card: asked about 1.4 the build is fine...
+    ready, _ = park.candidates(registry, card, "1.4.0.8")
+    assert ready == []
+
+    # ...and asked about 1.3, the firmware the card is actually on, it is refused.
+    ready, _ = park.candidates(registry, card, "1.3.0.12")
+    assert [c.id for c in ready] == ["thing"]
+    assert "built for 1.4.0.8" in ready[0].reason
