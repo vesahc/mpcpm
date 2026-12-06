@@ -12,6 +12,13 @@ source:
   asset: '^SampleBoot-.*\.zip$'
 requires:
   firmware: ["1.3.0.12", "1.4.0.8"]
+# Straight from SampleBoot's own README: on 1.4 the MPC stops starting the card's
+# `autorun` folder and runs only an `autorun.sh` at the top of the card — and only
+# with Developer Mode on. Without both, the card boots stock and says nothing.
+device_action: >-
+  On 1.4: hold SHIFT and press Pad 8 (MIDI Config) → Dev Enhancements (Beta) →
+  Developer Mode on, then insert the card and answer Yes to the run-the-script
+  prompt. (Turning it on is recorded permanently on the MPC.)
 notes: >-
   Firmware 1.4 needs SampleBoot 1.0.5 or later; earlier builds cannot draw the
   menu on a 1.4.0.8 unit. Layout verified from 1.0.6: <archive>/autorun/ → card

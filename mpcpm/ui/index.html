@@ -864,6 +864,9 @@ function render() {
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
     }
+    if (r.installed && r.device_action) {
+      left.append(el("div", "meta why", "on the MPC: " + r.device_action));
+    }
 
     const ver = el("div", "ver");
     if (r.state === "update" && r.installed && r.latest) {
