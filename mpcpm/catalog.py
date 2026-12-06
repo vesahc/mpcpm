@@ -21,10 +21,12 @@ CATALOG_REPO = "2wenty2wo/samplemods"
 KIND_BY_DIR = {
     "apps": "os",
     "mods": "mod",
-    "games": "mod",
+    "games": "game",
     "plugins": "plugin",
     "knob-fx": "plugin",
     "tools": "tool",
+    "dev": "dev",
+    "guides": "guide",
 }
 _FW = re.compile(r"^([0-9][0-9.]*?)\s*(?:\(\s*(?:v)?([0-9][0-9.]*)\+\s*\))?$")
 
@@ -198,10 +200,10 @@ RUNMPC_KINDS = {
     "mod": "mod",
     "plugin": "plugin",
     "boot": "launcher",
-    "game": "mod",
-    "dev-library": "tool",
-    "research": "tool",
-    "guide": "tool",
+    "game": "game",
+    "dev-library": "dev",
+    "research": "dev",
+    "guide": "guide",
 }
 
 

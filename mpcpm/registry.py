@@ -11,7 +11,7 @@ import yaml
 
 from .source import compare_versions
 
-KINDS = {"launcher", "os", "mod", "plugin", "tool"}
+KINDS = {"launcher", "os", "mod", "plugin", "game", "tool", "dev", "guide"}
 MODES = {"tree", "file", "text", "touch"}
 
 

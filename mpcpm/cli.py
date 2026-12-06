@@ -609,7 +609,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--paid", action="store_true", help="only paid or pay-what-you-want items")
     s.add_argument("--free", action="store_true", help="only free items")
     s.add_argument("--host", help="only items that run inside this software (melodee, mpselector…)")
-    s.add_argument("--kind", choices=["launcher", "os", "plugin", "mod", "tool"])
+    s.add_argument("--kind", choices=["launcher", "os", "plugin", "mod", "game",
+                                      "tool", "dev", "guide"])
     s.add_argument("--device", help="hardware family: mpc-sample, mpc1000, mpc2500")
     s.add_argument("--stock", action="store_true",
                    help="only what runs inside the unmodified stock app")
