@@ -457,7 +457,13 @@ function renderCatalogue() {
     left.append(name, el("div", "meta", r.summary || ""));
 
     const right = el("div", "ver");
-    if (r.target !== "card") {
+    if (r.staged) {
+      right.append(document.createTextNode(`carried ${r.staged} `));
+      const b = el("button", "ghost", "Open");
+      b.title = "Run this carried installer on this computer";
+      b.onclick = () => openTool(r.id, r.name);
+      right.append(b);
+    } else if (r.target !== "card") {
       const upd = toolUpdates[r.id];
       right.textContent = upd && upd.latest ? "latest " + upd.latest : "not installed here";
     } else if (r.stock) {
@@ -717,6 +723,20 @@ async function sync(ids, dryRun) {
   } finally {
     busy = false;
     await refresh();
+  }
+}
+
+async function openTool(id, name) {
+  try {
+    const res = await fetch("/api/open", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id }),
+    });
+    const data = await res.json();
+    if (data.ok) log(`${name}: ${data.how} — ${data.file}`);
+    else log("✗ " + ((data.errors || ["could not open"]).join("; ")), true);
+  } catch (e) {
+    log("✗ " + e, true);
   }
 }
 

@@ -8,6 +8,9 @@ resolver as the CLI — there is one source of truth for what is installable.
 from __future__ import annotations
 
 import json
+import os
+import platform
+import subprocess
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +19,7 @@ from pathlib import Path
 from . import install, resolve, stock
 from .card import Card
 from .cli import install_row
-from .registry import Registry
+from .registry import Registry, RegistryError
 from .resolve import HOST_ALIASES as _HOST_ALIASES
 from .source import GitHub, SourceError
 
@@ -26,6 +29,27 @@ UI_PATH = Path(__file__).parent / "ui" / "index.html"
 def HOST_ALIAS_GET(host: str) -> str:
     """Catalogue host id → registry id, so dependence can be checked."""
     return _HOST_ALIASES.get(host, host)
+
+
+def _launch(path: Path) -> str:
+    """Open a carried file with the platform's own opener.
+
+    Only ever handed a path this tool staged itself, inside _mpcpm/tools, never a
+    path from the request.
+    """
+    system = platform.system()
+    if system == "Darwin":
+        subprocess.Popen(["open", str(path)])
+        return "opened with open"
+    if system == "Windows":
+        os.startfile(str(path))  # type: ignore[attr-defined]
+        return "opened with startfile"
+    if path.suffix.lower() == ".appimage":
+        path.chmod(path.stat().st_mode | 0o111)
+        subprocess.Popen([str(path)])
+        return "ran the AppImage"
+    subprocess.Popen(["xdg-open", str(path)])
+    return "opened with xdg-open"
 
 
 class App:
@@ -103,6 +127,7 @@ class App:
         except (OSError, ValueError):
             pass
         out = []
+        staged = (self.card.state().get("staged") or {})
         for recipe in self.registry:
             if recipe.is_reference or "mpc-sample" not in recipe.devices:
                 continue
@@ -126,6 +151,7 @@ class App:
                 "released": (releases.get(recipe.repo) or {}).get("published"),
                 "summary": (recipe.summary or "")[:140],
                 "watch": bool(recipe.watch_url),
+                "staged": (staged.get(recipe.id) or {}).get("version"),
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
         return out
@@ -208,6 +234,21 @@ class App:
                 "bytes": sum(i["bytes"] for i in items),
                 "names": [i["id"] for i in items]}
 
+    def open_tool(self, rid: str) -> dict:
+        """Launch a file that `mpcpm stage` put on the card."""
+        entry = (self.card.state().get("staged") or {}).get(rid)
+        if not entry:
+            raise RegistryError(f"{rid} is not carried on this card — 'mpcpm stage {rid}'")
+        base = (self.card.root / "_mpcpm" / "tools").resolve()
+        target = (self.card.root / str(entry.get("file") or "")).resolve()
+        # Never trust a stored path either: it must live under the tools folder.
+        if base not in target.parents:
+            raise RegistryError(f"{rid}: carried file is outside the tools folder")
+        if not target.is_file():
+            raise RegistryError(f"{rid}: the carried file is gone ({entry.get('file')})")
+        return {"ok": True, "id": rid, "how": _launch(target),
+                "file": entry.get("file"), "version": entry.get("version")}
+
     def set_firmware(self, firmware: str) -> dict:
         self.card.set_firmware(firmware.strip())
         return {"ok": True}
@@ -273,6 +314,12 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no id"]}, 400)
                         return
                     self._json(app.remove(rid))
+                elif self.path == "/api/open":
+                    rid = str(body.get("id") or "")
+                    if not rid:
+                        self._json({"ok": False, "errors": ["no id"]}, 400)
+                        return
+                    self._json(app.open_tool(rid))
                 else:
                     self._send(b"not found", "text/plain", 404)
             except Exception as exc:  # noqa: BLE001

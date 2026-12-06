@@ -526,6 +526,38 @@ def test_watched_manual_item_tracks_its_page(tmp_path, card, monkeypatch):
     assert "page last changed 0.16.0" in moved.reason
 
 
+def test_open_launches_only_files_this_tool_staged(tmp_path, card, monkeypatch):
+    from pathlib import Path
+
+    from mpcpm import server as web
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    app = web.App(registry, card, github=FakeGitHub({}))
+    monkeypatch.setattr(web, "_launch", lambda p: "stub-open")
+
+    # Nothing staged for this id.
+    with pytest.raises(RegistryError):
+        app.open_tool("mp-forge")
+
+    # A staged file inside the tools folder is launched.
+    tools = card.root / "_mpcpm" / "tools" / "mp-forge"
+    tools.mkdir(parents=True)
+    (tools / "MP.Forge_0.1.15_amd64.AppImage").write_bytes(b"x")
+    state = card.state()
+    state["staged"] = {"mp-forge": {
+        "version": "0.1.15", "sha256": "x", "staged_at": 0,
+        "file": "_mpcpm/tools/mp-forge/MP.Forge_0.1.15_amd64.AppImage"}}
+    card.save_state(state)
+    result = app.open_tool("mp-forge")
+    assert result["ok"] and result["how"] == "stub-open"
+
+    # A stored path pointing outside the tools folder is refused.
+    state["staged"]["mp-forge"]["file"] = "../../etc/passwd"
+    card.save_state(state)
+    with pytest.raises(RegistryError):
+        app.open_tool("mp-forge")
+
+
 # ------------------------------------------------ stock firmware monitor
 def test_stock_firmware_parse_and_relation():
     from mpcpm import stock
