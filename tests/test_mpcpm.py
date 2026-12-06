@@ -549,6 +549,51 @@ def test_watched_manual_item_tracks_its_page(tmp_path, card, monkeypatch):
     assert "page last changed 0.16.0" in moved.reason
 
 
+def test_a_dead_watched_page_is_not_retried_on_every_refresh(tmp_path, monkeypatch):
+    """One dead shop page must not cost a timeout per UI refresh."""
+    from mpcpm import source
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs.get("timeout")))
+        raise source.httpx.ConnectTimeout("timed out")
+
+    monkeypatch.setattr(source.httpx, "get", fake_get)
+
+    for _ in range(3):
+        with pytest.raises(source.SourceError):
+            source.watch_token("https://shop.example/build")
+
+    assert len(calls) == 1, "a failed page must be remembered, not fetched again"
+    timeout = calls[0][1]
+    assert (timeout.connect, timeout.read) == (3.0, 8.0)
+
+
+def test_a_watch_failure_expires_and_recovers(tmp_path, monkeypatch):
+    from mpcpm import source
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(source, "WATCH_FAIL_TTL", 0)
+
+    def down(url, **kwargs):
+        raise source.httpx.ConnectError("unreachable")
+
+    monkeypatch.setattr(source.httpx, "get", down)
+    with pytest.raises(source.SourceError):
+        source.watch_token("https://shop.example/build")
+
+    class Ok:
+        status_code = 200
+        text = "Ember build 0.16.0 available"
+
+    monkeypatch.setattr(source.httpx, "get", lambda url, **kw: Ok())
+    token, display = source.watch_token("https://shop.example/build",
+                                        pattern="build ([0-9.]+)")
+    assert (token, display) == ("0.16.0", "0.16.0")
+
+
 def test_open_launches_only_files_this_tool_staged(tmp_path, card, monkeypatch):
     from pathlib import Path
 

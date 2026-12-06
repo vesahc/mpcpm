@@ -24,6 +24,13 @@ WEB = "https://github.com"
 CACHE = Path(os.environ.get("MPCPM_CACHE", Path.home() / ".cache" / "mpcpm"))
 DEFAULT_TTL = int(os.environ.get("MPCPM_CACHE_TTL", "900"))
 
+# A watched shop page is a single request on a page we already know is slow or
+# dead half the time; 25 s of stalling per page is a UI freeze, not patience.
+WATCH_TIMEOUT = httpx.Timeout(8.0, connect=3.0)
+# Failures are cached briefly too. Without this every `mpcpm serve` state request
+# re-pays the timeout for the same dead page; with it, one failure costs one wait.
+WATCH_FAIL_TTL = int(os.environ.get("MPCPM_WATCH_FAIL_TTL", "60"))
+
 
 class SourceError(Exception):
     pass
@@ -309,29 +316,55 @@ def download(asset: Asset, expect: str | None = None, dest_dir: Path | None = No
 # when a new build lands. Poll the page, reduce it to one token, and compare.
 # Without a pattern the whole body is hashed, which still answers "did it change".
 
+def _read_watch_cache(cache_path: Path) -> dict:
+    try:
+        return json.loads(cache_path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_watch_cache(cache_path: Path, cache: dict) -> None:
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
+        tmp.replace(cache_path)
+    except OSError:
+        pass
+
+
 def watch_token(url: str, pattern: str | None = None,
                 ttl: int | None = None) -> tuple[str, str]:
     """Return (token, display) for a watched page, cached for `ttl` seconds."""
     ttl = DEFAULT_TTL if ttl is None else ttl
     cache_path = CACHE / "watch.json"
-    try:
-        cache = json.loads(cache_path.read_text())
-    except (OSError, ValueError):
-        cache = {}
+    cache = _read_watch_cache(cache_path)
     hit = cache.get(url)
-    if hit and time.time() - hit.get("at", 0) < ttl:
-        return hit["token"], hit.get("display", hit["token"])
+    if hit:
+        age = time.time() - hit.get("at", 0)
+        # A remembered failure is served back rather than retried: the page was
+        # down a moment ago, and asking again on every UI refresh buys nothing.
+        if hit.get("error"):
+            if age < WATCH_FAIL_TTL:
+                raise SourceError(hit["error"])
+        elif age < ttl:
+            return hit["token"], hit.get("display", hit["token"])
 
     if url.startswith("file://") or Path(url).exists():
         body = Path(url.replace("file://", "")).read_text(errors="replace")
     else:
         try:
-            r = httpx.get(url, timeout=25, follow_redirects=True,
+            r = httpx.get(url, timeout=WATCH_TIMEOUT, follow_redirects=True,
                           headers={"User-Agent": "mpcpm/0.1"})
         except httpx.HTTPError as exc:
+            cache[url] = {"at": time.time(), "error": f"watch {url}: {exc}"}
+            _save_watch_cache(cache_path, cache)
             raise SourceError(f"watch {url}: {exc}") from None
         if r.status_code >= 400:
-            raise SourceError(f"watch {url}: HTTP {r.status_code}")
+            msg = f"watch {url}: HTTP {r.status_code}"
+            cache[url] = {"at": time.time(), "error": msg}
+            _save_watch_cache(cache_path, cache)
+            raise SourceError(msg)
         body = r.text
 
     display = ""
@@ -346,13 +379,7 @@ def watch_token(url: str, pattern: str | None = None,
         display = token
 
     cache[url] = {"at": time.time(), "token": token, "display": display}
-    try:
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
-        tmp.replace(cache_path)
-    except OSError:
-        pass
+    _save_watch_cache(cache_path, cache)
     return token, display
 
 
