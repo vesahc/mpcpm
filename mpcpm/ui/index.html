@@ -83,6 +83,8 @@
   .tag { font-weight:400; color:var(--dim); font-size:11.5px; margin-left:6px; }
   .tag.verified { color:var(--ok); }
   .tag.paid { color:var(--warn); }
+  .ver a.openlink { color:var(--accent); text-decoration:none; font-weight:600; }
+  .ver a.openlink:hover { text-decoration:underline; }
   .meta { color:var(--dim); font-size:12px; }
   .ver { color:var(--dim); font-size:12.5px; font-variant-numeric:tabular-nums; }
   .ver b { color:var(--fg); font-weight:600; }
@@ -490,6 +492,14 @@ function renderCatalogue() {
     } else {
       name.append(document.createTextNode(label));
     }
+    if (href) {
+      const out = el("a", "out", "↗");
+      out.href = href;
+      out.target = "_blank";
+      out.rel = "noreferrer";
+      out.title = "open " + href.replace(/^https?:\/\//, "");
+      name.append(out);
+    }
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
     if (r.target && r.target !== "card") {
@@ -501,7 +511,15 @@ function renderCatalogue() {
     // A recognised archive shape is a fact about the file list, not a promise:
     // it names where the files go and nothing more.
     if (r.layout) name.append(el("span", "tag", "layout: " + r.layout));
+    // "Newer than what this card has" is the only update signal that matters here.
+    if (r.installed && r.newer && r.newer !== r.installed) {
+      name.append(el("span", "tag paid", `update ${r.newer}`));
+    }
     const why = r.verified ? ""
+      : (r.target === "docs" || r.target === "browser")
+        ? "reading material — nothing to install"
+      : (r.target === "desktop")
+        ? "no installer config yet — Carry will work once it has one"
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     left.append(name, el("div", "meta", r.summary || ""),
@@ -514,10 +532,20 @@ function renderCatalogue() {
       b.title = "Run this carried installer on this computer";
       b.onclick = () => openTool(r.id, r.name);
       right.append(b);
+    } else if (r.target === "docs" || r.target === "browser") {
+      // Nothing to carry: a guide or a directory is a place to go, not a file.
+      right.textContent = r.target === "browser" ? "opens in a browser" : "reference";
+      if (href) {
+        const open = el("a", "openlink", "Open ↗");
+        open.href = href;
+        open.target = "_blank";
+        open.rel = "noreferrer";
+        right.append(document.createTextNode(" "), open);
+      }
     } else if (r.target !== "card") {
       const badge = el("span", "badge none", "not carried");
       const b = el("button", "", "Carry");
-      b.title = "Download it and keep the installer on this card";
+      b.title = "Download the installer and keep it on this card";
       b.onclick = () => carry(r.id, r.name);
       right.append(badge, b);
     } else if (r.stock) {
@@ -539,10 +567,13 @@ function renderCatalogue() {
   for (const id of ["update", "installall", "dry"]) {
     document.getElementById(id).hidden = true;
   }
+  const newer = (state.catalogue || []).filter(r => r.installed && r.newer &&
+                                                   r.newer !== r.installed).length;
   document.getElementById("foot").textContent =
     `${rows.length} projects for the MPC Sample · ` +
-    `${(state.catalogue || []).filter(r => r.verified).length} installable today · ` +
-    "drafts are listed for reference and cannot be installed yet";
+    `${(state.catalogue || []).filter(r => r.verified).length} installable today` +
+    (newer ? ` · ${newer} newer than what is on the card` : "") +
+    " · drafts are listed for reference and cannot be installed yet";
 }
 
 async function importCatalogue() {

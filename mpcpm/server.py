@@ -22,7 +22,7 @@ from .card import Card
 from .cli import _host_asset, install_row
 from .registry import Registry, RegistryError
 from .resolve import HOST_ALIASES as _HOST_ALIASES
-from .source import GitHub, SourceError, download
+from .source import GitHub, SourceError, compare_versions, download
 
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
 
@@ -184,6 +184,20 @@ class App:
                 f"the community catalogue (about 130 more, unverified, install steps "
                 f"still missing).")
 
+    def _newer_version(self, recipe) -> str | None:
+        """The newest release, but only when it really is newer than the card."""
+        installed = (self.card.installed.get(recipe.id) or {}).get("version")
+        if not installed or not recipe.repo:
+            return None
+        try:
+            latest = self.github.latest_release(recipe.repo).version
+        except SourceError:
+            return None
+        try:
+            return latest if compare_versions(latest, installed) > 0 else None
+        except Exception:  # noqa: BLE001 — a version we cannot order is not an update
+            return None
+
     def catalogue(self) -> list[dict]:
         """Everything known for this card's device family, installable or not."""
         stats = {}
@@ -219,6 +233,7 @@ class App:
                 "firmware": [str(f) for f in recipe.firmware],
                 "target": target,
                 "installed": (self.card.installed.get(recipe.id) or {}).get("version"),
+                "newer": self._newer_version(recipe),
                 "homepage": recipe.homepage or "",
                 "repo_url": f"https://github.com/{recipe.repo}" if recipe.repo else "",
                 "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),
