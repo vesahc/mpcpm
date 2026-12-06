@@ -451,6 +451,76 @@ def cmd_compat(args) -> int:
     return 0
 
 
+def _host_asset(assets):
+    """Pick a download for the machine running the tool when a recipe's own
+    pattern does not match — desktop projects ship .dmg/.exe/.AppImage, not zips."""
+    import platform
+
+    order = {
+        "Darwin": [".dmg", ".app.tar.gz", ".zip"],
+        "Windows": [".exe", ".msi", ".zip"],
+    }.get(platform.system(), [".AppImage", ".deb", ".tar.gz", ".zip"])
+    for ext in order:
+        hits = [a for a in assets if a.name.endswith(ext)]
+        if hits:
+            return min(hits, key=lambda a: a.size)
+    return None
+
+
+def cmd_stage(args) -> int:
+    """Download a computer-side tool's release and carry it on the card."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    recipe = registry.get(args.id)
+    if not recipe.repo:
+        raise RegistryError(f"{recipe.id} has no public release to download")
+    github = GitHub()
+    release = github.latest_release(recipe.repo)
+    try:
+        asset = github.pick_asset(release, recipe.asset)
+    except SourceError:
+        asset = _host_asset(release.assets)
+        if asset is None:
+            raise SourceError(
+                f"{recipe.id}: nothing to download for this platform "
+                f"(have: {[a.name for a in release.assets]})") from None
+        print(c(f"  {recipe.id}'s recipe pattern did not match; picked {asset.name} "
+                f"for this machine", YELLOW))
+    expect = github.published_sha256(release, recipe.sha256_asset, asset)
+    if args.dry_run:
+        print(f"  would stage {recipe.name} {release.version} — {asset.name} "
+              f"({asset.size / 1e6:.1f} MB)")
+        return 0
+    path, digest = download(asset, expect)
+    entry = install.stage(recipe, path, card, release.version, digest)
+    print(f"\n  {c(recipe.name, BOLD)} {release.version} — {asset.name}")
+    print(c(f"  sha256 {digest}", DIM))
+    print(f"  carried at {entry['file']}")
+    print(c("  the MPC cannot run this — it is a copy of the installer that "
+            "travels with the card", DIM))
+    return 0
+
+
+def cmd_tools(args) -> int:
+    """Computer-side tools: what is known, and what has been carried on the card."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    staged: dict = {}
+    try:
+        staged = pick_card(args).state().get("staged", {})
+    except CardError:
+        pass
+    rows = [r for r in registry if r.is_reference is False and "device" not in r.runs_on]
+    for r in sorted(rows, key=lambda x: (x.kind, x.name.lower())):
+        have = staged.get(r.id)
+        link = f"https://github.com/{r.repo}" if r.repo else (r.homepage or "")
+        state = c(f"carried {have['version']}", CYAN) if have else ""
+        print(f"  {r.id.ljust(24)} {r.kind.ljust(8)} {r.name}{' ':1}"
+              f"{c(link, DIM) if link else ''} {state}")
+    print(c(f"\n  {len(rows)} tools that run on a computer, not the card — "
+            f"'mpcpm stage <id>' carries one on the card", DIM))
+    return 0
+
+
 def cmd_serve(args) -> int:
     from .server import serve
 
@@ -658,6 +728,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int, default=8765)
     s.add_argument("--no-open", action="store_true", help="don't launch a browser")
     s.set_defaults(func=cmd_serve)
+
+    s = sub.add_parser("tools", help="software that runs on a computer, not the card")
+    s.set_defaults(func=cmd_tools)
+
+    s = sub.add_parser("stage", help="carry a computer-side tool's release on the card")
+    s.add_argument("id")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(func=cmd_stage)
     return p
 
 

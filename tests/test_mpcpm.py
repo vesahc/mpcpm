@@ -489,6 +489,11 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert any(r["target"] != "card" for r in state["catalogue"])
         assert all(r["target"] in ("card", "desktop", "browser", "docs", "other")
                    for r in state["catalogue"])
+        # Every row that has a repo exposes a link.
+        assert any(r["repo_url"] for r in state["catalogue"])
+        tools = json.load(urllib.request.urlopen(base + "/api/tools", timeout=10))["tools"]
+        assert tools and all(t["repo_url"] for t in tools)
+        assert all("latest" in t for t in tools)
         # Drafts without a watch page stay out of the dashboard; watched ones show.
         assert all(r["verified"] or r["installed"] or r["watch"] for r in state["rows"])
         assert any(r["id"] == "ember-8" for r in state["rows"])

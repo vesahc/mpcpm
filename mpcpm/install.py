@@ -175,6 +175,27 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
     return state["installed"][recipe.id]
 
 
+def stage(recipe: Recipe, archive: Path, card: Card, version: str, sha256: str) -> dict:
+    """Copy a desktop tool's release onto the card, under _mpcpm/tools/.
+
+    The MPC cannot run these; this is a portable copy of the installer that
+    travels with the card, recorded so updates can be compared later.
+    """
+    dest_dir = card.root / "_mpcpm" / "tools" / recipe.id
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / archive.name
+    shutil.copy2(archive, dest)
+    state = card.state()
+    state.setdefault("staged", {})[recipe.id] = {
+        "version": version,
+        "sha256": sha256,
+        "file": str(dest.relative_to(card.root)),
+        "staged_at": time.time(),
+    }
+    card.save_state(state)
+    return state["staged"][recipe.id]
+
+
 def uninstall(recipe: Recipe, card: Card) -> dict:
     """Remove only the files we recorded; leave user data alone."""
     state = card.state()

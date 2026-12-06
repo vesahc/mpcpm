@@ -104,12 +104,33 @@ class App:
                 "firmware": [str(f) for f in recipe.firmware],
                 "target": target,
                 "homepage": recipe.homepage or "",
+                "repo_url": f"https://github.com/{recipe.repo}" if recipe.repo else "",
                 "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),
                 "pushed": stats.get(recipe.repo, {}).get("pushed"),
                 "summary": (recipe.summary or "")[:140],
                 "watch": bool(recipe.watch_url),
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
+        return out
+
+    def tools(self) -> list[dict]:
+        """Desktop/browser items with their newest release, for update checking.
+
+        Deliberately separate from /api/state: polling ~30 repos on every page
+        load would burn the API budget, so the page asks for this on demand.
+        """
+        out = []
+        for recipe in self.registry:
+            if recipe.is_reference or "device" in recipe.runs_on or not recipe.repo:
+                continue
+            entry = {"id": recipe.id, "name": recipe.name, "kind": recipe.kind,
+                     "repo_url": f"https://github.com/{recipe.repo}",
+                     "homepage": recipe.homepage or "", "latest": None, "error": ""}
+            try:
+                entry["latest"] = self.github.latest_release(recipe.repo).version
+            except SourceError as exc:
+                entry["error"] = str(exc)
+            out.append(entry)
         return out
 
     def firmware_options(self, stock_info: dict | None) -> list[str]:
@@ -182,6 +203,11 @@ def make_handler(app: App):
                 try:
                     self._json(app.state())
                 except Exception as exc:  # noqa: BLE001 - surface it to the page
+                    self._json({"error": str(exc)}, 500)
+            elif self.path == "/api/tools":
+                try:
+                    self._json({"tools": app.tools()})
+                except Exception as exc:  # noqa: BLE001
                     self._json({"error": str(exc)}, 500)
             else:
                 self._send(b"not found", "text/plain", 404)

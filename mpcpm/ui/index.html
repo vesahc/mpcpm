@@ -103,6 +103,7 @@
   <div class="bar">
     <button class="primary" id="update" disabled>Update</button>
     <button id="dry">Dry run</button>
+    <button id="checktools">Check tools</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
@@ -122,6 +123,7 @@
 <script>
 let state = null;
 let busy = false;
+let toolUpdates = {};
 const ui = { view: "card", kind: "all", sort: "status", stockOnly: false, deskOnly: false };
 
 const PILL = {
@@ -206,9 +208,10 @@ function renderCatalogue() {
     const left = el("div");
     const name = el("div", "name");
     const label = r.name + (r.paid ? " $" : "");
-    if (r.target !== "card" && r.homepage) {
+    const href = r.repo_url || r.homepage;
+    if (href) {
       const a = el("a", "", label);
-      a.href = r.homepage;
+      a.href = href;
       a.target = "_blank";
       a.rel = "noreferrer";
       a.style.color = "inherit";
@@ -225,7 +228,8 @@ function renderCatalogue() {
 
     const right = el("div", "ver");
     if (r.target !== "card") {
-      right.textContent = "not installed here";
+      const upd = toolUpdates[r.id];
+      right.textContent = upd && upd.latest ? "latest " + upd.latest : "not installed here";
     } else if (r.stock) {
       right.textContent = "stock app · per maker";
     } else if (r.hosts && r.hosts.length) {
@@ -373,6 +377,23 @@ document.getElementById("dry").onclick = () => sync(
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; render(); };
 document.getElementById("deskonly").onchange = e => { ui.deskOnly = e.target.checked; render(); };
+document.getElementById("checktools").onclick = async () => {
+  const btn = document.getElementById("checktools");
+  btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const res = await fetch("/api/tools");
+    const data = await res.json();
+    toolUpdates = Object.fromEntries((data.tools || []).map(t => [t.id, t]));
+    const failed = (data.tools || []).filter(t => t.error).length;
+    log(`${Object.keys(toolUpdates).length} tools checked` +
+        (failed ? `, ${failed} could not be read` : ""), failed > 0);
+  } catch (e) {
+    log("✗ " + e, true);
+  } finally {
+    btn.disabled = false; btn.textContent = "Check tools";
+    render();
+  }
+};
 document.getElementById("fwselect").onchange = async e => {
   const value = e.target.value;
   if (!value) return;
