@@ -214,6 +214,14 @@
     <div class="actions" id="launcheractions"></div>
   </div>
 
+  <div class="banner" id="parkbanner" hidden>
+    <div>
+      <h2 id="parktitle">Systems this firmware cannot run</h2>
+      <p id="parktext"></p>
+    </div>
+    <div class="actions" id="parkactions"></div>
+  </div>
+
   <div class="banner" id="cataloguebanner" hidden>
     <div>
       <h2>Only the verified packages are in this checkout</h2>
@@ -551,6 +559,12 @@ function renderCatalogue() {
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
 
     if (r.paid) name.append(el("span", "tag paid", "paid"));
+    // Hidden from the boot menu, still installed: a state, not an action.
+    if (r.parked) {
+      const p = el("span", "tag", "parked");
+      p.title = "hidden from the boot menu — SampleBoot skips folders starting with _";
+      name.append(p);
+    }
     // "Newer than what this card has" is the only update signal that matters here.
     if (r.installed && r.newer && r.newer !== r.installed) {
       name.append(el("span", "tag paid", `update ${r.newer}`));
@@ -770,6 +784,77 @@ function renderLauncherBanner() {
   actions.append(later);
 }
 
+// Parking is hygiene: a system that does not run on this firmware fails to start
+// and SampleBoot falls back to stock anyway. It is offered only where SampleBoot
+// is the launcher, because `_` is its convention and nobody else's. The list comes
+// from the server so the button acts on exactly what the banner names.
+function renderParkBanner() {
+  const banner = document.getElementById("parkbanner");
+  const info = (state && state.park) || { ready: [], parked: [], problem: null };
+  if (!state || !state.card || ui.view !== "card" || info.problem ||
+      (!(info.ready || []).length && !(info.parked || []).length)) {
+    hideBanner(banner, "parktext");
+    return;
+  }
+  const title = document.getElementById("parktitle");
+  const text = document.getElementById("parktext");
+  const actions = document.getElementById("parkactions");
+  banner.hidden = false;
+  actions.textContent = "";
+
+  const fw = info.firmware || "this firmware";
+  const ready = (info.ready || []).map(c => `${c.name} ${c.version}`).join(", ");
+  const parked = (info.parked || []).map(p => p.id).join(", ");
+  if ((info.ready || []).length && (info.parked || []).length) {
+    title.textContent = "Systems this firmware cannot run";
+    text.textContent = `${ready} cannot start on ${fw} and ${parked} `
+      + `already hidden from the menu. Parking renames the folder with a leading _ `
+      + `— SampleBoot skips it, nothing is deleted.`;
+  } else if ((info.ready || []).length) {
+    title.textContent = "Systems this firmware cannot run";
+    text.textContent = `${ready} will not start on ${fw}. Parking takes them off the `
+      + `menu without deleting them, and Unpark puts them back under their old names.`;
+  } else {
+    title.textContent = "Parked systems";
+    text.textContent = `${parked} hidden from the menu. Unpark puts them back under the `
+      + `names they had.`;
+  }
+
+  const post = async (url, body, btn, label) => {
+    btn.disabled = true;
+    const was = btn.textContent;
+    btn.textContent = label;
+    try {
+      const res = await fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        log("✗ " + ((data.errors || ["unknown error"]).join("; ")), true);
+      }
+    } catch (e) {
+      log("✗ " + e, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = was;
+    }
+    await refresh();
+  };
+
+  if ((info.ready || []).length) {
+    const parkBtn = el("button", "primary", `Park ${info.ready.length}`);
+    parkBtn.title = info.ready.map(c => `${c.name}: ${c.reason}`).join("\n");
+    parkBtn.onclick = () => post("/api/park", {}, parkBtn, "Parking…");
+    actions.append(parkBtn);
+  }
+  if ((info.parked || []).length) {
+    const backBtn = el("button", "quiet", "Unpark all");
+    backBtn.onclick = () => post("/api/unpark", {}, backBtn, "Restoring…");
+    actions.append(backBtn);
+  }
+}
+
 function render() {
   if (!state || !state.card) return;   // first paint can beat /api/state
   const s = state;
@@ -827,6 +912,7 @@ function render() {
   renderCatalogueBanner();
   if (ui.view === "catalogue") { renderCatalogue(); return; }
   renderLauncherBanner();
+  renderParkBanner();
 
   const allRows = visibleRows();
   const rows = limitRows(allRows);
@@ -879,6 +965,12 @@ function render() {
     }
     if (r.verified) name.append(el("span", "tag verified", "verified"));
     if (r.paid) name.append(el("span", "tag paid", "paid"));
+    // Hidden from the boot menu, still installed: a state, not an action.
+    if (r.parked) {
+      const p = el("span", "tag", "parked");
+      p.title = "hidden from the boot menu — SampleBoot skips folders starting with _";
+      name.append(p);
+    }
     if (required) name.append(el("span", "tag req", "boot menu · required"));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));

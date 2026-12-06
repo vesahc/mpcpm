@@ -18,7 +18,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import catalog, install, resolve, stock
+from . import catalog, install, park, resolve, stock
 from .card import Card
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError
@@ -135,6 +135,9 @@ class App:
             "kinds": sorted({r.recipe.kind for r in visible}),
             "catalogue": self.catalogue(),
             "catalogue_hint": self.catalogue_hint(),
+            # What parking would do, computed here and written nowhere: the page
+            # shows it and the button acts on it, so both read the same list.
+            "park": self.park_state(),
             "build": {
                 "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started_at)),
                 # Python and the page change under a running server constantly
@@ -158,6 +161,7 @@ class App:
                 "state": r.state.value if hasattr(r.state, "value") else str(r.state),
                 "installed": r.installed,
                 "latest": r.latest,
+                "parked": r.recipe.id in self.card.parked,
                 "reason": r.reason,
                 "paid": r.recipe.paid,
                 "clash": r.clash,
@@ -285,6 +289,7 @@ class App:
                 "watch": bool(recipe.watch_url),
                 "layout": recipe.layout or inventory.get(recipe.id, ""),
                 "tested": recipe.tested,
+                "parked": recipe.id in self.card.parked,
                 "staged": (staged.get(recipe.id) or {}).get("version"),
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
@@ -498,6 +503,45 @@ class App:
         self.card.set_firmware(firmware.strip())
         return {"ok": True}
 
+    # ---- parking -----------------------------------------------------
+    def park_state(self) -> dict:
+        """What parking would do here, computed without writing anything."""
+        problem = park.launcher_problem(self.card)
+        target = self.card.firmware
+        ready, unclear = ([], []) if problem else park.candidates(self.registry, self.card, target)
+        return {
+            "firmware": target,
+            "problem": problem,
+            "ready": [cand.as_dict() for cand in ready],
+            "unclear": unclear,
+            "parked": [{"id": rid, **info}
+                       for rid, info in sorted(self.card.parked.items())],
+        }
+
+    def park(self, firmware: str | None = None, ids: list[str] | None = None,
+             dry_run: bool = False) -> dict:
+        problem = park.launcher_problem(self.card)
+        if problem:
+            return {"ok": False, "errors": [problem]}
+        target = (firmware or self.card.firmware or "").strip()
+        ready, unclear = park.candidates(self.registry, self.card, target)
+        if ids:
+            wanted = set(ids)
+            missing = wanted - {cand.id for cand in ready}
+            if missing:
+                return {"ok": False, "unclear": unclear,
+                        "errors": [f"cannot park {', '.join(sorted(missing))} here"]}
+            ready = [cand for cand in ready if cand.id in wanted]
+        if not ready:
+            return {"ok": True, "parked": [], "unclear": unclear, "dry_run": dry_run}
+        done, refused = park.park(self.card, ready, target, dry_run=dry_run)
+        return {"ok": not refused, "parked": done, "unclear": unclear,
+                "errors": refused, "dry_run": dry_run}
+
+    def unpark(self, ids: list[str] | None = None, dry_run: bool = False) -> dict:
+        done, missing = park.unpark(self.card, ids or None, dry_run=dry_run)
+        return {"ok": not missing, "restored": done, "errors": missing}
+
 
 def make_handler(app: App):
     class Handler(BaseHTTPRequestHandler):
@@ -570,6 +614,15 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no firmware"]}, 400)
                         return
                     self._json(app.set_firmware(value))
+                elif self.path == "/api/park":
+                    self._json(app.park(
+                        firmware=(str(body.get("firmware")).strip() or None)
+                        if body.get("firmware") else None,
+                        ids=[str(i) for i in body.get("ids") or []] or None,
+                        dry_run=bool(body.get("dry_run"))))
+                elif self.path == "/api/unpark":
+                    self._json(app.unpark([str(i) for i in body.get("ids") or []] or None,
+                                          bool(body.get("dry_run"))))
                 elif self.path == "/api/remove":
                     rid = str(body.get("id") or "")
                     if not rid:

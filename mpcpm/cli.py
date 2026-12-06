@@ -10,7 +10,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import catalog, compat, emulate, inspect, install, resolve, shapes, stock
+from . import (catalog, compat, emulate, inspect, install, park, resolve, shapes,
+               stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, download, peek_namelist, sha256_file,
@@ -627,6 +628,53 @@ def cmd_empty_trash(args) -> int:
     return 0
 
 
+def cmd_park(args) -> int:
+    """Hide the systems the target firmware refuses, without deleting them."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    problem = park.launcher_problem(card)
+    if problem:
+        print(c(f"  cannot park: {problem}", YELLOW))
+        return 1
+    target = args.firmware or card.firmware
+    ready, unclear = park.candidates(registry, card, target)
+    if args.only:
+        wanted = {s.strip() for s in args.only.split(",") if s.strip()}
+        ready = [cand for cand in ready if cand.id in wanted]
+    if not ready:
+        print(f"  nothing to park for {target}: every installed system runs on it")
+        for line in unclear:
+            print(c(f"  ? {line}", DIM))
+        return 0
+    done, refused = park.park(card, ready, target, dry_run=args.dry_run)
+    for entry in done:
+        verb = "would hide" if entry["dry_run"] else "hidden"
+        print(f"  {verb} {entry['name']} {entry['version']}: "
+              f"{entry['folder']} → {entry['hidden']}")
+        print(c(f"    {entry['reason']}", DIM))
+    for line in refused:
+        print(c(f"  ✗ {line}", RED))
+    for line in unclear:
+        print(c(f"  ? {line}", DIM))
+    if done and not args.dry_run:
+        print(c("  renamed, not deleted — 'mpcpm unpark' puts them back", DIM))
+    return 1 if refused else 0
+
+
+def cmd_unpark(args) -> int:
+    """Put parked systems back on the menu under the names they had."""
+    card = pick_card(args)
+    done, missing = park.unpark(card, args.ids or None, dry_run=args.dry_run)
+    for entry in done:
+        verb = "would restore" if entry["dry_run"] else "restored"
+        print(f"  {verb} {entry['id']}: {entry['from']} → {entry['to']}")
+    for line in missing:
+        print(c(f"  ✗ {line}", YELLOW))
+    if not done and not missing:
+        print("  nothing is parked on this card")
+    return 1 if missing else 0
+
+
 def cmd_stage(args) -> int:
     """Download a computer-side tool's release and carry it on the card."""
     registry = Registry.load(Path(args.registry) if args.registry else None)
@@ -1108,6 +1156,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--all", action="store_true")
     s.add_argument("--older-than", type=float, metavar="DAYS")
     s.set_defaults(func=cmd_empty_trash)
+
+    s = sub.add_parser("park", help="hide systems this firmware cannot run (SampleBoot only)")
+    s.add_argument("--for", dest="firmware", metavar="FIRMWARE",
+                   help="firmware to park against (default: the card's)")
+    s.add_argument("--only", help="comma separated ids")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(func=cmd_park)
+
+    s = sub.add_parser("unpark", help="put parked systems back on the menu")
+    s.add_argument("ids", nargs="*", help="ids to restore (default: all)")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(func=cmd_unpark)
 
     s = sub.add_parser("import", help="import draft recipes from a catalogue")
     s.add_argument("--catalog", help="path to a samplemods checkout (cloned if omitted)")
