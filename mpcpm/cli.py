@@ -447,7 +447,7 @@ def cmd_import(args) -> int:
             force=args.force,
             only=args.only,
             catalog_root=args.catalog,
-            skip_local=not getattr(args, "yes", False),
+            skip_local=True,
         )
     print(f"  catalogue {result['source']} — {result['total']} entries "
           f"({result['with_repo']} with a GitHub repo)")
@@ -457,7 +457,7 @@ def cmd_import(args) -> int:
         more = "…" if len(result["skipped_local"]) > 4 else ""
         print(c(f"  {len(result['skipped_local'])} kept because they carry local work "
                 f"(install steps, a classified layout or a proposal): {shown}{more}", YELLOW))
-        print(c("  --force --yes rewrites them; nothing is overwritten without that", DIM))
+        print(c("  re-import never overwrites them; delete the draft file to reset it", DIM))
     if result["skipped_existing"]:
         print(c(f"  {len(result['skipped_existing'])} already have a recipe "
                 f"(kept; --force overwrites)", DIM))
@@ -1090,9 +1090,6 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="output directory (default: <registry>/drafts)")
     s.add_argument("--only", help="comma separated catalogue ids")
     s.add_argument("--force", action="store_true", help="overwrite existing drafts")
-    s.add_argument("--yes", action="store_true",
-                   help="also overwrite drafts that carry local work (install steps, "
-                        "classified layout, or a proposal)")
     s.add_argument("--device", help="only entries for this hardware family")
     s.set_defaults(func=cmd_import)
 
