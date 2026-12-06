@@ -110,6 +110,7 @@
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
     <select id="sort">
+      <option value="kind">sort: by type (OS, menu, mod…)</option>
       <option value="status">sort: needs attention</option>
       <option value="stars">sort: most starred</option>
       <option value="recent">sort: recently pushed</option>
@@ -126,7 +127,7 @@
 let state = null;
 let busy = false;
 let toolUpdates = {};
-const ui = { view: "card", kind: "all", sort: "status", stockOnly: false, deskOnly: false };
+const ui = { view: "card", kind: "all", sort: "kind", stockOnly: false, deskOnly: false };
 
 const PILL = {
   current: ["p-ok", "current"], update: ["p-up", "update"], new: ["p-new", "new"],
@@ -135,6 +136,9 @@ const PILL = {
   error: ["p-err", "error"],
 };
 const RANK = { update: 0, new: 1, error: 2, current: 3, held: 4, removed: 5, review: 6, unknown: 7 };
+// Display order by type: the biggest decisions first, plumbing last.
+const KIND_ORDER = ["os", "launcher", "mod", "plugin", "game", "tool", "dev", "guide"];
+const KIND_RANK = Object.fromEntries(KIND_ORDER.map((k, i) => [k, i]));
 const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
                      launcher: "Menu", tool: "Tool", dev: "Dev", guide: "Guide" };
 const WHERE = { desktop: "on your Mac", browser: "in a browser", docs: "docs", other: "elsewhere" };
@@ -153,7 +157,14 @@ function visibleRows() {
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "recent") rows.sort((a, b) => (b.pushed || "").localeCompare(a.pushed || ""));
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
-  else rows.sort((a, b) => (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) || a.name.localeCompare(b.name));
+  else if (ui.sort === "status") {
+    rows.sort((a, b) => (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
+                        a.name.localeCompare(b.name));
+  } else {  // "kind": group by type, then by what needs attention, then name
+    rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
+                        (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
+                        a.name.localeCompare(b.name));
+  }
   return rows;
 }
 
@@ -192,6 +203,8 @@ function catalogueRows() {
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "recent") rows.sort((a, b) => (b.pushed || "").localeCompare(a.pushed || ""));
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
+  else rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
+                          a.name.localeCompare(b.name));
   return rows;
 }
 
@@ -290,7 +303,12 @@ function render() {
   box.textContent = "";
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
 
+  let lastKind = null;
   rows.forEach(r => {
+    if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
+      box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
+      lastKind = r.kind;
+    }
     const blocked = r.state === "held" || r.state === "review" || r.clash;
     const row = el("div", "row" + (blocked ? " blocked" : ""));
 
