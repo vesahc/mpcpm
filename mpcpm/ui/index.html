@@ -338,8 +338,12 @@ function render() {
   btn.disabled = busy || ready.length === 0;
   document.getElementById("dry").disabled = busy || ready.length === 0;
   document.getElementById("foot").textContent =
-    (s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
-    "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>";
+    ((s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
+     (s.trash && s.trash.items
+       ? `Trash: ${s.trash.names.join(", ")} — ${(s.trash.bytes / 1e6).toFixed(1)} MB ` +
+         `(restore with mpcpm restore <id>, empty with mpcpm empty-trash --all). `
+       : "") +
+     "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
 }
 
 async function refresh() {

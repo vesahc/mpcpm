@@ -595,6 +595,18 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
             state["firmware_options"], key=lambda v: [int(x) for x in v.split(".")], reverse=True)
         assert isinstance(state["kinds"], list)
         assert state["catalogue"] and all(r["kind"] for r in state["catalogue"])
+        assert "trash" in state and "items" in state["trash"]
+
+        # Emptying the trash stays a deliberate CLI act: no page endpoint for it.
+        import urllib.error
+
+        req = urllib.request.Request(base + "/api/empty-trash", method="POST",
+                                     data=b"{}", headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=10)
+            raise AssertionError("empty-trash must not be reachable from the page")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 404
         # Non-card software is listed but marked as not installed here.
         assert any(r["target"] != "card" for r in state["catalogue"])
         assert all(r["target"] in ("card", "desktop", "browser", "docs", "other")

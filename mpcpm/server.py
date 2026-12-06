@@ -61,6 +61,7 @@ class App:
             "firmware_options": self.firmware_options(stock_info),
             "kinds": sorted({r.recipe.kind for r in visible}),
             "catalogue": self.catalogue(),
+            "trash": self.trash_summary(),
             "hidden": len(rows) - len(visible),
             "rows": [{
                 "id": r.recipe.id,
@@ -190,6 +191,12 @@ class App:
             entry = install.uninstall(recipe, self.card)
             return {"ok": True, "id": rid, "removed": entry, "dependents": dependents,
                     "stranded": stranded}
+
+    def trash_summary(self) -> dict:
+        items = install.trashed(self.card)
+        return {"items": len(items),
+                "bytes": sum(i["bytes"] for i in items),
+                "names": [i["id"] for i in items]}
 
     def set_firmware(self, firmware: str) -> dict:
         self.card.set_firmware(firmware.strip())
