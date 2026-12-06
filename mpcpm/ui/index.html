@@ -83,7 +83,11 @@
   .name a.out { color: var(--dim); font-weight:400; margin-left:4px; font-size:11.5px;
                 text-decoration: none; }
   .name a.out:hover { color: var(--accent); text-decoration: none; }
-  .tag { font-weight:400; color:var(--dim); font-size:11.5px; margin-left:6px; }
+  /* Chips, not words: three dim labels in a row read as "directoryfirmwarereference". */
+  .tag { font-weight:400; color:var(--dim); font-size:11px; margin-left:5px;
+         display:inline-block; padding:1px 7px; border-radius:999px;
+         background:color-mix(in srgb, var(--fg) 7%, transparent); }
+  .tag.topic { background:color-mix(in srgb, var(--fg) 4%, transparent); }
   .tag.verified { color:var(--ok); }
   .tag.paid { color:var(--warn); }
   .ver a.openlink { color:var(--accent); text-decoration:none; font-weight:600; }
@@ -510,14 +514,15 @@ function renderCatalogue() {
     }
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
+
     if (r.paid) name.append(el("span", "tag paid", "paid"));
     // "Newer than what this card has" is the only update signal that matters here.
     if (r.installed && r.newer && r.newer !== r.installed) {
       name.append(el("span", "tag paid", `update ${r.newer}`));
     }
-    const why = r.verified || r.target === "docs" || r.target === "browser" ? ""
-      : (r.target === "desktop")
-        ? "no installer config yet — Carry will work once it has one"
+    // Only a card install has a layout to get wrong. A desktop app is carried as
+    // its own installer; a guide is a link.
+    const why = r.target !== "card" || r.verified ? ""
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     const where = r.target === "card" ? "installs to the card"
@@ -529,13 +534,17 @@ function renderCatalogue() {
                 why ? el("div", "meta why", why) : "");
 
     const right = el("div", "ver");
-    // Status first: verified/draft is a claim about the recipe, not about the card.
-    const status = el("span", "badge " + (r.verified ? "ok" : "none"),
-                      r.verified ? "verified" : "draft");
-    status.title = r.verified
-      ? "install steps read against the real release — not a boot test"
-      : "no install steps yet: listed for reference";
-    right.append(status, document.createTextNode(" "));
+    // verified/draft is a claim about *card install steps*. A guide has none, and
+    // a desktop app never lands on the card, so neither should carry the chip.
+    if (r.target === "card") {
+      const status = el("span", "badge " + (r.verified ? "ok" : "none"),
+                        r.verified ? "verified" : "draft");
+      status.title = r.verified
+        ? "install steps read against the real release — not a boot test"
+        : "no install steps yet: listed for reference";
+      right.append(status, document.createTextNode(" "));
+    }
+    if (r.latest) right.append(el("span", "meta", "v" + r.latest));
     if (r.staged) {
       right.append(el("span", "badge", `carried ${r.staged}`), document.createTextNode(" "));
       const b = el("button", "invite", "Open ▸");

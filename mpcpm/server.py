@@ -185,6 +185,16 @@ class App:
                 f"the community catalogue (about 130 more, unverified, install steps "
                 f"still missing).")
 
+    def _latest(self, recipe) -> str:
+        """Newest known release version, from cache only — no request per row."""
+        if not recipe.repo:
+            return ""
+        cached = getattr(self.github, "cached_release", None)
+        if cached is None:      # test doubles do not implement the cache read
+            return ""
+        release = cached(recipe.repo)
+        return release.version if release else ""
+
     def _newer_version(self, recipe) -> str | None:
         """The newest release, but only when it really is newer than the card."""
         installed = (self.card.installed.get(recipe.id) or {}).get("version")
@@ -235,6 +245,7 @@ class App:
                 "target": target,
                 "installed": (self.card.installed.get(recipe.id) or {}).get("version"),
                 "newer": self._newer_version(recipe),
+                "latest": self._latest(recipe),
                 "homepage": recipe.homepage or "",
                 "repo_url": f"https://github.com/{recipe.repo}" if recipe.repo else "",
                 "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),

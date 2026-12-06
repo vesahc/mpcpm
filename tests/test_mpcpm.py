@@ -1102,6 +1102,8 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert isinstance(state["build"]["drafts"], bool)
         # A catalogue row has to say whether it is on this card or only installable.
         assert all("installed" in c for c in state["catalogue"])
+        # The catalogue lists versions and says which rows are card installs.
+        assert all("latest" in c and "target" in c for c in state["catalogue"])
         # Every row carries where it came from; the page links the name to it.
         assert all("repo_url" in r and "homepage" in r for r in state["rows"])
         assert any(r["repo_url"] for r in state["rows"])

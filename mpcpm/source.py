@@ -168,6 +168,18 @@ class GitHub:
             pass
         return stats
 
+    def cached_release(self, repo: str) -> "Release | None":
+        """A release from the on-disk cache, or None. Never makes a request.
+
+        Listing a catalogue of 140 packages must not mean 140 round trips: the
+        warm-up fills this cache, `Check app updates` refreshes it, and the page
+        reads whatever is there.
+        """
+        hit = self._cache_read().get(repo)
+        if hit and not hit.get("degraded"):
+            return Release.from_cache(repo, hit)
+        return None
+
     def latest_release(self, repo: str, refresh: bool = False) -> Release:
         cache = self._cache_read()
         hit = cache.get(repo)
