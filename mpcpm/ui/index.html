@@ -71,6 +71,11 @@
   .row:last-of-type { border-bottom:none; }
   .row.blocked { opacity:.55; }
   .name { font-weight:600; }
+  .name a { color: inherit; text-decoration: none; }
+  .name a:hover { text-decoration: underline; }
+  .name a.out { color: var(--dim); font-weight:400; margin-left:4px; font-size:11.5px;
+                text-decoration: none; }
+  .name a.out:hover { color: var(--accent); text-decoration: none; }
   .tag { font-weight:400; color:var(--dim); font-size:11.5px; margin-left:6px; }
   .meta { color:var(--dim); font-size:12px; }
   .ver { color:var(--dim); font-size:12.5px; font-variant-numeric:tabular-nums; }
@@ -374,11 +379,15 @@ function togglePick(row, tick) {
     render();
     return;
   }
-  const clash = state.rows.find(o => picked.has(o.id) && claimsClash(row, o));
+  // Two boot menus can never coexist — say so at the tick. Everything else is
+  // ordered by the installer: a menu goes on first and the systems nest under it,
+  // so refusing "menu + system" here would block the normal first run.
+  const clash = state.rows.find(o => picked.has(o.id) && o.kind === "launcher" &&
+                                     row.kind === "launcher" && claimsClash(row, o));
   if (clash) {
     tick.checked = false;
-    log(`✗ ${row.name} needs ${(row.claims || []).join(", ")}, which ${clash.name} ` +
-        `already takes — pick one of them`, true);
+    log(`✗ ${row.name} and ${clash.name} are both boot menus, and only one can own ` +
+        `the card root — pick one`, true);
     return;
   }
   picked.add(row.id);
@@ -542,12 +551,13 @@ async function importCatalogue() {
 function renderCatalogueBanner() {
   // The repo ships only hand-checked recipes; the community catalogue is
   // generated on demand. Without this line an empty-ish list looks like the
-  // whole product rather than a checkout that never ran the import.
+  // whole product rather than a checkout that never ran the import. It renders
+  // on every view, including the catalogue tab, because that is where the
+  // user goes looking for the packages the import would add.
   const banner = document.getElementById("cataloguebanner");
   const text = document.getElementById("cataloguetext");
   const btn = document.getElementById("importcatalogue");
   const job = state.import_job || {};
-  if (!btn.onclick) btn.onclick = importCatalogue;
 
   if (job.running) {
     banner.hidden = false;
@@ -559,10 +569,22 @@ function renderCatalogueBanner() {
   }
   btn.disabled = false;
   btn.textContent = "Import catalogue";
-  if (!state.catalogue_hint) { banner.hidden = true; return; }
+
+  // A finished job keeps its outcome on screen for a while: after a successful
+  // import the hint disappears, and the report would vanish with it.
+  const fresh = job.done_at && (Date.now() / 1000 - job.done_at) < 180;
+  if (!state.catalogue_hint && !job.error && !fresh) { banner.hidden = true; return; }
   banner.hidden = false;
-  text.textContent = state.catalogue_hint +
-                     (job.error ? " Last attempt failed: " + job.error : "");
+  if (job.error) {
+    text.textContent = "Import failed: " + job.error;
+  } else if (!state.catalogue_hint && job.written) {
+    text.textContent = `Imported ${job.written} draft recipes. They are in the Catalogue ` +
+      "tab, listed for reference — they cannot be installed until their install steps " +
+      "are written and the recipe is promoted to verified.";
+  } else {
+    text.textContent = state.catalogue_hint;
+  }
+  if (!btn.onclick) btn.onclick = importCatalogue;
 }
 
 function renderLauncherBanner() {
@@ -647,9 +669,9 @@ function render() {
     renderSearch();
     return;
   }
+  renderCatalogueBanner();
   if (ui.view === "catalogue") { renderCatalogue(); return; }
   renderLauncherBanner();
-  renderCatalogueBanner();
 
   const allRows = visibleRows();
   const rows = limitRows(allRows);
@@ -679,12 +701,33 @@ function render() {
       tick.onchange = () => togglePick(r, tick);
       name.append(tick);
     }
-    name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
+    const href = r.repo_url || r.homepage;
+    if (href) {
+      // Clicking the name is what people try first; the repo is the only place
+      // that can answer "what is this and is it any good".
+      const a = el("a", "", r.name + (r.paid ? " $" : ""));
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noreferrer";
+      a.title = href.replace(/^https?:\/\//, "");
+      name.append(a);
+    } else {
+      name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
+    }
+    if (href) {
+      const out = el("a", "out", "↗");
+      out.href = href;
+      out.target = "_blank";
+      out.rel = "noreferrer";
+      out.title = "open " + href.replace(/^https?:\/\//, "");
+      name.append(out);
+    }
     if (required) name.append(el("span", "tag req", "boot menu · required"));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     left.append(name, el("div", "meta", r.reason || ""));
+    if (r.notes) left.lastChild.title = r.notes;
 
     const ver = el("div", "ver");
     if (r.state === "update" && r.installed && r.latest) {
@@ -889,6 +932,8 @@ document.getElementById("cardonly").onchange = e => {
 };
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
+// Wired here as well as in the banner: a dead Import button is worse than none.
+document.getElementById("importcatalogue").onclick = importCatalogue;
 document.getElementById("limit").onchange = e => {
   ui.limit = Number(e.target.value); saveUi(); render();
 };

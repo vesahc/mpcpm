@@ -141,6 +141,9 @@ class App:
                 "claims": sorted(r.recipe.claims_for(self.card.detect_launcher())),
                 "tags": r.recipe.tags,
                 "device_action": r.recipe.device_action,
+                "notes": r.recipe.notes or "",
+                "repo_url": f"https://github.com/{r.recipe.repo}" if r.recipe.repo else "",
+                "homepage": r.recipe.homepage or "",
             } for r in visible],
         }
 
@@ -249,15 +252,28 @@ class App:
             if unknown:
                 return {"ok": False, "errors": [f"unknown package(s): {', '.join(unknown)}"],
                         "results": []}
-            problems = resolve.conflicts(rows, self.card, set(ids))
-            if problems:
-                return {"ok": False, "errors": problems, "results": []}
+            # A boot menu owns the card root; everything else only nests under it
+            # once it is there. Judging the whole batch up front therefore refuses
+            # the normal first run ("the menu, plus one system"), so menus install
+            # first and every item is re-checked against the card as it stands at
+            # that moment — after the menu has landed, the system nests and passes.
+            ordered = sorted(ids, key=lambda i: (by_id[i].recipe.kind != "launcher",
+                                                 ids.index(i)))
             results = []
-            for rid in ids:
+            for rid in ordered:
                 row = by_id[rid]
                 if not row.actionable:
                     results.append({"id": rid, "ok": False,
                                     "message": f"nothing to do ({row.state})"})
+                    continue
+                fresh = resolve.evaluate(row.recipe, self.card, self.github)
+                if fresh.actionable:
+                    row = fresh
+                problems = resolve.conflicts(rows, self.card, {rid})
+                if problems:
+                    results.append({
+                        "id": rid, "ok": False,
+                        "message": problems[0].replace(" — only one can own it", "")})
                     continue
                 try:
                     results.append(install_row(row, self.card, self.github, dry_run=dry_run))
@@ -406,6 +422,26 @@ def make_handler(app: App):
     return Handler
 
 
+def _warm_caches(app: "App") -> None:
+    """Fill the stock and release caches before the first page load asks for them.
+
+    A cold `serve` otherwise pays one slow HTTP call for the firmware map and one
+    GitHub round trip per recipe while the browser waits on /api/state. Failing
+    here is fine — the page falls back to "unknown" and retries on the TTL.
+    """
+    try:
+        stock.fetch()
+    except Exception:  # noqa: BLE001 — best effort
+        pass
+    for recipe in app.registry:
+        if not recipe.repo:
+            continue
+        try:
+            app.github.latest_release(recipe.repo)
+        except Exception:  # noqa: BLE001
+            continue
+
+
 def serve(registry: Registry, card: Card, port: int = 8765,
           open_browser: bool = True, github=None) -> None:
     app = App(registry, card, github=github)
@@ -413,6 +449,7 @@ def serve(registry: Registry, card: Card, port: int = 8765,
     url = f"http://127.0.0.1:{port}/"
     print(f"  {url}  — {card.root}")
     print("  Ctrl-C to stop")
+    threading.Thread(target=_warm_caches, args=(app,), daemon=True).start()
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:

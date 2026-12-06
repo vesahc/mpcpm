@@ -21,6 +21,9 @@ from .source import CACHE, DEFAULT_TTL, SourceError, compare_versions
 DEFAULT_URL = "https://mpcfirmware.com/firmware/"
 ENTRY = re.compile(r'"([a-z0-9-]+)":\s*\{"name":"([^"]+)","fw":"([^"]+)"\}')
 
+# The firmware page is one small request; 30 s of it is a frozen first paint.
+TIMEOUT = httpx.Timeout(8.0, connect=3.0)
+
 
 @dataclass
 class StockFirmware:
@@ -58,7 +61,7 @@ def fetch(url: str = DEFAULT_URL, ttl: int | None = None) -> dict[str, StockFirm
         return {k: StockFirmware(**v) for k, v in hit["models"].items()}
 
     try:
-        r = httpx.get(url, timeout=30, follow_redirects=True,
+        r = httpx.get(url, timeout=TIMEOUT, follow_redirects=True,
                       headers={"User-Agent": "mpcpm/0.1"})
     except httpx.HTTPError as exc:
         raise SourceError(f"stock firmware: {exc}") from None

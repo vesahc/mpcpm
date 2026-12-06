@@ -480,6 +480,45 @@ def test_report_prints_a_pasteable_block_even_when_offline(tmp_path, monkeypatch
     assert "release lookup failed" in out
 
 
+def test_sync_installs_the_menu_before_the_systems_that_need_it(tmp_path, card, monkeypatch):
+    """Ticking a menu and a system together is the normal first run, not a clash."""
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="sampleboot", name="SampleBoot", kind="launcher")
+    write_recipe(tmp_path, id="system", name="System", kind="os",
+                 extra="hosted: {sampleboot: {base: 'autorun/mods/{name}'}}")
+    registry = Registry.load(tmp_path)
+
+    installed = []
+
+    def fake_install(row, card, github, dry_run=False):
+        installed.append(row.recipe.id)
+        state = card.state()
+        state["installed"][row.recipe.id] = {
+            "version": "1.0", "sha256": "x", "files": [], "installed_at": 0,
+            "source_url": "",
+            "claims": sorted(row.recipe.claims_for(card.detect_launcher())),
+        }
+        card.save_state(state)
+        if row.recipe.kind == "launcher":
+            # The marker file is what makes the next card.detect_launcher() work.
+            marker = card.root / "autorun/sampleboot/sampleboot.sh"
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text("#")
+        return {"id": row.recipe.id, "ok": True, "files": 1, "version": "1.0"}
+
+    monkeypatch.setattr(server, "install_row", fake_install)
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+
+    app = server.App(registry, card, github=FakeGitHub({"a/b": "1.0"}))
+    # System first in the request, menu second: the installer has to reorder.
+    result = app.sync(["system", "sampleboot"])
+
+    assert result["ok"] is True, result
+    assert installed == ["sampleboot", "system"], "the menu lands before what it hosts"
+    assert card.detect_launcher() == "sampleboot"
+
+
 def test_the_import_button_runs_once_in_the_background(tmp_path, card, monkeypatch):
     """Double-clicking Import must not start two clones, and the page must see it end."""
     import time
@@ -945,6 +984,9 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert state["catalogue"] and all(r["kind"] for r in state["catalogue"])
         assert "trash" in state and "items" in state["trash"]
         assert all("released" in r for r in state["rows"])
+        # Every row carries where it came from; the page links the name to it.
+        assert all("repo_url" in r and "homepage" in r for r in state["rows"])
+        assert any(r["repo_url"] for r in state["rows"])
 
         # Emptying the trash stays a deliberate CLI act: no page endpoint for it.
         import urllib.error
