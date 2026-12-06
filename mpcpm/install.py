@@ -100,7 +100,8 @@ def plan(recipe: Recipe, archive: Path, card: Card, version: str = "") -> list[C
 
 
 def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
-          source_url: str | None = None, backup: bool = True) -> dict:
+          source_url: str | None = None, backup: bool = True,
+          checksum_source: str | None = None) -> dict:
     changes = plan(recipe, archive, card, version)
     files: list[str] = []
 
@@ -169,6 +170,10 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
     state.setdefault("installed", {})[recipe.id] = {
         "version": version,
         "sha256": sha256,
+        # "upstream" when the release publishes a checksum, "none" when the bytes
+        # were accepted without one. Recorded because the hash alone cannot say
+        # whether anyone else ever agreed with it.
+        "checksum_source": checksum_source,
         "files": files,
         "claims": sorted(recipe.claims_for(launcher)),
         "launcher": launcher,

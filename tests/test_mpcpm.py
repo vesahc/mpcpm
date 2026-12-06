@@ -1418,3 +1418,68 @@ def test_park_works_in_the_other_direction(tmp_path, card):
     ready, _ = park.candidates(registry, card, "1.3.0.12")
     assert [c.id for c in ready] == ["thing"]
     assert "built for 1.4.0.8" in ready[0].reason
+
+
+# ------------------------------------------------------- checksum provenance
+def test_provenance_is_recorded_and_survives_to_the_row(tmp_path, card):
+    """"installed" must not read as "verified": say who published the hash."""
+    from mpcpm.source import Release
+
+    recipe = write_recipe(tmp_path, firmware='"1.4.0.8"')
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/autorun.sh": b"#!/bin/sh\n"})
+
+    install.apply(recipe, archive, "deadbeef", card, "1.0", checksum_source="none")
+    entry = json.loads((card.root / ".mpcpm/state.json").read_text())["installed"]["thing"]
+    assert entry["checksum_source"] == "none"
+    assert entry["sha256"] == "deadbeef"      # the hash we got, unverified upstream
+
+
+class _OneRelease:
+    """Enough of GitHub for resolve.evaluate: one release, no assets needed."""
+
+    def __init__(self, version="1.0"):
+        self.version = version
+
+    def latest_release(self, repo):
+        return Release(repo=repo, tag="v" + self.version, version=self.version, assets=[])
+
+    def repo_stats(self, repo):
+        return {}
+
+
+def test_a_release_that_publishes_no_checksum_says_so_on_the_row(tmp_path, card):
+    from mpcpm import resolve
+
+    recipe = write_recipe(tmp_path, firmware='"1.4.0.8"')
+    registry = Registry.load(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/autorun.sh": b"#!/bin/sh\n"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0", checksum_source="none")
+
+    row = resolve.evaluate(registry.get("thing"), card, _OneRelease("1.0"))
+    assert row.installed == "1.0"
+    assert row.checksum == "none"
+
+    # An install from before provenance existed is "unknown", not "verified"...
+    state = card.state(); state["installed"]["thing"].pop("checksum_source")
+    card.save_state(state)
+    assert resolve.evaluate(registry.get("thing"), card, _OneRelease("1.0")).checksum is None
+
+
+# ------------------------------------------------------------ firmware preview
+def test_a_preview_answers_for_a_firmware_the_card_is_not_on(tmp_path, card):
+    """`plan --firmware 1.3.0.12` on a 1.4 card: the gate asks about 1.3, nothing changes."""
+    from mpcpm import resolve
+
+    write_recipe(tmp_path, firmware='"1.3.0.12"')      # this build is 1.3-only
+    registry = Registry.load(tmp_path)
+    assert card.firmware == "1.4.0.8"
+
+    refused = resolve.evaluate(registry.get("thing"), card, _OneRelease())
+    assert refused.state == resolve.HELD
+    assert "built for 1.3.0.12" in refused.reason
+
+    allowed = resolve.evaluate(registry.get("thing"), card, _OneRelease(), "1.3.0.12")
+    assert allowed.state == resolve.NEW
+
+    # The preview is read-only: the card still records 1.4.0.8 afterwards.
+    assert card.firmware == "1.4.0.8"

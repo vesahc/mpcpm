@@ -83,8 +83,15 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
             ver = row.installed or (row.latest or "")
         ver = ver.ljust(20)
         paid = c(" $", YELLOW) if row.recipe.paid else ""
+        # Provenance is a fact about what is on the card, so it rides on the row
+        # rather than in a footnote: "installed" must not imply "verified".
+        note = ""
+        if row.installed and row.checksum == "none":
+            note = c("  · no published checksum", DIM)
+        elif row.installed and row.checksum is None:
+            note = c("  · checksum unrecorded", DIM)
         reason = row.reason if len(row.reason) <= 96 else row.reason[:93].rstrip() + "…"
-        print(f"  {name}{paid}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}")
+        print(f"  {name}{paid}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}{note}")
     print()
 
     updates = sum(1 for r in rows if r.actionable and not r.clash)
@@ -124,7 +131,11 @@ def suggest_firmware(registry, card) -> tuple[str | None, str]:
 def cmd_check(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
-    rows = resolve.evaluate_all(registry, card, GitHub())
+    target = getattr(args, "firmware", None)
+    rows = resolve.evaluate_all(registry, card, GitHub(), target)
+    if target and target != card.firmware:
+        print(c(f"  preview: gates answered for {target} — the card stays on "
+                f"{card.firmware or 'no firmware'}, nothing written", DIM))
     hidden = 0
     if not args.all:
         keep = []
@@ -145,6 +156,7 @@ def cmd_check(args) -> int:
         print(json.dumps([{
             "id": r.recipe.id, "name": r.recipe.name, "state": r.state,
             "installed": r.installed, "latest": r.latest, "reason": r.reason,
+            "checksum": r.checksum,
         } for r in rows], indent=2))
         return 0
     render(rows, card, registry)
@@ -184,8 +196,12 @@ def cmd_plan(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
     github = GitHub()
-    rows = resolve.evaluate_all(registry, card, github)
+    target = getattr(args, "firmware", None)
+    rows = resolve.evaluate_all(registry, card, github, target)
     selected = _select(rows, args.only)
+    if target and target != card.firmware:
+        print(c(f"  preview: gates answered for {target} — the card stays on "
+                f"{card.firmware or 'no firmware'}, nothing written", DIM))
 
     # On a bare card every system appears to collide with every menu, because a
     # standalone system only nests once a menu owns the root. Seven "clash" lines
@@ -244,6 +260,7 @@ def install_row(row, card, github, dry_run: bool = False) -> dict:
         "size": asset.size,
         "sha256": None,
         "published_sha256": expect,
+        "checksum_source": "upstream" if expect else "none",
         "added": 0,
         "replaced": 0,
         "files": 0,
@@ -258,8 +275,13 @@ def install_row(row, card, github, dry_run: bool = False) -> dict:
     changes = install.plan(recipe, path, card, release.version)
     result["added"] = sum(1 for c in changes if c.action == "add")
     result["replaced"] = sum(1 for c in changes if c.action == "replace")
-    entry = install.apply(recipe, path, digest, card, release.version, source_url=asset.url)
+    # Provenance, not just the hash: nobody countersigned the bytes when the
+    # release publishes no checksum, and the card should say so afterwards.
+    source = "upstream" if expect else "none"
+    entry = install.apply(recipe, path, digest, card, release.version,
+                          source_url=asset.url, checksum_source=source)
     result["sha256"] = digest
+    result["checksum_source"] = source
     result["files"] = len(entry["files"])
     return result
 
@@ -1091,10 +1113,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("check", help="what a card has, and what it could have")
     s.add_argument("--json", action="store_true")
     s.add_argument("--all", action="store_true", help="include unattached draft recipes")
+    s.add_argument("--firmware", metavar="FW",
+                   help="preview against this firmware without changing the card")
     s.set_defaults(func=cmd_check)
 
     s = sub.add_parser("plan", help="show the releases that would be installed")
     s.add_argument("--only")
+    s.add_argument("--firmware", metavar="FW",
+                   help="preview against this firmware without changing the card")
     s.set_defaults(func=cmd_plan)
 
     s = sub.add_parser("sync", help="download, verify and install")
