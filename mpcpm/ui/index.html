@@ -948,9 +948,18 @@ function render() {
      "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
 }
 
-async function refresh() {
-  const res = await fetch("/api/state");
+async function refresh(retry = true) {
+  const started = Date.now();
+  let res;
+  try {
+    res = await fetch("/api/state");
+  } catch (e) {
+    if (retry) { setTimeout(() => refresh(false), 1200); return; }
+    log("✗ could not read state: " + e, true);
+    return;
+  }
   state = await res.json();
+  if (!loggedBuild) log(`state loaded in ${Date.now() - started} ms`);
   if (state.build && !loggedBuild) {
     loggedBuild = true;
     const b = state.build;
@@ -1215,11 +1224,20 @@ document.getElementById("fwselect").onchange = async e => {
   }
   if (!value) return;
   ui.showAllFirmware = false;
-  log(`card firmware set to ${value} — listing only what runs on it`);
-  await fetch("/api/firmware", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ firmware: value }),
-  });
+  try {
+    const res = await fetch("/api/firmware", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ firmware: value }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      log(`card firmware set to ${value} — listing only what runs on it`);
+    } else {
+      log("✗ firmware not saved: " + ((data.errors || ["unknown error"]).join("; ")), true);
+    }
+  } catch (e) {
+    log("✗ firmware not saved: " + e, true);
+  }
   await refresh();
 };
 
@@ -1229,6 +1247,7 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
     ui.kind = "all";
     saveUi();
     document.querySelectorAll("#viewswitch button").forEach(x => x.classList.toggle("on", x === b));
+    if (!state) { refresh(); return; }   // first read still in flight
     render();
   };
 });
@@ -1244,6 +1263,8 @@ document.getElementById("deskonly").checked = ui.deskOnly && ui.view === "catalo
 document.querySelectorAll("#viewswitch button").forEach(
   x => x.classList.toggle("on", x.dataset.view === ui.view));
 
+document.getElementById("rows").append(
+  el("div", "empty", "reading the card…"));
 refresh();
 </script>
 </body>
