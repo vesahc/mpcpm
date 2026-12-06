@@ -183,6 +183,7 @@ def to_recipe(entry: Entry, compat: dict | None = None) -> dict:
             doc["compat"] = {
                 name: {"status": body.get("status"),
                        "versions": body.get("versions"),
+                       "checked_by": body.get("checked_by"),
                        "notes": (body.get("notes") or "")[:240]}
                 for name, body in per_launcher.items()
             }
