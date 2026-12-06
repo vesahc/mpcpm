@@ -142,6 +142,12 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
             return Row(recipe, State.REVIEW, installed_version, None,
                        f"draft - no install steps yet, but {launcher} lists it as "
                        f"working ({tested})")
+        if recipe.layout == "plugin-installer":
+            # Not "yet": this one installs itself, as root, and copying its files
+            # would leave a plug-in the app never registered.
+            return Row(recipe, State.REVIEW, installed_version, None,
+                       "draft - ships its own installer script, which mpcpm will not "
+                       "run in its place")
         return Row(recipe, State.REVIEW, installed_version, None,
                    "draft - no install steps yet, layout needs verifying")
 

@@ -11,6 +11,15 @@ Shapes, from the archives actually seen in the wild:
   autorun-root       `autorun/` + `autorun.sh`          fragment that boots alone
   app-dir            `Name/` + `autorun.sh`             root app (GRIDZILLA)
   mpselector-firmware `firmware/<id>/...`               MP Selector's layout
+  stock-plugin       `Plugins/*.clap`                   stock firmware plug-ins
+  melodee-plugin     `Melodee/Plugins/<vendor>/...`     plug-ins Melodee loads
+  plugin-installer   `install.sh` next to the payload   its own root installer
+  card-folder        one folder, nothing that runs      portable layout or pack
+
+The last two shapes exist to say what mpcpm will *not* do: a package that ships
+its own installer gets no steps, because copying its files leaves a plug-in the
+host app never registered. A shape with no steps is still a real answer, and it
+is the honest one.
 """
 
 from __future__ import annotations
@@ -28,7 +37,11 @@ class Shape:
     hosted: dict = field(default_factory=dict)
 
     def as_proposal(self) -> dict:
-        out: dict = {"install": self.install}
+        out: dict = {}
+        # A shape with no steps proposes nothing to write: `plugin-installer` is
+        # recognised so the page can explain it, not so it can be copied.
+        if self.install:
+            out["install"] = self.install
         if self.hosted:
             out["hosted"] = self.hosted
         return out
@@ -58,6 +71,53 @@ def _prefix(names: list[str], target: str) -> str | None:
         if len(parts) >= 3 and parts[1] == target:
             return "*/" + target
     return None
+
+
+_PLUGIN_SUFFIXES = (".clap", ".so")
+_INSTALLERS = ("install.sh", "uninstall.sh")
+
+
+_ROOTS = ("Plugins", "Melodee", "autorun", "firmware")
+
+
+def _plugin_files(names: list[str]) -> dict[str, list[tuple[int, str]]]:
+    """Plugin payloads at a known destination, with the wrapper depth before it.
+
+    `Plugins/` and `Melodee/Plugins/` are destinations, not wrappers: a release
+    that ships only `Melodee/Plugins/x.clap` must not have `Melodee` stripped off,
+    or the copy lands somewhere the app never reads. That is why the deeper
+    destination is matched first, and why a wrapper segment may not itself be a
+    destination root.
+    """
+    found: dict[str, list[tuple[int, str]]] = {}
+    for n in names:
+        if not n.lower().endswith(_PLUGIN_SUFFIXES):
+            continue
+        parts = n.split("/")
+        for folder in ("Melodee/Plugins", "Plugins"):
+            want = folder.split("/")
+            if parts[:len(want)] == want and len(parts) > len(want):
+                depth = 0
+            elif (parts[0] not in _ROOTS and parts[1:1 + len(want)] == want
+                  and len(parts) > 1 + len(want)):
+                depth = 1
+            else:
+                continue
+            found.setdefault(folder, []).append((depth, n))
+            break
+    return found
+
+
+def _docs(names: list[str]) -> list[dict]:
+    """One tree step per docs folder, claimed on its own so it never collides."""
+    steps: dict[str, str] = {}
+    for n in sorted(names):
+        parts = n.split("/")
+        for k in (0, 1):
+            if parts[k:k + 1] and parts[k].lower() == "plugindocs" and len(parts) > k + 2:
+                steps.setdefault("/".join(parts[k:k + 2]), "/".join(parts[:k + 2]))
+    return [{"mode": "tree", "from": raw, "to": folder, "claims": [folder]}
+            for folder, raw in steps.items()]
 
 
 def classify(names: list[str]) -> Shape | None:
@@ -113,6 +173,67 @@ def classify(names: list[str]) -> Shape | None:
             install=[{"mode": "tree", "from": "*/" + name, "to": name, "claims": [name]},
                      {"mode": "file", "from": "*/autorun.sh", "to": "autorun.sh",
                       "claims": ["autorun.sh"]}],
+        )
+
+    # ---- what runs, and what only sits there ------------------------------
+    # Everything above takes the boot slot or nests under a menu. What is left
+    # is the plug-in class: a payload a host app loads, and no script of its own.
+    installer = next((n for n in inner
+                      if posixpath.basename(n).lower() in _INSTALLERS), None)
+    if installer:
+        return Shape(
+            id="plugin-installer",
+            title="a package that ships its own installer script",
+            question=("Its install.sh runs on the device as root, stops MPC and rewrites "
+                      "MPC.settings. Copying the files would leave a plug-in the app never "
+                      "registered, so there are no steps: recognise it, do not install it."),
+            install=[],
+        )
+
+    payloads = _plugin_files(names)
+    if payloads.get("Plugins"):
+        steps = []
+        for depth, entry in payloads["Plugins"]:
+            dst = "/".join(entry.split("/")[depth:])
+            steps.append({"mode": "file", "from": entry, "to": dst, "claims": [dst]})
+        return Shape(
+            id="stock-plugin",
+            title="plug-in binaries for the stock firmware",
+            question=("Nothing runs at boot; the firmware loads the .clap itself. The "
+                      "publisher's INSTALL notes say to unzip at the card root, so Plugins/ "
+                      "goes there. Claims are per file, so two plug-ins share the folder."),
+            install=steps + _docs(names),
+        )
+
+    if payloads.get("Melodee/Plugins"):
+        claims: dict[str, list[str]] = {}
+        sources: dict[str, str] = {}
+        for depth, entry in payloads["Melodee/Plugins"]:
+            parts = entry.split("/")
+            vendor = "/".join(parts[depth:depth + 3])
+            claims.setdefault(vendor, []).append("/".join(parts[depth:]))
+            sources.setdefault(vendor, "/".join(parts[:depth + 3]))
+        return Shape(
+            id="melodee-plugin",
+            title="plug-ins Melodee loads from its own folder",
+            question=("No script runs: Melodee reads these from Plugins on the card. The "
+                      "copy takes the whole vendor folder, docs included, and claims only "
+                      "the payloads, so two Melodee plug-ins coexist."),
+            install=[{"mode": "tree", "from": sources[v], "to": v, "claims": claims[v]}
+                     for v in sorted(claims)],
+        )
+
+    if len(top_dirs) == 1:
+        name = next(iter(top_dirs))
+        at_root = any(n == name or n.startswith(name + "/") for n in names)
+        return Shape(
+            id="card-folder",
+            title="one folder, nothing that runs",
+            question=("Data only: no script and no boot entry, so it cannot change what the "
+                      "card does at power-on. The archive does not say where the folder "
+                      "belongs, so confirm the destination before promoting the steps."),
+            install=[{"mode": "tree", "from": name if at_root else "*/" + name,
+                      "to": name, "claims": [name]}],
         )
 
     return None
