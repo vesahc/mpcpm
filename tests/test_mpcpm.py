@@ -546,6 +546,25 @@ def test_archive_shapes_are_recognised_from_the_file_list():
 
 
 
+def test_a_root_app_can_be_hosted_under_a_menu():
+    """GRIDZILLA alone owns the boot slot; nested it must not — that's the whole
+    point of modelling `hosted:` instead of telling people to copy folders."""
+    from pathlib import Path
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    gridzilla = registry.get("gridzilla")
+
+    assert "@boot" in gridzilla.claims_for(None)
+    assert "autorun.sh" in gridzilla.claims_for(None)
+
+    nested = gridzilla.claims_for("sampleboot")
+    assert "@boot" not in nested
+    assert nested == {"autorun/mods/GRIDZILLA"}
+    steps = {s.mode: s.dst for s in gridzilla.steps_for("sampleboot")}
+    assert steps["tree"] == "autorun/mods/GRIDZILLA/WaveGrid"
+    assert steps["file"] == "autorun/mods/GRIDZILLA/autorun.sh"
+
+
 def test_a_third_party_report_is_data_not_verification(tmp_path, card, monkeypatch):
     """SampleBoot says a system works. That is evidence, not our install steps."""
     import yaml

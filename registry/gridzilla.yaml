@@ -20,6 +20,16 @@ notes: >-
   autorun.sh that a launcher also wants — a root install by design, not a hosted
   one. Firmware 1.3 builds live in the sibling repo ZootedandRebooted/GRIDZILLA.
   Archive holds GRIDZILLA-1.4/WaveGrid/ plus autorun.sh, with no directory entries.
+  Hosted under SampleBoot it lands in autorun/mods/GRIDZILLA/ the way SampleBoot
+  1.0.6 documents for releases with a top-level autorun.sh — but nobody has
+  confirmed it starts from the menu, so treat that layout as untested.
+# SampleBoot 1.0.6: "release folders as they are" — an OS's top-level files go into
+# mods/<name>/, which is exactly this archive's shape. No @boot claim once nested.
+hosted:
+  sampleboot:
+    base: 'autorun/mods/{name}'
+    write:
+      sampleboot.txt: '{name} {version}'
 install:
   - mode: tree
     from: '*/WaveGrid'
