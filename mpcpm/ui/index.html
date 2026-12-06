@@ -37,6 +37,10 @@
              box-shadow: inset 0 0 0 1px var(--accent); }
   .legend { color:var(--dim); font-size:11.5px; margin:8px 0 0; }
 
+  .row.required { background: color-mix(in srgb, var(--accent) 7%, transparent);
+                  border-left: 2px solid var(--accent); border-radius: 6px;
+                  padding-left: 10px; margin: 4px 0; }
+  .row.required .tag.req { color: var(--accent); font-weight: 600; }
   .name .pick { margin-right:8px; accent-color: var(--accent); vertical-align:-2px; }
   .banner { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;
             border:1px solid var(--warn); border-radius:9px; padding:13px 15px;
@@ -199,6 +203,11 @@ function visibleRows() {
     rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
                         (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
                         a.name.localeCompare(b.name));
+  }
+  // A card with no boot menu: those rows are required, so they lead whatever the
+  // sort is. Sort is stable, so the chosen order survives inside each group.
+  if (!state.card.launcher) {
+    rows.sort((a, b) => (a.kind === "launcher" ? 0 : 1) - (b.kind === "launcher" ? 0 : 1));
   }
   return rows;
 }
@@ -442,7 +451,8 @@ function render() {
       lastKind = r.kind;
     }
     const blocked = r.state === "held" || r.state === "review" || r.clash;
-    const row = el("div", "row" + (blocked ? " blocked" : ""));
+    const required = !state.card.launcher && r.kind === "launcher";
+    const row = el("div", "row" + (blocked ? " blocked" : "") + (required ? " required" : ""));
 
     const left = el("div");
     const name = el("div", "name");
@@ -455,6 +465,7 @@ function render() {
       name.append(tick);
     }
     name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
+    if (required) name.append(el("span", "tag req", "boot menu · required"));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     left.append(name, el("div", "meta", r.reason || ""));
