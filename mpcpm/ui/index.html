@@ -175,10 +175,7 @@
     <button id="installall" class="cta" disabled>Install</button>
     <button id="dry">Dry run</button>
     <button id="rescan" class="quiet" title="Re-read the card and the registry">
-      Rescan</button>
-    <button id="submit-open" class="quiet"
-            title="Report that a package ran — or didn't — on your machine">
-      Submit evidence…</button>
+      Rescan card</button>
     <button id="checktools" title="Checks every app in the Catalogue for a newer release —
           card packages and computer tools alike. Nothing is written to the card.">Check app updates</button>
     <button id="reimport" class="quiet"
@@ -189,8 +186,6 @@
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
-    <label class="check"><input type="checkbox" id="fwall"
-      title="Also list packages that need a different stock firmware">all firmware</label>
     <label class="check"><input type="checkbox" id="instonly"> installed</label>
     <select id="sort">
       <option value="stars">sort: most starred</option>
@@ -200,6 +195,9 @@
       <option value="recent">sort: recently pushed</option>
       <option value="name">sort: name</option>
     </select>
+    <button id="submit-open" class="quiet"
+            title="Submit hardware evidence: did this package install, and what did the MPC do on boot?">
+      Submit</button>
   </div>
 
   <div class="banner" id="launcherbanner" hidden>
@@ -451,7 +449,7 @@ function togglePick(row, tick) {
 function renderTabs() {
   const box = document.getElementById("modes");
   box.textContent = "";
-  const list = (ui.view === "catalogue" ? state.catalogue : state.rows) || [];
+  const list = (ui.view === "catalogue" ? catalogueRows() : state.rows) || [];
   const kinds = [["all", "All"]].concat(
     [...new Set(list.map(r => r.kind))].sort().map(k => [k, KIND_LABEL[k] || k]));
   kinds.forEach(([key, label]) => {
@@ -482,8 +480,14 @@ function renderTabs() {
   if (inst.disabled) inst.checked = false;
 }
 
+function fitsFirmware(r) {
+  const fw = state.card && state.card.firmware;
+  return !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
+}
+
 function catalogueRows() {
   let rows = (state.catalogue || []).slice();
+  if (!ui.showAllFirmware) rows = rows.filter(fitsFirmware);
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
@@ -508,7 +512,8 @@ function renderCatalogue() {
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
 
   let last = null;
-  let hiddenByFirmware = 0;
+  const hiddenByFirmware = ui.showAllFirmware ? 0
+    : (state.catalogue || []).filter(r => !fitsFirmware(r)).length;
   rows.forEach(r => {
     if (r.kind !== last) {
       box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
@@ -547,14 +552,9 @@ function renderCatalogue() {
     }
     // Only a card install has a layout to get wrong. A desktop app is carried as
     // its own installer; a guide is a link.
-    const fw = state.card && state.card.firmware;
-    const fits = !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
-    if (!fits && !ui.showAllFirmware) {
-      hiddenByFirmware += 1;
-      return;                                    // not a dim row: not this firmware
-    }
+    const fits = fitsFirmware(r);
     const why = r.target !== "card" ? ""
-      : !fits ? `not for ${fw} — this build targets ${(r.firmware || []).join(", ")}`
+      : !fits ? `not for ${state.card.firmware} — this build targets ${(r.firmware || []).join(", ")}`
       : r.verified ? ""
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
@@ -768,10 +768,16 @@ function render() {
   const opts = (s.firmware_options || []).slice();
   if (s.card.firmware && !opts.includes(s.card.firmware)) opts.unshift(s.card.firmware);
   if (!opts.length) opts.push("");
+  // "all firmware" is a view mode, not a card setting: it lists packages that
+  // need a different stock version instead of hiding them.
+  const all = el("option", "", "all firmware");
+  all.value = "*";
+  all.selected = !!ui.showAllFirmware;
+  sel.append(all);
   opts.forEach(v => {
     const o = el("option", "", v || "unset");
     o.value = v;
-    if (v === (s.card.firmware || "")) o.selected = true;
+    if (!ui.showAllFirmware && v === (s.card.firmware || "")) o.selected = true;
     sel.append(o);
   });
 
@@ -944,7 +950,11 @@ async function refresh() {
     const b = state.build;
     log(`mpcpm — registry ${b.registry} (${b.recipes} recipes, drafts ` +
         `${b.drafts ? "present" : "absent"}), card ${b.card}, launcher ` +
-        `${b.launcher || "none"}`);
+        `${b.launcher || "none"}, server started ${b.started}`);
+    if (b.restart_needed) {
+      log("⚠ the code on disk changed after this server started — restart it, " +
+          "or the page and the server will disagree", true);
+    }
   }
   if (state.error) { log(state.error, true); return; }
   render();
@@ -1087,9 +1097,6 @@ document.getElementById("dry").onclick = () => {
 };
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; saveUi(); render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
-document.getElementById("fwall").onchange = e => {
-  ui.showAllFirmware = e.target.checked; saveUi(); render();
-};
 document.getElementById("deskonly").onchange = e => {
   ui.deskOnly = e.target.checked;
   if (ui.deskOnly) {
@@ -1192,7 +1199,13 @@ document.getElementById("checktools").onclick = async () => {
 };
 document.getElementById("fwselect").onchange = async e => {
   const value = e.target.value;
+  if (value === "*") {                 // view everything, change nothing
+    ui.showAllFirmware = true;
+    saveUi(); render();
+    return;
+  }
   if (!value) return;
+  ui.showAllFirmware = false;
   await fetch("/api/firmware", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ firmware: value }),
@@ -1214,7 +1227,6 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
 document.getElementById("sort").value = ui.sort;
 document.getElementById("stockonly").checked = ui.stockOnly;
 document.getElementById("instonly").checked = ui.installedOnly && ui.view === "card";
-document.getElementById("fwall").checked = !!ui.showAllFirmware;
 document.getElementById("q").value = ui.q || "";
 document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";

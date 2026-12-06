@@ -46,6 +46,8 @@ class Row:
 
     @property
     def actionable(self) -> bool:
+        # Deliberately excludes REMOVED: "install everything" must not resurrect
+        # things the user took off. Reinstall names its id explicitly instead.
         return self.state in (State.UPDATE, State.NEW)
 
 

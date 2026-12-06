@@ -62,6 +62,7 @@ class App:
         self._lock = threading.Lock()
         self._import_lock = threading.Lock()
         self._sync_lock = threading.Lock()
+        self.started_at = time.time()
         self.import_job = {"running": False, "started": None, "done_at": None,
                            "written": 0, "kept_local": 0, "error": None}
         self.sync_job = {"running": False, "started": None, "done_at": None,
@@ -135,6 +136,11 @@ class App:
             "catalogue": self.catalogue(),
             "catalogue_hint": self.catalogue_hint(),
             "build": {
+                "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started_at)),
+                # Python and the page change under a running server constantly
+                # while this is being built; saying so beats "nothing happens".
+                "restart_needed": UI_PATH.exists()
+                                    and UI_PATH.stat().st_mtime > self.started_at,
                 "registry": str(self.registry.root),
                 "recipes": sum(1 for _ in self.registry),
                 "drafts": (self.registry.root / "drafts").is_dir(),
@@ -399,7 +405,10 @@ class App:
             if on_item:
                 on_item(n, len(ordered), rid)
             row = by_id[rid]
-            if not row.actionable:
+            # An explicitly named REMOVED row is a reinstall — that is what the
+            # Reinstall button is for. `actionable` stays narrow so "install all"
+            # never resurrects something the user took off.
+            if not row.actionable and row.state != resolve.REMOVED:
                 results.append({"id": rid, "ok": False,
                                 "message": f"nothing to do ({row.state})"})
                 continue

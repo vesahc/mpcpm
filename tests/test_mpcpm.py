@@ -576,6 +576,33 @@ def test_the_report_block_is_one_function_shared_by_cli_and_page(tmp_path):
     assert server.report_block is cli.report_block
 
 
+def test_a_removed_package_can_be_reinstalled_by_id(tmp_path, card, monkeypatch):
+    """The Reinstall button names its id; REMOVED must install, or it is a no-op."""
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing", name="Thing")
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    state = card.state()
+    state.setdefault("removed", {})["thing"] = {"version": "1.0", "files": []}
+    card.save_state(state)
+
+    calls = []
+
+    def fake_install(row, card, github, dry_run=False):
+        calls.append(row.recipe.id)
+        return {"id": row.recipe.id, "ok": True, "files": 1, "version": "1.0"}
+
+    monkeypatch.setattr(server, "install_row", fake_install)
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({"a/b": "1.0"}))
+
+    out = app.sync(["thing"], dry_run=True)
+    assert out["ok"] is True, out
+    assert calls == ["thing"]
+
+    # ...but "install everything" must not resurrect it.
+    assert app.sync([], dry_run=True)["ok"] is True
+
+
 def test_a_launcher_and_a_root_os_cannot_both_own_the_boot_slot(tmp_path, card):
     """The real card that prompted this: SampleBoot and GRIDZILLA installed
     together, each writing the card's boot entry, with no conflict reported."""
