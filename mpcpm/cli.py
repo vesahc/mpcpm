@@ -208,7 +208,8 @@ def cmd_plan(args) -> int:
             print(c(f"  menus: {', '.join(menus)}  ·  standalone: {', '.join(others) or 'none'}", DIM))
         print(c(f"  install one first: mpcpm sync --card {card.root} --only {suggest}", DIM))
         problems = [p for p in resolve.conflicts(rows, card, {r.recipe.id for r in selected})
-                    if "'autorun'" not in p and "'autorun.sh'" not in p]
+                    if "'autorun'" not in p and "'autorun.sh'" not in p
+                    and "boot slot" not in p]
     else:
         problems = resolve.conflicts(rows, card, {r.recipe.id for r in selected})
     for problem in problems:
@@ -278,7 +279,25 @@ def cmd_sync(args) -> int:
         print(f"  {updates} update(s), {fresh} new — "
               f"{'updates only' if args.updates else 'new only' if args.new else 'both'}")
 
-    problems = resolve.conflicts(rows, card, {r.recipe.id for r in selected})
+    # A boot menu owns the card root, and everything else only nests under it once
+    # it is installed. So menus go first and each item is judged against the card
+    # as it will be at that moment — a batch of "menu + the system it hosts" is the
+    # normal first run, not a conflict. Genuine clashes (a second menu, a root OS
+    # next to a menu) still stop the batch.
+    planned_launcher = card.detect_launcher()
+    selected = sorted(selected, key=lambda r: (r.recipe.kind != "launcher",
+                                               [x.recipe.id for x in selected].index(r.recipe.id)))
+    problems, accepted = [], set()
+    for row in selected:
+        if row.recipe.kind == "launcher" and not row.installed:
+            planned_launcher = row.recipe.id
+        # Judged with what this batch already accepted: a menu and a root OS each
+        # look fine alone and are impossible together.
+        found = resolve.conflicts(rows, card, accepted | {row.recipe.id},
+                                  launcher=planned_launcher)
+        problems.extend(p for p in found if p not in problems)
+        if not found:
+            accepted.add(row.recipe.id)
     if problems:
         for problem in problems:
             print(c(f"  clash: {problem}", RED))

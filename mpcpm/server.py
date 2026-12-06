@@ -314,6 +314,8 @@ class App:
         ordered = sorted(ids, key=lambda i: (by_id[i].recipe.kind != "launcher",
                                              ids.index(i)))
         results = []
+        planned_launcher = self.card.detect_launcher()
+        accepted: set[str] = set()
         for n, rid in enumerate(ordered, 1):
             if on_item:
                 on_item(n, len(ordered), rid)
@@ -325,7 +327,14 @@ class App:
             fresh = resolve.evaluate(row.recipe, self.card, self.github)
             if fresh.actionable:
                 row = fresh
-            problems = resolve.conflicts(rows, self.card, {rid})
+            # A menu in this batch owns the root for everything that follows, even
+            # on a dry run where it is never actually written.
+            if row.recipe.kind == "launcher" and not row.installed:
+                planned_launcher = row.recipe.id
+            # judged together with what this batch already accepted: a menu and a
+            # root OS look fine one at a time and impossible together
+            problems = resolve.conflicts(rows, self.card, accepted | {rid},
+                                         launcher=planned_launcher)
             if problems:
                 results.append({
                     "id": rid, "ok": False,
@@ -333,6 +342,7 @@ class App:
                 continue
             try:
                 results.append(install_row(row, self.card, self.github, dry_run=dry_run))
+                accepted.add(rid)
             except (SourceError, install.InstallError) as exc:
                 results.append({"id": rid, "ok": False, "message": str(exc)})
         return {"ok": all(r.get("ok") for r in results), "results": results, "errors": []}

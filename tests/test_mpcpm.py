@@ -90,7 +90,7 @@ def test_recipe_requires_claims(tmp_path):
 
 def test_hosted_remap_moves_a_root_install_under_the_launcher(tmp_path):
     recipe = write_recipe(tmp_path, extra="hosted:\n  mpselector:\n    base: 'firmware/{id}'\n")
-    assert recipe.claims_for(None) == {"autorun"}
+    assert recipe.claims_for(None) == {"autorun", "@boot"}
     assert recipe.claims_for("mpselector") == {"firmware/thing"}
     steps = recipe.steps_for("mpselector")
     assert steps[0].dst == "firmware/thing/autorun"
@@ -111,8 +111,9 @@ def test_install_writes_files_and_records_them(tmp_path, card):
     state = json.loads((card.root / ".mpcpm/state.json").read_text())
     assert state["installed"]["thing"]["version"] == "1.0"
     assert "autorun/thing.bin" in state["installed"]["thing"]["files"]
-    # Claims are frozen at install time so later launcher changes cannot rewrite them.
-    assert state["installed"]["thing"]["claims"] == ["autorun"]
+    # Claims are frozen at install time so later launcher changes cannot rewrite
+    # them — including @boot, the shared boot-slot marker.
+    assert state["installed"]["thing"]["claims"] == ["@boot", "autorun"]
 
 
 def test_user_data_directory_is_never_overwritten(tmp_path, card):
@@ -478,6 +479,56 @@ def test_report_prints_a_pasteable_block_even_when_offline(tmp_path, monkeypatch
     assert "verification.yml" in out
     # A failed lookup is reported in the block, not raised at the user.
     assert "release lookup failed" in out
+
+
+def test_a_batch_installs_a_menu_then_its_system_but_refuses_a_rival(tmp_path, card, monkeypatch):
+    """Both halves matter: the normal first run must pass, a rival root OS must not."""
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="sampleboot", name="SampleBoot", kind="launcher")
+    write_recipe(tmp_path, id="hosted", name="Hosted", kind="os",
+                 extra="hosted: {sampleboot: {base: 'autorun/mods/{name}'}}")
+    write_recipe(tmp_path, id="rival", name="Rival", kind="os")
+    registry = Registry.load(tmp_path)
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+
+    calls = []
+
+    def fake_install(row, card, github, dry_run=False):
+        calls.append(row.recipe.id)
+        return {"id": row.recipe.id, "ok": True, "files": 0, "version": "1.0"}
+
+    monkeypatch.setattr(server, "install_row", fake_install)
+    app = server.App(registry, card, github=FakeGitHub({"a/b": "1.0"}))
+
+    # Menu + the system it hosts, in either order.
+    out = app.sync(["hosted", "sampleboot"], dry_run=True)
+    assert out["ok"] is True, out
+    assert calls == ["sampleboot", "hosted"]
+
+    # Menu + an OS that insists on the root slot: refused, and never installed.
+    calls.clear()
+    out = app.sync(["rival", "sampleboot"], dry_run=True)
+    assert out["ok"] is False
+    by_id = {r["id"]: r for r in out["results"]}
+    assert "boot slot" in by_id["rival"]["message"]
+    assert "rival" not in calls
+
+
+def test_a_launcher_and_a_root_os_cannot_both_own_the_boot_slot(tmp_path, card):
+    """The real card that prompted this: SampleBoot and GRIDZILLA installed
+    together, each writing the card's boot entry, with no conflict reported."""
+    write_recipe(tmp_path, id="sampleboot", name="SampleBoot", kind="launcher")
+    write_recipe(tmp_path, id="gridzilla", name="GRIDZILLA", kind="os")
+    registry = Registry.load(tmp_path)
+
+    rows = resolve.evaluate_all(registry, card, FakeGitHub({}))
+    problems = resolve.conflicts(rows, card, {"sampleboot", "gridzilla"})
+    assert any("boot slot" in p for p in problems), problems
+    # And neither claims the slot when hosted under a menu.
+    hosted = write_recipe(tmp_path, id="hosted", name="Hosted", kind="os",
+                          extra="hosted: {sampleboot: {base: 'autorun/mods/{name}'}}")
+    assert "@boot" not in hosted.claims_for("sampleboot")
 
 
 def test_start_sync_reports_progress_while_it_runs(tmp_path, card, monkeypatch):

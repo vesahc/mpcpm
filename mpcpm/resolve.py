@@ -207,15 +207,22 @@ def evaluate_all(registry: Registry, card: Card, github) -> list[Row]:
     return [evaluate(r, card, github) for r in registry]
 
 
-def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None) -> list[str]:
+def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,
+              launcher: str | None = None) -> list[str]:
     """Path claims across everything that would be on the card at once.
 
     With `selected=None` this audits the card as it stands. With a selection it
     audits the card as it would stand after installing those packages — which is
     the check that stops a launcher and a root-level system being written together.
+
+    `launcher` overrides what the card currently reports: a batch that installs a
+    menu changes the layout of everything after it, and a dry run never actually
+    writes the menu, so the caller has to be able to say what the card will be.
     """
     problems: list[str] = []
     owners: dict[str, str] = {}
+    if launcher is None:
+        launcher = card.detect_launcher()
 
     for row in rows:
         wanted = row.recipe.id in selected if selected is not None else False
@@ -224,11 +231,13 @@ def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None) -> 
         # An installed package's claims are whatever they were when it was written;
         # recomputing them from the launcher present *now* invents conflicts.
         recorded = (card.installed.get(row.recipe.id) or {}).get("claims")
-        claims = set(recorded) if recorded else row.recipe.claims_for(card.detect_launcher())
+        claims = set(recorded) if recorded else row.recipe.claims_for(launcher)
         for path in sorted(claims):
             if path in owners:
+                label = ("the boot slot (autorun.sh / autorun/)" if path == "@boot"
+                         else f"'{path}'")
                 problems.append(
-                    f"{owners[path]} and {row.recipe.id} both claim '{path}' — only one can own it"
+                    f"{owners[path]} and {row.recipe.id} both claim {label} — only one can own it"
                 )
             else:
                 owners[path] = row.recipe.id

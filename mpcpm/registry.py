@@ -196,10 +196,19 @@ class Recipe:
             steps.append(Step(mode="touch", dst=f"{base}/sampleboot.inplace", claims=[base]))
         return steps
 
+    # One boot slot per card. The device runs the card's boot entry, and that
+    # entry is either `autorun.sh` or `autorun/` depending on firmware — as far
+    # as two packages are concerned it is the same thing. Without this a launcher
+    # and a root-installing OS both install cleanly and then fight over what runs
+    # at power-on, which is silent and looks like a broken card.
+    BOOT_SLOT = frozenset({"autorun", "autorun.sh"})
+
     def claims_for(self, launcher: str | None) -> set[str]:
         out: set[str] = set()
         for step in self.steps_for(launcher):
             out.update(step.claims)
+        if out & self.BOOT_SLOT:
+            out.add("@boot")
         return out
 
     @property
