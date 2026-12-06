@@ -93,6 +93,11 @@
   .ver a.openlink { color:var(--accent); text-decoration:none; font-weight:600; }
   .ver a.openlink:hover { text-decoration:underline; }
   .meta { color:var(--dim); font-size:12px; }
+  /* A third party's report, one step quieter than the row's own summary: it must
+     never read like the "verified" chip, which is about our install steps. */
+  .meta.tested { opacity:.85; font-style:italic; }
+  .meta.tested a { color:inherit; text-decoration:none; margin-left:4px; }
+  .meta.tested a:hover { color:var(--accent); }
   .meta.where { font-size:11px; letter-spacing:.02em; opacity:.85; margin-bottom:2px; }
   .meta.why { color:var(--warn); font-size:11.5px; margin-top:2px; }
   .badge.ok { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 40%, transparent); }
@@ -559,13 +564,32 @@ function renderCatalogue() {
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     if (!fits) row.classList.add("blocked");
+    // Someone else's hardware evidence, and only for the firmware on this card:
+    // a report about 1.3 says nothing about a 1.4 card. It is a report — say who
+    // made it and link where, so it never reads like our own verification.
+    const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || "")) || null;
+    let reported = "";
+    if (seen) {
+      reported = el("div", "meta tested",
+                    "reported working on " + seen.firmware + " — " + (seen.by || "a third party"));
+      if (seen.note) reported.title = seen.note;
+      if (seen.url) {
+        const src = el("a", "out", "↗");
+        src.href = seen.url;
+        src.target = "_blank";
+        src.rel = "noreferrer";
+        src.title = "where this report comes from";
+        reported.append(src);
+      }
+    }
     const where = r.target === "card" ? "installs to the SD card"
                 : r.target === "desktop" ? "runs on this computer"
                 : r.target === "browser" ? "opens in a browser"
                 : r.target === "docs" ? "reference material" : "elsewhere";
     left.append(name, el("div", "meta where", where),
                 el("div", "meta", r.summary || ""),
-                why ? el("div", "meta why", why) : "");
+                why ? el("div", "meta why", why) : "",
+                reported || "");
 
     const right = el("div", "ver");
     // verified/draft is a claim about *card install steps*. A guide has none, and

@@ -17,6 +17,11 @@ requires:
   # longer starts by itself, so this would need Developer Mode and the boot prompt,
   # which nobody has confirmed for this build — 1.4.0.8 is not a claim we can make.
   firmware: ["1.3.0.12"]
+tested:
+  - by: 'SampleBoot 1.0.6 Works-with table'
+    firmware: '1.3.0.12'
+    note: '0.1.0 – 0.1.1 start from the menu; 0.1.0 needs sampleboot.inplace'
+    url: 'https://github.com/pxcm/SampleBoot#works-with'
 notes: >-
   tracker/ holds the user's songs and samples; it is created once and never
   overwritten. 0.1.0 needed an empty sampleboot.inplace marker to run from
