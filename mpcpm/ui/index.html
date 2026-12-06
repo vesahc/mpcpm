@@ -123,7 +123,7 @@
     <button id="installall" disabled>Install</button>
     <button id="dry">Dry run</button>
     <button id="checktools">Check tools</button>
-    <input class="q" id="q" placeholder="filter name or tag"> 
+    <input class="q" id="q" placeholder="filter name or tag" title="Press / to focus, Esc to clear">
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
@@ -551,7 +551,8 @@ function render() {
   document.getElementById("dry").title =
     "Shows what the two buttons above would do, without downloading anything";
   document.getElementById("foot").textContent =
-    ((s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
+    ((ui.q ? `${rows.length} of ${state.rows.length} match “${ui.q}”. ` : "") +
+     (s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
      (s.trash && s.trash.items
        ? `Trash: ${s.trash.names.join(", ")} — ${(s.trash.bytes / 1e6).toFixed(1)} MB ` +
          `(restore with mpcpm restore <id>, empty with mpcpm empty-trash --all). `
@@ -644,6 +645,22 @@ document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.c
 document.getElementById("deskonly").onchange = e => { ui.deskOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
+
+// Search behaves like a search field: "/" focuses it, Esc clears it.
+document.addEventListener("keydown", e => {
+  const box = document.getElementById("q");
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ""));
+  if (e.key === "/" && !typing) {
+    e.preventDefault();
+    box.focus();
+    box.select();
+  } else if (e.key === "Escape" && e.target === box && box.value) {
+    box.value = "";
+    ui.q = "";
+    saveUi();
+    render();
+  }
+});
 document.getElementById("checktools").onclick = async () => {
   const btn = document.getElementById("checktools");
   btn.disabled = true; btn.textContent = "Checking…";
