@@ -295,6 +295,25 @@ directory entries), hosted remaps and generated name files, the firmware gate
 including per-release floors, user-data preservation, symlink refusal, conflict
 detection, version ordering, catalogue import.
 
+## Security
+
+What runs, and what it does not cover:
+
+- **`pip-audit`** (`.github/workflows/security.yml`) on every push, PR and weekly —
+  fails the build on a published advisory anywhere in the dependency tree.
+  Dependabot alerts are the same OSV data, but they do not block a merge.
+- **CodeQL** (`codeql.yml`) on push, PR and weekly — static analysis of this
+  codebase. It reads our path handling, subprocess use and the local server. It
+  cannot see a card, and it says nothing about the archives we download.
+- **Every action is pinned by commit SHA** with its version in a comment, because
+  a tag can be moved under us; Dependabot bumps the SHAs (`.github/dependabot.yml`).
+- The parts that matter for what this tool actually does are covered by tests, not
+  by a scanner: absolute paths and `..` entries in an archive are refused,
+  symlinks are refused, and a download is checked against the checksum its release
+  publishes.
+- **Known gap:** a release that publishes no checksum installs unverified, and
+  nothing on the row says so yet.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Fork it, ship it, sell it.
