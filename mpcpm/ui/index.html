@@ -100,6 +100,9 @@
   .meta.tested a:hover { color:var(--accent); }
   .meta.where { font-size:11px; letter-spacing:.02em; opacity:.85; margin-bottom:2px; }
   .meta.why { color:var(--warn); font-size:11.5px; margin-top:2px; }
+  /* Non-fatal compatibility: this build, not the card. Say it where the build is
+     listed, and keep the page-level banner for the one thing that is critical. */
+  .meta.warnline { color:var(--warn); font-size:11.5px; margin-top:3px; }
   .badge.ok { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 40%, transparent); }
   .ver { color:var(--dim); font-size:12.5px; font-variant-numeric:tabular-nums;
          display:flex; gap:8px; align-items:center; justify-content:flex-end;
@@ -252,6 +255,10 @@
 let state = null;
 let busy = false;
 let toolUpdates = {};
+let loggedBuild = false;   // the build paragraph is worth printing once, not per poll
+// Why an install failed, per package id. Kept out of `state` so the row keeps
+// saying it after the poll that produced it has been replaced by a fresh read.
+const lastError = {};
 const picked = new Set();   // provisioning mode: what is ticked
 let shownRows = [];         // what is actually on screen, after filters and the limit
 const SAVED_UI = (() => {
@@ -794,11 +801,21 @@ function renderLauncherBanner() {
 // and SampleBoot falls back to stock anyway. It is offered only where SampleBoot
 // is the launcher, because `_` is its convention and nobody else's. The list comes
 // from the server so the button acts on exactly what the banner names.
+//
+// Only a boot menu that cannot start is critical (nothing boots), and only a
+// batch is worth a page-level control. Everything else is one build's problem,
+// so its row carries the warning and its own Park button — a banner for a single
+// mod read as "your card is broken", which it is not.
 function renderParkBanner() {
   const banner = document.getElementById("parkbanner");
   const info = (state && state.park) || { ready: [], parked: [], problem: null };
-  if (!state || !state.card || ui.view !== "card" || info.problem ||
-      (!(info.ready || []).length && !(info.parked || []).length)) {
+  const rows = (state && state.rows) || [];
+  const launcherStuck = rows.find(r => r.kind === "launcher" && r.installed && r.not_compatible);
+  const ready = info.problem ? [] : (info.ready || []);
+  const parked = (info.parked || []).length;
+
+  if (!state || !state.card || ui.view !== "card" ||
+      (!launcherStuck && ready.length < 2 && !parked)) {
     hideBanner(banner, "parktext");
     return;
   }
@@ -809,21 +826,28 @@ function renderParkBanner() {
   actions.textContent = "";
 
   const fw = info.firmware || "this firmware";
-  const ready = (info.ready || []).map(c => `${c.name} ${c.version}`).join(", ");
-  const parked = (info.parked || []).map(p => p.id).join(", ");
-  if ((info.ready || []).length && (info.parked || []).length) {
-    title.textContent = "Systems this firmware cannot run";
-    text.textContent = `${ready} cannot start on ${fw} and ${parked} `
-      + `already hidden from the menu. Parking renames the folder with a leading _ `
-      + `— SampleBoot skips it, nothing is deleted.`;
-  } else if ((info.ready || []).length) {
-    title.textContent = "Systems this firmware cannot run";
-    text.textContent = `${ready} will not start on ${fw}. Parking takes them off the `
-      + `menu without deleting them, and Unpark puts them back under their old names.`;
-  } else {
+  const names = list => list.map(c => `${c.name} ${c.version}`).join(", ");
+  const hidden = (info.parked || []).map(p => p.name || p.id).join(", ");
+
+  if (launcherStuck) {
+    // The one thing that leaves the card without a menu: every other failure is
+    // a build that does not start, this is the boot entry itself.
+    title.textContent = "This boot menu will not start";
+    text.textContent = `${launcherStuck.name} ${launcherStuck.installed || ""} is installed `
+      + `and built for another firmware — the MPC will boot the stock app instead. `
+      + `Install a menu that runs on ${fw} (its row above), or update the MPC. `
+      + `Parking cannot hide a menu: it is the thing doing the hiding.`;
+  } else if (!ready.length) {
+    // Nothing to park: this banner is here for the way back.
     title.textContent = "Parked systems";
-    text.textContent = `${parked} hidden from the menu. Unpark puts them back under the `
-      + `names they had.`;
+    text.textContent = `${hidden} hidden from the menu — it will not start on ${fw}, so the `
+      + `menu skipping it costs nothing. Unpark puts it back under the name it had.`;
+  } else {
+    title.textContent = "Systems this firmware cannot run";
+    text.textContent = `${names(ready)} will not start on ${fw}` +
+      (parked ? `, and ${hidden} is already hidden from the menu` : "") +
+      `. Parking renames the folder with a leading _ — SampleBoot skips it, nothing `
+      + `is deleted, and Unpark puts it back under its old name.`;
   }
 
   const post = async (url, body, btn, label) => {
@@ -848,17 +872,32 @@ function renderParkBanner() {
     await refresh();
   };
 
-  if ((info.ready || []).length) {
-    const parkBtn = el("button", "primary", `Park ${info.ready.length}`);
-    parkBtn.title = info.ready.map(c => `${c.name}: ${c.reason}`).join("\n");
+  if (!launcherStuck && ready.length >= 2) {
+    const parkBtn = el("button", "primary", `Park ${ready.length}`);
+    parkBtn.title = ready.map(c => `${c.name}: ${c.reason}`).join("\n");
     parkBtn.onclick = () => post("/api/park", {}, parkBtn, "Parking…");
     actions.append(parkBtn);
   }
-  if ((info.parked || []).length) {
+  if (parked) {
     const backBtn = el("button", "quiet", "Unpark all");
     backBtn.onclick = () => post("/api/unpark", {}, backBtn, "Restoring…");
     actions.append(backBtn);
   }
+}
+
+async function parkOne(id, name) {
+  try {
+    const res = await fetch("/api/park", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [id] }),
+    });
+    const data = await res.json();
+    if (data.ok) log(`parked ${name} — off the menu, still on the card`);
+    else log("✗ " + ((data.errors || ["could not park it"]).join("; ")), true);
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
 }
 
 function render() {
@@ -898,13 +937,24 @@ function render() {
 
   const st = document.getElementById("stock");
   st.textContent = "";
+  st.title = "";
   if (s.stock && s.stock.version) {
-    st.append("Akai's newest published build ", el("b", "", s.stock.version));
-    st.append(el("span", "meta", " (series — a 1.4.0.8 card is current within it)"));
-    if (s.card.firmware) st.append(" · card ", el("b", "", s.card.firmware),
-                                   " · " + (s.stock.relation || ""));
+    // Akai publishes a series ("1.4.0") and no point builds, so the card's own
+    // 1.4.0.8 has to be stated next to it — once, not explained twice per load.
+    st.append("Akai's newest build ", el("b", "", s.stock.version));
+    if (s.card.firmware) {
+      st.append(" · your card ", el("b", "", s.card.firmware),
+                " · " + (s.stock.relation || ""));
+      if (s.card.firmware !== s.stock.version) {
+        st.title = `Akai publishes the series ${s.stock.version}, not point builds — `
+          + `a ${s.card.firmware} card is current within it.`;
+      }
+    }
   } else if (s.stock && s.stock.error) {
-    st.textContent = "stock firmware: " + s.stock.error;
+    // The label above the select already says "stock firmware"; the server's
+    // message repeats it, so say who failed instead of saying it three times.
+    st.textContent = "could not read Akai's page — "
+      + s.stock.error.replace(/^stock firmware:\s*/, "");
   }
 
   renderTabs();
@@ -934,7 +984,12 @@ function render() {
       box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
       lastKind = r.kind;
     }
-    const blocked = r.state === "held" || r.state === "review" || r.clash;
+    // A build the firmware refuses is a warning, not a broken card: SampleBoot
+    // falls back to stock. Only a launcher is critical, because then nothing
+    // boots at all — that case keeps the dimmed "held" treatment.
+    const softBlocked = r.not_compatible && r.kind !== "launcher";
+    const blocked = (r.state === "held" && !softBlocked) || r.state === "review" || r.clash;
+
     const required = !state.card.launcher && r.kind === "launcher";
     const row = el("div", "row" + (blocked ? " blocked" : "") + (required ? " required" : ""));
 
@@ -989,6 +1044,15 @@ function render() {
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     left.append(name, el("div", "meta", r.reason || ""));
     if (r.notes) left.lastChild.title = r.notes;
+    if (softBlocked) {
+      // The warning belongs to the listing: it is this build's problem, not the
+      // card's, and it survives whatever else the page is doing.
+      const hint = r.parked ? "already parked, so the menu skips it"
+        : r.parkable ? "park it"
+        : "it cannot be parked on this card";
+      left.append(el("div", "meta warnline",
+        `⚠ not compatible — ${hint}; upgrade the firmware to run it`));
+    }
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
     }
@@ -1005,12 +1069,18 @@ function render() {
       ver.textContent = r.installed || r.latest || "";
     }
 
-    const [cls, label] = PILL[r.state] || ["p-blk", r.state];
+    let [cls, label] = PILL[r.state] || ["p-blk", r.state];
+    if (softBlocked) { cls = "p-up"; label = "not compatible"; }
     const pill = el("span", "pill " + cls);
     pill.append(el("i"), el("span", "", label));
 
     const act = el("div", "act");
-    if ((r.state === "update" || r.state === "new") && !r.clash) {
+    if (r.parkable) {
+      const b = el("button", "ghost", "Park");
+      b.title = "Rename its folder to _<name> so SampleBoot skips it — nothing is deleted";
+      b.onclick = () => parkOne(r.id, r.name);
+      act.append(b);
+    } else if ((r.state === "update" || r.state === "new") && !r.clash) {
       const b = el("button", "", r.state === "new" ? "Install" : "Update");
       b.onclick = () => sync([r.id], false);
       act.append(b);

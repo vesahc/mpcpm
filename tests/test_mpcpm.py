@@ -242,6 +242,43 @@ def test_firmware_gate_holds_a_build_for_another_release(tmp_path, card):
     assert "1.3.0.12" in row.reason
 
 
+def test_a_refused_build_is_a_warning_flag_not_just_a_state(tmp_path, card):
+    """The page warns on the row ("park it, or upgrade") rather than blanking.
+
+    `held` covers several refusals — unknown firmware, a missing host, a build
+    newer than published — so the firmware refusal needs its own flag; the UI
+    reads it to tell a non-fatal, this-build-only problem from a real blocker.
+    """
+    refused = resolve.evaluate(write_recipe(tmp_path, firmware='"1.3.0.12"'),
+                               card, FakeGitHub({"a/b": "2.0"}))
+    assert refused.state == resolve.HELD
+    assert refused.not_compatible is True
+
+    fine = resolve.evaluate(write_recipe(tmp_path, id="fine", name="Fine"),
+                            card, FakeGitHub({"a/b": "2.0"}))
+    assert fine.not_compatible is False
+
+
+def test_the_row_carries_the_warning_and_its_own_park_action(tmp_path, card, monkeypatch):
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing", firmware='"1.3.0.12"')
+    _installed_system(card)
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({"a/b": "2.0"}))
+
+    row = next(r for r in app.state()["rows"] if r["id"] == "thing")
+    assert row["not_compatible"] is True
+    assert row["parkable"] is True
+
+    # Once parked the row stops offering it, and the banner keeps a readable name
+    # to offer the way back with.
+    app.park()
+    after = app.state()
+    assert next(r for r in after["rows"] if r["id"] == "thing")["parkable"] is False
+    assert after["park"]["parked"][0]["name"] == "Thing"
+
+
 def test_unverified_recipe_is_never_installable(tmp_path, card):
     recipe = write_recipe(tmp_path)
     recipe.status = "draft"

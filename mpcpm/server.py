@@ -117,6 +117,11 @@ class App:
         # no install steps is a catalogue entry, not a card item. It stays visible
         # there (and in search) without pretending it belongs on the card.
         visible = [r for r in rows if r.recipe.verified or r.installed]
+        # Parking is computed once and read twice: the banner batches it and each
+        # row offers it, and a row that disagrees with the banner would park the
+        # wrong thing. Nothing is written here.
+        park_info = self.park_state()
+        parkable = {cand["id"] for cand in park_info["ready"]}
         try:
             models = stock.fetch()
             sample = models.get("mpc-sample")
@@ -137,7 +142,7 @@ class App:
             "catalogue_hint": self.catalogue_hint(),
             # What parking would do, computed here and written nowhere: the page
             # shows it and the button acts on it, so both read the same list.
-            "park": self.park_state(),
+            "park": park_info,
             "build": {
                 "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started_at)),
                 # Python and the page change under a running server constantly
@@ -162,6 +167,8 @@ class App:
                 "installed": r.installed,
                 "latest": r.latest,
                 "parked": r.recipe.id in self.card.parked,
+                "not_compatible": r.not_compatible,
+                "parkable": r.recipe.id in parkable,
                 "checksum": r.checksum,
                 "reason": r.reason,
                 "paid": r.recipe.paid,
@@ -516,7 +523,11 @@ class App:
             "problem": problem,
             "ready": [cand.as_dict() for cand in ready],
             "unclear": unclear,
-            "parked": [{"id": rid, **info}
+            # The name rides along: the page shows this list, and an id is not
+            # something to read on a page that otherwise says MPCTRACKER.
+            "parked": [{"id": rid,
+                        "name": (self.registry.get(rid).name if rid in self.registry else rid),
+                        **info}
                        for rid, info in sorted(self.card.parked.items())],
         }
 
