@@ -10,10 +10,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import catalog, compat, emulate, install, resolve, stock
+from . import catalog, compat, emulate, inspect, install, resolve, stock
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
-from .source import CACHE, GitHub, SourceError, download, sha256_file, watch_token
+from .source import (CACHE, GitHub, SourceError, download, peek_namelist, sha256_file,
+                     watch_token)
 
 TTY = sys.stdout.isatty()
 
@@ -630,6 +631,69 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_inspect(args) -> int:
+    """Read a real release and propose the install steps its recipe is missing."""
+    import zipfile
+
+    import yaml as _yaml
+
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    recipe = registry.get(args.id)
+    if not recipe.repo:
+        raise RegistryError(f"{args.id} has no public release to inspect")
+    github = GitHub()
+    release = github.latest_release(recipe.repo)
+    try:
+        asset = github.pick_asset(release, recipe.asset)
+    except SourceError:
+        asset = _host_asset(release.assets)
+        if asset is None:
+            raise SourceError(f"{args.id}: no archive to inspect "
+                              f"({[a.name for a in release.assets]})") from None
+
+    remote = args.peek or asset.size > args.max_download
+    if remote:
+        names = peek_namelist(asset)
+        how = "read remotely (range requests)"
+    else:
+        path, _ = download(asset, None)
+        names = zipfile.ZipFile(path).namelist()
+        how = "downloaded"
+    result = inspect.suggest(names)
+
+    print(f"\n  {c(recipe.name, BOLD)} {release.version} — {asset.name} "
+          f"({asset.size / 1e6:.1f} MB, {how})")
+    print(f"  {result['count']} entries, top level: {', '.join(result['tops']) or 'none'}")
+    print()
+    for step in result["steps"]:
+        print(f"    - {step['mode']:5} {step['from']} → {step['to']}"
+              f"  claims {step['claims']}")
+    if not result["steps"]:
+        print(c("    (nothing suggested)", YELLOW))
+    if result["notes"]:
+        print()
+        for note in result["notes"]:
+            print(c(f"  · {note}", DIM))
+
+    if args.apply:
+        if "drafts" not in recipe.path.parts and not args.force:
+            print(c(f"\n  refusing to rewrite {recipe.path.name} — it is not a draft; "
+                    f"--force to override", RED))
+            return 2
+        doc = _yaml.safe_load(recipe.path.read_text())
+        doc["install"] = result["steps"]
+        doc["notes"] = ((doc.get("notes") or "").rstrip()
+                        + "\nLayout read from " + f"{asset.name} ({release.version}).")
+        recipe.path.write_text(_yaml.safe_dump(doc, sort_keys=False, width=100,
+                                               allow_unicode=True))
+        print(c(f"\n  steps written to {recipe.path} — still status draft; "
+                f"install it once, then set status: verified", YELLOW))
+    else:
+        print(c("\n  add --apply to write these steps into the recipe", DIM))
+    print()
+    return 0
+
+
 def cmd_stock(args) -> int:
     """What Akai's newest stock firmware is, and how the card compares."""
     models = stock.fetch(args.source) if args.source else stock.fetch()
@@ -876,6 +940,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="where to write the bundle")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_emulate)
+
+    s = sub.add_parser("inspect", help="propose install steps from a real release")
+    s.add_argument("id")
+    s.add_argument("--apply", action="store_true", help="write the steps into the recipe")
+    s.add_argument("--force", action="store_true", help="allow rewriting a verified recipe")
+    s.add_argument("--peek", action="store_true", help="read the archive remotely, always")
+    s.add_argument("--max-download", type=float, default=50.0, metavar="MB",
+                   help="download only below this size; peek above it (default 50)")
+    s.set_defaults(func=cmd_inspect)
     return p
 
 

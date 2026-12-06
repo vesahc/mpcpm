@@ -354,3 +354,66 @@ def watch_token(url: str, pattern: str | None = None,
     except OSError:
         pass
     return token, display
+
+
+# --------------------------------------------------- remote zip inspection
+# Writing a recipe needs the archive's layout, not the archive. For a multi-hundred
+# megabyte release, read the central directory with range requests instead.
+
+class _RangeFile:
+    def __init__(self, url: str, size: int, block: int = 1 << 16):
+        self.url = url
+        self.size = size
+        self.block = block
+        self.pos = 0
+        self._cache: dict[int, bytes] = {}
+
+    def _block(self, start: int) -> bytes:
+        idx = start // self.block
+        if idx not in self._cache:
+            a = idx * self.block
+            b = min(a + self.block - 1, self.size - 1)
+            with httpx.stream("GET", self.url, headers={"Range": f"bytes={a}-{b}",
+                                                        "User-Agent": "mpcpm/0.1"},
+                              timeout=60, follow_redirects=True) as r:
+                r.raise_for_status()
+                self._cache[idx] = b"".join(r.iter_bytes())
+        return self._cache[idx]
+
+    def seek(self, off: int, whence: int = 0) -> int:
+        self.pos = (off if whence == 0 else self.pos + off if whence == 1
+                    else self.size + off)
+        return self.pos
+
+    def tell(self) -> int:
+        return self.pos
+
+    def read(self, n: int = -1) -> bytes:
+        if n < 0:
+            n = self.size - self.pos
+        out = b""
+        while len(out) < n and self.pos < self.size:
+            off = self.pos % self.block
+            chunk = self._block(self.pos)[off:off + (n - len(out))]
+            if not chunk:
+                break
+            out += chunk
+            self.pos += len(chunk)
+        return out
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+
+def peek_namelist(asset: Asset) -> list[str]:
+    """List an archive's entries without downloading it."""
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(_RangeFile(asset.url, asset.size)) as zf:
+            return zf.namelist()
+    except (zipfile.BadZipFile, httpx.HTTPError) as exc:
+        raise SourceError(f"could not read {asset.name} remotely: {exc}") from None

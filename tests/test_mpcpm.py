@@ -623,6 +623,38 @@ def test_emulator_preflight_flags_a_1_4_card_against_a_1_3_kit(card):
 
 
 
+# ------------------------------------------------ recipe inspection
+def test_inspect_suggests_a_root_system_and_flags_leftovers():
+    from mpcpm.inspect import suggest
+
+    result = suggest(["autorun.sh", "autorun/autorun.json", "README.md"])
+    targets = [s["to"] for s in result["steps"]]
+    assert targets == ["autorun.sh", "autorun"]
+    assert any("README" in n for n in result["notes"])
+
+
+def test_inspect_strips_wrapper_and_marks_user_data():
+    from mpcpm.inspect import suggest
+
+    result = suggest(["DFOS/autorun.sh", "DFOS/autorun/a.sh", "DFOS/tracker/song.mo3"])
+    steps = {s["to"]: s for s in result["steps"]}
+    assert steps["autorun"]["from"] == "DFOS/autorun"
+    assert steps["tracker"]["skip_if_exists"] == ["tracker"]
+    assert any("wrapper" in n for n in result["notes"])
+
+
+def test_inspect_flags_installer_shape_and_launcher_furniture():
+    from mpcpm.inspect import suggest
+
+    installer = suggest(["autorun.sh"])
+    assert any("self-removing" in n for n in installer["notes"])
+
+    furnished = suggest(["x/autorun/a.sh", "x/autorun/mods/Me/sampleboot.inplace",
+                         "x/autorun/mods/Me/sampleboot.txt"])
+    assert any("inplace" in n for n in furnished["notes"])
+    assert any("sampleboot.txt" in n for n in furnished["notes"])
+
+
 # ------------------------------------------------ local web UI
 def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
     import json
