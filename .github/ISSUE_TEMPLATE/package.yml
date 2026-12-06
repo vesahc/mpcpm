@@ -1,0 +1,53 @@
+name: Package suggestion
+description: A project the registry does not know about yet
+title: "[package] <name>"
+labels: ["catalogue"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: What is it called
+      placeholder: MPC Simple
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: Where it comes from
+      description: GitHub repo, itch page, shop page — whatever publishes the build.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of thing is it
+      options:
+        - boot menu / launcher
+        - alternative OS
+        - mod
+        - plug-in
+        - game
+        - tool
+        - guide
+    validations:
+      required: true
+
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Stock firmware it needs
+      options:
+        - 1.4.0.8 only
+        - 1.3.0.12 only
+        - both
+        - not stated anywhere
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything the catalogue should know
+      description: Does it need Melodee? Is it paid? Does it replace the card root?

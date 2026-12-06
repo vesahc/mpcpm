@@ -406,35 +406,32 @@ def cmd_import(args) -> int:
         entries = catalog.load_runmpc(source_root)
         compat: dict = {}
         default_out = registry.root / "drafts-runmpc"
+        out = Path(args.out) if args.out else default_out
+        if args.device:
+            entries = [e for e in entries if args.device in (e.devices or ["mpc-sample"])]
+        result = catalog.write_drafts(
+            entries,
+            out,
+            only={x.strip() for x in args.only.split(",")} if args.only else None,
+            force=args.force,
+            # Secondary source: if a project already has a recipe under another
+            # slug, it keeps the existing one instead of duplicating it.
+            existing_ids={r.id for r in registry},
+            existing_repos={r.repo for r in registry if r.repo},
+            compat=compat,
+        )
     else:
-        source_root = (Path(args.catalog).expanduser() if args.catalog
-                       else catalog.clone_catalog(CACHE / "samplemods"))
-        entries = catalog.load_catalog(source_root)
-        compat = catalog.load_compat(source_root)
-        default_out = registry.root / "drafts"
-    out = Path(args.out) if args.out else default_out
-    if args.device:
-        entries = [e for e in entries if args.device in (e.devices or ["mpc-sample"])]
-    # A verified recipe owns its catalogue entry under either name.
-    claimed = {r.id for r in registry if r.verified}
-    claimed |= {r.catalog_id for r in registry if r.verified and r.catalog_id}
-    if args.runmpc:
-        # Secondary source: any existing recipe, draft or not, wins.
-        claimed |= {r.id for r in registry}
-    result = catalog.write_drafts(
-        entries,
-        out,
-        only={x.strip() for x in args.only.split(",")} if args.only else None,
-        force=args.force,
-        existing_ids=claimed,
-        # runmpc is the secondary source: if a project already has a recipe under
-        # another slug, it keeps the existing one instead of duplicating it.
-        existing_repos=({r.repo for r in registry if r.repo} if args.runmpc else set()),
-        compat=compat,
-    )
-    print(f"  catalogue {source_root} — {result['total']} entries "
-          f"({len([e for e in entries if e.repo])} with a GitHub repo)")
-    print(f"  {len(result['written'])} draft(s) written to {out}")
+        result = catalog.import_samples(
+            registry,
+            out=Path(args.out) if args.out else None,
+            device=args.device,
+            force=args.force,
+            only=args.only,
+            catalog_root=args.catalog,
+        )
+    print(f"  catalogue {result['source']} — {result['total']} entries "
+          f"({result['with_repo']} with a GitHub repo)")
+    print(f"  {len(result['written'])} draft(s) written to {result['out']}")
     if result["skipped_existing"]:
         print(c(f"  {len(result['skipped_existing'])} already have a recipe "
                 f"(kept; --force overwrites)", DIM))
@@ -664,6 +661,61 @@ def cmd_serve(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
     serve(registry, card, port=args.port, open_browser=not args.no_open)
+    return 0
+
+
+def cmd_report(args) -> int:
+    """Print a paste-ready verification report for one package.
+
+    The other half of the issue template: facts the tool already knows, so a
+    report is evidence rather than transcription, plus the blanks only the person
+    holding the hardware can fill in.
+    """
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    recipe = registry.get(args.id)
+    github = GitHub()
+
+    release = asset = expect = None
+    lookup_note = ""
+    if recipe.repo:
+        try:
+            release = github.latest_release(recipe.repo)
+            asset = github.pick_asset(release, recipe.asset)
+            expect = github.published_sha256(release, recipe.sha256_asset, asset)
+        except (SourceError, RegistryError) as exc:
+            lookup_note = f"release lookup failed: {exc}"
+
+    firmware = ", ".join(f.version for f in recipe.firmware) or "any"
+    claims = ", ".join(sorted(recipe.claims_for(None))) or "none declared"
+
+    out = [
+        "```yaml",
+        f"id: {recipe.id}",
+        f"name: {recipe.name}",
+        f"status: {recipe.status}",
+        f"repo: {recipe.repo or '-'}",
+        f"release: {release.version if release else '-'}",
+        f"asset: {asset.name + f' ({asset.size / 1e6:.1f} MB)' if asset else '-'}",
+        f"sha256: {expect or 'not published by the author'}",
+        f"firmware gate: {firmware}",
+        f"runs inside: {', '.join(recipe.hosts) or '-'}",
+        f"claims: {claims}",
+        "```",
+        "",
+        "```text",
+        "what actually happened — fill this in:",
+        "  card:          <size, filesystem, freshly initialised? yes/no>",
+        "  boot menu:     <SampleBoot / MP Selector / none>",
+        "  firmware:      <what the machine is really running>",
+        "  install:       <command run, and what mpcpm printed>",
+        "  on the device: <what appeared on screen; did it load a project?>",
+        "```",
+    ]
+    if lookup_note:
+        out.insert(0, c(f"  note: {lookup_note}", YELLOW))
+    print("\n".join(out))
+    print(c("\n  paste the whole block into: "
+            "https://github.com/vesahc/mpcpm/issues/new?template=verification.yml", DIM))
     return 0
 
 
@@ -997,6 +1049,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="where to write the bundle")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_emulate)
+
+    s = sub.add_parser("report", help="print a paste-ready verification report")
+    s.add_argument("id")
+    s.set_defaults(func=cmd_report)
 
     s = sub.add_parser("inspect", help="propose install steps from a real release")
     s.add_argument("id")

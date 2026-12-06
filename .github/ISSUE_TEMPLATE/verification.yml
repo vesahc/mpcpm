@@ -1,0 +1,94 @@
+name: Verification report
+description: You installed a package on a real card — say what happened
+title: "[verify] <package id> <version> on <firmware>"
+labels: ["verification"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks — this is the only way a draft becomes installable.
+
+        Run `mpcpm report <id>` and paste the block it prints. It carries the
+        package id, the asset, the checksum and the firmware gate as the tool
+        sees them, so nothing has to be transcribed by hand.
+
+  - type: input
+    id: package
+    attributes:
+      label: Package
+      description: The recipe id, as `mpcpm recipes` prints it.
+      placeholder: melodee
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version installed
+      placeholder: 0.13.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Stock firmware on the machine
+      options:
+        - 1.4.0.8
+        - 1.4.0.7
+        - 1.3.0.12
+        - other (say which below)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: launcher
+    attributes:
+      label: Boot menu that was on the card
+      options:
+        - SampleBoot
+        - MP Selector
+        - none (stock boot)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Outcome on the device
+      options:
+        - installed and boots / appears in the menu
+        - installed, but does not appear
+        - installed, appears, then crashes or hangs
+        - would not install (mpcpm refused or failed)
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: Output of `mpcpm report <id>`
+      description: Paste it whole, including the fenced block.
+      render: markdown
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What you actually did on the device, what the screen showed, boot logs.
+      placeholder: |
+        Card: 64 GB exFAT, freshly initialised
+        Steps: installed via `mpcpm sync --only melodee`, ejected, booted with the card
+        Screen: SampleBoot menu listed Melodee; it started and loaded a project
+
+  - type: checkboxes
+    id: honesty
+    attributes:
+      label: Before submitting
+      options:
+        - label: I ran this on my own card and machine, not from reading the code.
+          required: true
+        - label: I understand a report is evidence, and a maintainer still has to write the recipe.
+          required: true

@@ -164,6 +164,7 @@
       <h2>Only the verified packages are in this checkout</h2>
       <p id="cataloguetext"></p>
     </div>
+    <div class="actions"><button id="importcatalogue">Import catalogue</button></div>
   </div>
 
   <div id="rows"></div>
@@ -505,15 +506,63 @@ function renderCatalogue() {
     "drafts are listed for reference and cannot be installed yet";
 }
 
+async function importCatalogue() {
+  if (busy) return;
+  busy = true;
+  const btn = document.getElementById("importcatalogue");
+  btn.disabled = true;
+  btn.textContent = "Importing…";
+  try {
+    await fetch("/api/import", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    // The clone runs server-side; poll until the job is done rather than
+    // pretending a long request is a fast one.
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1500));
+      const res = await fetch("/api/state");
+      state = await res.json();
+      render();
+      const job = state.import_job || {};
+      if (!job.running) {
+        if (job.error) log("✗ import: " + job.error, true);
+        else log(`imported ${job.written} draft recipes — they are listed in the catalogue tab ` +
+                 "and cannot be installed until their install steps are written");
+        break;
+      }
+    }
+  } catch (e) {
+    log("✗ " + e, true);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
 function renderCatalogueBanner() {
   // The repo ships only hand-checked recipes; the community catalogue is
   // generated on demand. Without this line an empty-ish list looks like the
-  // whole product rather than a checkout that never ran `mpcpm import`.
+  // whole product rather than a checkout that never ran the import.
   const banner = document.getElementById("cataloguebanner");
   const text = document.getElementById("cataloguetext");
+  const btn = document.getElementById("importcatalogue");
+  const job = state.import_job || {};
+  if (!btn.onclick) btn.onclick = importCatalogue;
+
+  if (job.running) {
+    banner.hidden = false;
+    text.textContent = "Fetching the community catalogue — cloning samplemods and " +
+                       "writing draft recipes. This can take a minute.";
+    btn.disabled = true;
+    btn.textContent = "Importing…";
+    return;
+  }
+  btn.disabled = false;
+  btn.textContent = "Import catalogue";
   if (!state.catalogue_hint) { banner.hidden = true; return; }
   banner.hidden = false;
-  text.textContent = state.catalogue_hint;
+  text.textContent = state.catalogue_hint +
+                     (job.error ? " Last attempt failed: " + job.error : "");
 }
 
 function renderLauncherBanner() {

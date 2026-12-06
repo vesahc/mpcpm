@@ -207,6 +207,43 @@ def to_recipe(entry: Entry, compat: dict | None = None) -> dict:
     return doc
 
 
+def import_samples(registry, out: Path | None = None, device: str | None = None,
+                   force: bool = False, only: str | None = None,
+                   catalog_root: Path | None = None) -> dict:
+    """Clone/refresh the samplemods catalogue and write its drafts into a registry.
+
+    Shared by `mpcpm import` and the web UI's Import button, so both paths write
+    the same files with the same rules about what a verified recipe owns.
+    """
+    source_root = (Path(catalog_root).expanduser() if catalog_root
+                   else clone_catalog(_cache() / "samplemods"))
+    entries = load_catalog(source_root)
+    compat = load_compat(source_root)
+    out = Path(out) if out else Path(registry.root) / "drafts"
+    if device:
+        entries = [e for e in entries if device in (e.devices or ["mpc-sample"])]
+    claimed = {r.id for r in registry if r.verified}
+    claimed |= {r.catalog_id for r in registry if r.verified and r.catalog_id}
+    result = write_drafts(
+        entries,
+        out,
+        only={x.strip() for x in (only or "").split(",") if x.strip()} or None,
+        force=force,
+        existing_ids=claimed,
+        compat=compat,
+    )
+    result["source"] = str(source_root)
+    result["out"] = str(out)
+    result["with_repo"] = len([e for e in entries if e.repo])
+    return result
+
+
+def _cache() -> Path:
+    from .source import CACHE
+
+    return CACHE
+
+
 def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = None,
                  force: bool = False, existing_ids: set[str] | None = None,
                  existing_repos: set[str] | None = None,

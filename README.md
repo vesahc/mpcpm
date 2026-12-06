@@ -124,6 +124,23 @@ mpcpm recipes --drafts      # the work queue
 mpcpm check --all           # include drafts in the card view
 ```
 
+**What "verified" means, and what it does not.** A verified recipe has install
+steps a maintainer checked against the real release: the archive's internal
+layout, the checksum, and the firmware gate. It does **not** mean the package has
+been seen booting on hardware. That gap is worth naming, because it is the gap
+other people can close:
+
+```sh
+mpcpm report melodee
+```
+
+prints a paste-ready block — id, release, asset, published checksum, firmware
+gate, path claims — followed by the blanks only someone holding the machine can
+fill in. Paste it into the [verification issue
+form](.github/ISSUE_TEMPLATE/verification.yml) with what actually happened on the
+device. A report is evidence, not a merge: a maintainer still writes or corrects
+the recipe, and the report is credited in the commit that lands it.
+
 Recipe shape (`verified` installs; `draft` is shown and refused):
 
 ```yaml
@@ -260,7 +277,7 @@ confirmation to you.
 python -m pytest tests -q
 ```
 
-49 tests, no network: archive layout parsing (including archives with no
+52 tests, no network: archive layout parsing (including archives with no
 directory entries), hosted remaps and generated name files, the firmware gate
 including per-release floors, user-data preservation, symlink refusal, conflict
 detection, version ordering, catalogue import.

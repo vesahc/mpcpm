@@ -457,6 +457,89 @@ def test_card_and_registry_flags_work_on_either_side_of_the_subcommand():
     assert parser.parse_args(["check"]).card is None
 
 
+def test_report_prints_a_pasteable_block_even_when_offline(tmp_path, monkeypatch, capsys):
+    """`mpcpm report` is the submission half of the issue template."""
+    from mpcpm import cli
+    from mpcpm import source
+
+    write_recipe(tmp_path, id="thing", name="Thing", repo="a/b")
+
+    def offline(*args, **kwargs):
+        raise source.SourceError("no network")
+
+    monkeypatch.setattr(cli, "GitHub",
+                        lambda *a, **k: type("G", (), {"latest_release": offline})())
+
+    assert cli.main(["--registry", str(tmp_path), "report", "thing"]) == 0
+    out = capsys.readouterr().out
+    assert "id: thing" in out
+    assert "firmware gate" in out
+    assert "what actually happened" in out
+    assert "verification.yml" in out
+    # A failed lookup is reported in the block, not raised at the user.
+    assert "release lookup failed" in out
+
+
+def test_the_import_button_runs_once_in_the_background(tmp_path, card, monkeypatch):
+    """Double-clicking Import must not start two clones, and the page must see it end."""
+    import time
+
+    from mpcpm import catalog, server
+    from mpcpm import stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="thing", name="Thing")
+    registry = Registry.load(tmp_path)
+    calls = []
+
+    def fake_import(reg, **kwargs):
+        calls.append(reg.root)
+        time.sleep(0.15)
+        return {"written": ["a", "b"], "total": 2, "with_repo": 2,
+                "skipped_existing": [], "source": "fixture", "out": "fixture"}
+
+    monkeypatch.setattr(catalog, "import_samples", fake_import)
+
+    app = server.App(registry, card, github=FakeGitHub({}))
+    assert app.state()["catalogue_hint"]  # nothing imported yet
+    assert app.start_import()["running"] is True
+    assert app.start_import()["running"] is True  # second click is a no-op
+
+    for _ in range(200):
+        if not app.import_job["running"]:
+            break
+        time.sleep(0.02)
+    assert app.import_job["running"] is False
+    assert app.import_job["error"] is None
+    assert app.import_job["written"] == 2
+    assert len(calls) == 1, "one clone, not one per click"
+    assert app.registry is not registry, "stale registry would keep serving six packages"
+
+
+def test_the_import_endpoint_starts_a_job(tmp_path, card, monkeypatch):
+    import json
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing", name="Thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    monkeypatch.setattr(app, "start_import", lambda: {"running": True, "written": 0})
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{httpd.server_address[1]}/api/import", method="POST",
+            data=b"{}", headers={"Content-Type": "application/json"})
+        body = json.load(urllib.request.urlopen(req, timeout=10))
+        assert body["running"] is True
+    finally:
+        httpd.shutdown()
+
+
 def test_the_dashboard_says_when_the_catalogue_was_never_imported(tmp_path, card, monkeypatch):
     """Six recipes in a fresh clone is not six packages in the world."""
     from mpcpm import server

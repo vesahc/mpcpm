@@ -12,11 +12,12 @@ import os
 import platform
 import subprocess
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import install, resolve, stock
+from . import catalog, install, resolve, stock
 from .card import Card
 from .cli import _host_asset, install_row
 from .registry import Registry, RegistryError
@@ -58,6 +59,37 @@ class App:
         self.card = card
         self.github = github or GitHub()
         self._lock = threading.Lock()
+        self._import_lock = threading.Lock()
+        self.import_job = {"running": False, "started": None, "done_at": None,
+                           "written": 0, "error": None}
+
+    def start_import(self) -> dict:
+        """Fetch the community catalogue in the background; the page polls state.
+
+        Cloning a repo and writing ~120 files takes long enough that doing it
+        inside the request would look like a hung page, so this only starts it.
+        """
+        with self._import_lock:
+            if self.import_job["running"]:
+                return dict(self.import_job)
+            self.import_job = {"running": True, "started": time.time(),
+                               "done_at": None, "written": 0, "error": None}
+        threading.Thread(target=self._run_import, daemon=True).start()
+        return dict(self.import_job)
+
+    def _run_import(self) -> None:
+        job = self.import_job
+        try:
+            result = catalog.import_samples(self.registry)
+            job["written"] = len(result["written"])
+            # The recipes on disk just changed; a stale registry would keep
+            # serving six packages until the server was restarted.
+            self.registry = Registry.load(self.registry.root)
+        except Exception as exc:  # noqa: BLE001 — surfaced to the page
+            job["error"] = str(exc)
+        finally:
+            job["running"] = False
+            job["done_at"] = time.time()
 
     def state(self) -> dict:
         rows = resolve.evaluate_all(self.registry, self.card, self.github)
@@ -86,6 +118,7 @@ class App:
             "kinds": sorted({r.recipe.kind for r in visible}),
             "catalogue": self.catalogue(),
             "catalogue_hint": self.catalogue_hint(),
+            "import_job": dict(self.import_job),
             "trash": self.trash_summary(),
             "hidden": len(rows) - len(visible),
             "rows": [{
@@ -357,6 +390,8 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no id"]}, 400)
                         return
                     self._json(app.open_tool(rid))
+                elif self.path == "/api/import":
+                    self._json(app.start_import())
                 elif self.path == "/api/stage":
                     rid = str(body.get("id") or "")
                     if not rid:
