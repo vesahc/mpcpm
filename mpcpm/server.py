@@ -18,10 +18,10 @@ from pathlib import Path
 
 from . import install, resolve, stock
 from .card import Card
-from .cli import install_row
+from .cli import _host_asset, install_row
 from .registry import Registry, RegistryError
 from .resolve import HOST_ALIASES as _HOST_ALIASES
-from .source import GitHub, SourceError
+from .source import GitHub, SourceError, download
 
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
 
@@ -234,6 +234,27 @@ class App:
                 "bytes": sum(i["bytes"] for i in items),
                 "names": [i["id"] for i in items]}
 
+    def stage(self, rid: str) -> dict:
+        """Download a computer-side tool's release and keep it on the card."""
+        with self._lock:
+            recipe = self.registry.get(rid)
+            if not recipe.repo:
+                raise RegistryError(f"{rid} has no public release to download")
+            release = self.github.latest_release(recipe.repo)
+            try:
+                asset = self.github.pick_asset(release, recipe.asset)
+            except SourceError:
+                asset = _host_asset(release.assets)
+                if asset is None:
+                    raise SourceError(
+                        f"{rid}: nothing to download for this platform "
+                        f"(have: {[a.name for a in release.assets]})") from None
+            expect = self.github.published_sha256(release, recipe.sha256_asset, asset)
+            path, digest = download(asset, expect)
+            entry = install.stage(recipe, path, self.card, release.version, digest)
+            return {"ok": True, "id": rid, "version": release.version,
+                    "file": entry["file"], "sha256": digest}
+
     def open_tool(self, rid: str) -> dict:
         """Launch a file that `mpcpm stage` put on the card."""
         entry = (self.card.state().get("staged") or {}).get(rid)
@@ -320,6 +341,12 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no id"]}, 400)
                         return
                     self._json(app.open_tool(rid))
+                elif self.path == "/api/stage":
+                    rid = str(body.get("id") or "")
+                    if not rid:
+                        self._json({"ok": False, "errors": ["no id"]}, 400)
+                        return
+                    self._json(app.stage(rid))
                 else:
                     self._send(b"not found", "text/plain", 404)
             except Exception as exc:  # noqa: BLE001

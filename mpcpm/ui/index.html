@@ -93,6 +93,10 @@
   .group { color:var(--dim); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em;
            padding:16px 2px 6px; border-bottom:1px solid var(--line); }
   .row.cat { grid-template-columns: 1fr 150px; }
+  .badge { border:1px solid var(--line); border-radius:999px; padding:2px 8px;
+           font-size:11px; color:var(--dim); white-space:nowrap; }
+  .badge.none { border-style:dashed; }
+  .row.cat .ver button { margin-left:6px; }
   .empty { color:var(--dim); padding:22px 2px; font-size:13px; }
   .morebar { display:flex; gap:10px; align-items:center; padding:12px 0 4px;
              border-top:1px solid var(--line); margin-top:6px; }
@@ -464,8 +468,11 @@ function renderCatalogue() {
       b.onclick = () => openTool(r.id, r.name);
       right.append(b);
     } else if (r.target !== "card") {
-      const upd = toolUpdates[r.id];
-      right.textContent = upd && upd.latest ? "latest " + upd.latest : "not installed here";
+      const badge = el("span", "badge none", "not carried");
+      const b = el("button", "", "Carry");
+      b.title = "Download it and keep the installer on this card";
+      b.onclick = () => carry(r.id, r.name);
+      right.append(badge, b);
     } else if (r.stock) {
       right.textContent = "stock app · per maker";
     } else if (r.hosts && r.hosts.length) {
@@ -724,6 +731,21 @@ async function sync(ids, dryRun) {
     busy = false;
     await refresh();
   }
+}
+
+async function carry(id, name) {
+  try {
+    const res = await fetch("/api/stage", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: id }),
+    });
+    const data = await res.json();
+    if (data.ok) log(`carried ${name} ${data.version} on the card — Open runs it`);
+    else log("✗ " + ((data.errors || ["could not carry it"]).join("; ")), true);
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
 }
 
 async function openTool(id, name) {
