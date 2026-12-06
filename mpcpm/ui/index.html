@@ -373,16 +373,12 @@ function renderLauncherBanner() {
   const blocked = (s.rows || []).filter(r => r.kind === "launcher" && r.state === "held");
 
   if (ready.length) {
+    const names = ready.map(r => r.name).join(" or ");
     text.textContent = provisioning()
-      ? "Empty card: tick what you want below, then Install N selected. Pick one boot " +
-        "menu — the alternatives want the same root files."
-      : "Without one the MPC boots the stock app, and any system you " +
-        "install here will never appear. Pick a menu:";
-    ready.forEach(r => {
-      const b = el("button", "", `Install ${r.name}`);
-      b.onclick = () => sync([r.id], false);
-      actions.append(b);
-    });
+      ? `Empty card: tick what you want below, then Install N selected. Pick one boot `
+        + `menu first (${names}) — the alternatives want the same root files.`
+      : `Without one the MPC boots the stock app, and any system you install here will `
+        + `never appear. Install ${names} from the list below.`;
   } else {
     text.textContent = blocked.length
       ? "No boot menu works on the firmware recorded for this card — check the firmware " +
@@ -454,6 +450,7 @@ function render() {
       const tick = el("input", "pick");
       tick.type = "checkbox";
       tick.checked = picked.has(r.id);
+      tick.title = "Tick to include this in a batch install";
       tick.onchange = () => togglePick(r, tick);
       name.append(tick);
     }
@@ -499,7 +496,7 @@ function render() {
 
   const btn = document.getElementById("update");
   btn.textContent = ready.length
-    ? (narrowed ? `Update ${ready.length} here` : `Update ${ready.length}`)
+    ? (narrowed ? `Update ${ready.length} installed here` : `Update ${ready.length} installed`)
     : "Nothing to update";
   btn.title = "Updates only what is already installed — it never installs anything new";
   btn.disabled = busy || ready.length === 0;
