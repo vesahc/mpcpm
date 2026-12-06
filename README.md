@@ -1,6 +1,6 @@
 # mpcpm
 
-A package manager for Akai MPC Sample SD cards.
+**MPC package manager** — a package manager for Akai MPC Sample SD cards.
 
 Custom systems for the MPC Sample — boot menus, alternative OSes, mods — are all
 just files on a microSD card. Nothing is flashed, so "updating" is copying new
