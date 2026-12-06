@@ -18,12 +18,16 @@ requires:
 device_action: >-
   On 1.4: hold SHIFT and press Pad 8 (MIDI Config) → Dev Enhancements (Beta) →
   Developer Mode on, then insert the card and answer Yes to the run-the-script
-  prompt. (Turning it on is recorded permanently on the MPC.)
+  prompt. The prompt comes back on every boot.
 notes: >-
   Firmware 1.4 needs SampleBoot 1.0.5 or later; earlier builds cannot draw the
-  menu on a 1.4.0.8 unit. Layout verified from 1.0.6: <archive>/autorun/ → card
-  autorun/. Systems live in autorun/mods/<name>/ and take their menu name from
-  the first line of a sampleboot.txt inside the folder.
+  menu on a 1.4.0.8 unit. The menu also appears about half a minute later than on
+  1.3, because the stock app starts first and asks. On 1.4.0.7 turning Developer
+  Mode on marked the unit `imb-dev-mode-used=1`; the Melodee author found no such
+  flag on clean 1.4.0.8 installs (inmusic-software/az0x-open-source#1, closed), so
+  that is not a reason to avoid the firmware. Layout verified from 1.0.6:
+  <archive>/autorun/ → card autorun/. Systems live in autorun/mods/<name>/ and
+  take their menu name from the first line of a sampleboot.txt inside the folder.
 install:
   # The archive ships two things, and the boot entry is the second one:
   # `SampleBoot-1.0.6/autorun.sh` at the card root plus `autorun/`. Installing
