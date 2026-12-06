@@ -96,7 +96,9 @@ with nothing to boot.
 The **Catalogue** tab is everything the registry knows, with per-row Install,
 Carry, or Open depending on where the thing runs, and the community import as a
 background job with live counts. **Check app updates** sweeps the tool repos in
-parallel; **Submit** produces the paste-ready evidence block for `mpcpm report`.
+parallel. Beside the firmware dropdown, a small picker and **Submit** open the right
+GitHub form: hardware evidence (with the paste-ready block from `mpcpm report`), a
+package request, or an issue.
 
 The page is one static file plus a JSON API (`/api/state`, `/api/sync`,
 `/api/firmware`, `/api/remove`, `/api/restore`, `/api/park`, `/api/unpark`,

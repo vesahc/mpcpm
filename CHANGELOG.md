@@ -24,6 +24,10 @@ pre-1.0, so minor versions may change behaviour.
 
 ### Changed
 
+- **Submit is a picker now.** Beside it, a select decides what opens on GitHub:
+  hardware evidence (the panel with the installed package and the copyable report),
+  a package request, or an issue. It also moved from the action bar to the firmware
+  line, since the evidence is about that firmware.
 - **README reorganised.** Install and a quick start come first, then what the page
   shows and the full command reference; the reasoning moved down to "Why this
   exists" and "How it decides what you can install", so the top answers "how do I
