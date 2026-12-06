@@ -861,6 +861,9 @@ function render() {
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     left.append(name, el("div", "meta", r.reason || ""));
     if (r.notes) left.lastChild.title = r.notes;
+    if (lastError[r.id]) {
+      left.append(el("div", "meta why", "✗ " + lastError[r.id]));
+    }
 
     const ver = el("div", "ver");
     if (r.state === "update" && r.installed && r.latest) {
@@ -992,6 +995,8 @@ async function sync(ids, dryRun) {
       }
       if (!j.running) {
         (j.results || []).forEach(r => {
+          if (!r.ok) lastError[r.id] = r.message || "failed";
+          else delete lastError[r.id];
           if (r.ok) {
             log(`${dryRun ? "would install" : "installed"} ${r.name || r.id} ` +
                 `${r.version || ""} — ${r.files || 0} files` +
@@ -1202,10 +1207,12 @@ document.getElementById("fwselect").onchange = async e => {
   if (value === "*") {                 // view everything, change nothing
     ui.showAllFirmware = true;
     saveUi(); render();
+    log("showing every package, including ones that need another firmware");
     return;
   }
   if (!value) return;
   ui.showAllFirmware = false;
+  log(`card firmware set to ${value} — listing only what runs on it`);
   await fetch("/api/firmware", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ firmware: value }),

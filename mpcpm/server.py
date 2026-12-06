@@ -424,9 +424,13 @@ class App:
             problems = resolve.conflicts(rows, self.card, accepted | {rid},
                                          launcher=planned_launcher)
             if problems:
-                results.append({
-                    "id": rid, "ok": False,
-                    "message": problems[0].replace(" — only one can own it", "")})
+                message = problems[0].replace(" — only one can own it", "")
+                holders = [r.recipe.name for r in rows
+                           if r.installed and r.recipe.id != rid
+                           and r.recipe.id in message]
+                if holders:
+                    message += f" — remove {holders[0]} first"
+                results.append({"id": rid, "ok": False, "message": message})
                 continue
             try:
                 results.append(install_row(row, self.card, self.github, dry_run=dry_run))
@@ -604,11 +608,15 @@ def _warm_caches(app: "App") -> None:
         stock.fetch()
     except Exception:  # noqa: BLE001 — best effort
         pass
+    # Only what the page actually resolves. Drafts never reach the API (they have
+    # no install steps), so warming them was ~130 requests the first paint waited
+    # behind. Everything else refreshes on demand from Check app updates.
     for recipe in app.registry:
-        if not recipe.repo:
+        if not recipe.repo or not recipe.verified or not recipe.card_installable:
             continue
         try:
             app.github.latest_release(recipe.repo)
+            app.github.repo_stats(recipe.repo)
         except Exception:  # noqa: BLE001
             continue
 
