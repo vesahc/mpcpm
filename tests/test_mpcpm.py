@@ -699,6 +699,19 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
                         lambda url, pattern=None, ttl=None: ("tok123456789", "v1"))
 
     registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+
+    # Non-card targets (desktop/browser/docs) only appear in the catalogue via
+    # imported drafts, and registry/drafts*/ is gitignored — a fresh clone has
+    # none of them. Inject one so this invariant is checked on every checkout
+    # instead of only on a working tree that happens to carry generated data.
+    import dataclasses
+
+    base = next(r for r in registry if not r.is_reference)
+    fixture = dataclasses.replace(base, id="fixture-desktop",
+                                  name="Fixture Desktop Tool",
+                                  runs_on=["desktop"], repo="vesahc/mpcpm")
+    registry._recipes[fixture.id] = fixture
+
     app = server.App(registry, card, github=FakeGitHub({}))
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))
     port = httpd.server_address[1]
@@ -742,7 +755,9 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert all("latest" in t for t in tools)
         # Drafts without a watch page stay out of the dashboard; watched ones show.
         assert all(r["verified"] or r["installed"] or r["watch"] for r in state["rows"])
-        assert any(r["id"] == "ember-8" for r in state["rows"])
+        # A row may only describe something the catalogue knows about (drafts are
+        # generated and gitignored, so this must not name a specific one).
+        assert all(r["id"] in {c["id"] for c in state["catalogue"]} for r in state["rows"])
         # The page compares these strings, so they must be the bare values.
         assert {r["state"] for r in state["rows"]} <= {
             "current", "update", "new", "held", "review", "unknown", "error"}
