@@ -3,6 +3,23 @@
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`; this tool is
 pre-1.0, so minor versions may change behaviour.
 
+## [Unreleased]
+
+### Added
+
+- **Hardware evidence on the card view.** A `tested:` report for the firmware the
+  card is on now shows under the row, with who reported it and a link to where
+  they said so — kept quieter than the row and separate from `verified`, which is
+  about our install steps.
+- **README:** a screenshot of the Card view on a real card, and a "Why this
+  exists" that says what the tool is actually for — tracking what is on your card
+  and when it moves, with installing as the consequence.
+
+### Changed
+
+- **Melodee 0.13.1 and SampQOL OS 0.5.1 recorded as seen booting from SampleBoot
+  on a 1.4.0.8 card** (`vesahc`), alongside the existing third-party reports.
+
 ## [0.2.0] — 2026-12-06
 
 The card view became a set of subcategories, and moving a card between stock
