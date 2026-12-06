@@ -457,6 +457,41 @@ def test_card_and_registry_flags_work_on_either_side_of_the_subcommand():
     assert parser.parse_args(["check"]).card is None
 
 
+def test_plan_on_a_bare_card_asks_for_one_menu_instead_of_pairwise_clashes(
+        tmp_path, card, monkeypatch, capsys):
+    """A bare card made every system look like it collided with both menus."""
+    from pathlib import Path
+
+    from mpcpm import cli
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    fake = FakeGitHub({r.repo: "1.0.0" for r in registry if r.repo})
+    fake.pick_asset = lambda release, pattern: type(
+        "Asset", (), {"name": "pkg.zip", "size": 1_000_000})()
+    fake.published_sha256 = lambda release, pattern, asset: None
+    monkeypatch.setattr(cli, "GitHub", lambda *a, **k: fake)
+
+    # No --only: plan "everything", which is the case that used to print a clash
+    # line per pair.
+    assert cli.main(["--card", str(card.root), "plan"]) == 0
+    out = capsys.readouterr().out
+    assert "want the card root" in out
+    assert "--only sampleboot" in out
+    assert "clash:" not in out
+
+    # With a menu installed the claim sets are nested, so the real clash is the
+    # second menu wanting the same root — that one must still be reported.
+    (card.root / "autorun").mkdir(exist_ok=True)
+    state = card.state()
+    state["installed"]["sampleboot"] = {
+        "version": "1.0.6", "sha256": "x", "files": ["autorun/x"],
+        "installed_at": 0, "source_url": "", "claims": ["autorun"]}
+    card.save_state(state)
+    assert cli.main(["--card", str(card.root), "plan", "--only", "mpselector"]) == 0
+    err = capsys.readouterr().out
+    assert "clash:" in err and "autorun" in err
+
+
 def test_a_reference_recipe_is_identified_but_never_installed(tmp_path, card):
     """A reference entry identifies something and is never installed. The JJOS
     family was modelled this way before it was dropped; the guard stays tested so

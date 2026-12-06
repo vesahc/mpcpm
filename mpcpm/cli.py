@@ -185,7 +185,33 @@ def cmd_plan(args) -> int:
     github = GitHub()
     rows = resolve.evaluate_all(registry, card, github)
     selected = _select(rows, args.only)
-    for problem in resolve.conflicts(rows, card, {r.recipe.id for r in selected}):
+
+    # On a bare card every system appears to collide with every menu, because a
+    # standalone system only nests once a menu owns the root. Seven "clash" lines
+    # for a normal first run is noise; the real constraint is "pick a menu first".
+    # Once a menu is installed the claims are already nested, so the pairwise
+    # check is accurate and is left alone.
+    launcher = card.detect_launcher()
+    root_owners = [r.recipe for r in selected
+                   if any(p in ("autorun", "autorun.sh")
+                          for p in r.recipe.claims_for(launcher))]
+    if launcher is None and len(root_owners) > 1:
+        menus = sorted(rec.name for rec in root_owners if rec.kind == "launcher")
+        others = sorted(rec.name for rec in root_owners if rec.kind != "launcher")
+        # SampleBoot wins the suggestion: it falls back to stock if a system fails.
+        suggest = next((rec.id for rec in root_owners if rec.id == "sampleboot"),
+                       next((rec.id for rec in root_owners if rec.kind == "launcher"),
+                            root_owners[0].id))
+        print(c(f"  {len(root_owners)} of these want the card root — a boot menu owns it,"
+                f" everything else nests under it", RED))
+        if menus:
+            print(c(f"  menus: {', '.join(menus)}  ·  standalone: {', '.join(others) or 'none'}", DIM))
+        print(c(f"  install one first: mpcpm sync --card {card.root} --only {suggest}", DIM))
+        problems = [p for p in resolve.conflicts(rows, card, {r.recipe.id for r in selected})
+                    if "'autorun'" not in p and "'autorun.sh'" not in p]
+    else:
+        problems = resolve.conflicts(rows, card, {r.recipe.id for r in selected})
+    for problem in problems:
         print(c(f"  clash: {problem}", RED))
     if not selected:
         print("  nothing to do")
@@ -261,7 +287,14 @@ def cmd_sync(args) -> int:
 
     if not args.yes and not args.dry_run:
         names = ", ".join(r.recipe.name for r in selected)
-        if input(f"  install {names} to {card.root}? [y/N] ").strip().lower() not in ("y", "yes"):
+        try:
+            answer = input(f"  install {names} to {card.root}? [y/N] ")
+        except EOFError:
+            # Piped or scripted with no tty: silence is not consent, and a
+            # traceback is not an answer.
+            print(c("  no answer and no --yes — nothing was installed", DIM))
+            return 1
+        if answer.strip().lower() not in ("y", "yes"):
             print("  cancelled")
             return 1
 
