@@ -108,13 +108,15 @@ def evaluate(recipe: Recipe, card: Card, github, firmware: str | None = None) ->
     the gate is asked about the one you are considering. Nothing is written, which
     is the whole point — a downgrade should be a look before it is a flash.
     """
-    row = _evaluate(recipe, card, github, firmware or card.firmware)
+    preview = firmware is not None
+    row = _evaluate(recipe, card, github, firmware or card.firmware, preview=preview)
     entry = card.installed.get(recipe.id) or {}
     row.checksum = entry.get("checksum_source")
     return row
 
 
-def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None) -> Row:
+def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
+              preview: bool = False) -> Row:
     installed = card.installed.get(recipe.id)
     installed_version = installed["version"] if installed else None
 
@@ -172,7 +174,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None) -> Row:
 
     # 2. Firmware gate — the whole point. Gated on the release that would be
     # installed, because support can arrive mid-series (Melodee 0.8.0+ for 1.4.0.8).
-    ok, why = recipe.check_firmware(firmware, latest)
+    ok, why = recipe.check_firmware(firmware, latest, on_card=not preview)
     if not ok:
         row.state = State.HELD
         row.reason = why

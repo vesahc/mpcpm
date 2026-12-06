@@ -1611,6 +1611,11 @@ def test_a_preview_answers_for_a_firmware_the_card_is_not_on(tmp_path, card):
     allowed = resolve.evaluate(registry.get("thing"), card, _OneRelease(), "1.3.0.12")
     assert allowed.state == resolve.NEW
 
+    # A preview must not report the firmware it was asked about as the card's.
+    other = resolve.evaluate(registry.get("thing"), card, _OneRelease(), "1.4.0.8")
+    assert other.state == resolve.HELD
+    assert "asked about 1.4.0.8" in other.reason and "card is on" not in other.reason
+
     # The preview is read-only: the card still records 1.4.0.8 afterwards.
     assert card.firmware == "1.4.0.8"
 

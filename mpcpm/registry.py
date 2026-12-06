@@ -156,13 +156,21 @@ class Recipe:
         return next((r for r in self.firmware if r.version == firmware), None)
 
     def check_firmware(self, firmware: str | None,
-                       release_version: str | None = None) -> tuple[bool, str]:
+                       release_version: str | None = None,
+                       on_card: bool = True) -> tuple[bool, str]:
+        """Does this build run on `firmware`?
+
+        `on_card=False` is the read-only preview (`--firmware`): the firmware
+        being asked about is not the one the card records, and a refusal must not
+        report it as if it were.
+        """
         if firmware is None:
             return False, "card firmware unknown — run 'mpcpm card init --firmware X'"
         req = self.requirement_for(firmware)
         if req is None:
             allowed = ", ".join(str(r) for r in self.firmware) or "nothing"
-            return False, f"built for {allowed}; card is on {firmware}"
+            where = f"card is on {firmware}" if on_card else f"asked about {firmware}"
+            return False, f"built for {allowed}; {where}"
         if req.min_release and release_version and compare_versions(
                 release_version, req.min_release) < 0:
             return False, (f"needs {self.id} {req.min_release}+ on firmware {firmware};"
