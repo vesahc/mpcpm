@@ -94,6 +94,9 @@
            padding:16px 2px 6px; border-bottom:1px solid var(--line); }
   .row.cat { grid-template-columns: 1fr 150px; }
   .empty { color:var(--dim); padding:22px 2px; font-size:13px; }
+  .morebar { display:flex; gap:10px; align-items:center; padding:12px 0 4px;
+             border-top:1px solid var(--line); margin-top:6px; }
+  .morebar[hidden] { display:none; }
   #log { margin-top:18px; font-size:12.5px; white-space:pre-wrap; color:var(--dim); }
   #log .err { color:var(--err); } #log .ok { color:var(--ok); }
   footer { margin-top:22px; color:var(--dim); font-size:12px; }
@@ -127,7 +130,7 @@
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> on my SD card</label>
-    <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
+    <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="instonly"> installed</label>
     <select id="sort">
       <option value="stars">sort: most starred</option>
@@ -149,6 +152,19 @@
   </div>
 
   <div id="rows"></div>
+  <div class="morebar" id="morebar" hidden>
+    <span class="sub" id="moresummary"></span>
+    <button id="moreall">Show all</button>
+    <span class="spacer"></span>
+    <label class="sub" for="limit">show</label>
+    <select id="limit">
+      <option value="10">10</option>
+      <option value="25">25</option>
+      <option value="50">50</option>
+      <option value="100">100</option>
+      <option value="0">all</option>
+    </select>
+  </div>
   <div id="log"></div>
   <footer id="foot"></footer>
 </div>
@@ -158,12 +174,13 @@ let state = null;
 let busy = false;
 let toolUpdates = {};
 const picked = new Set();   // provisioning mode: what is ticked
+let shownRows = [];         // what is actually on screen, after filters and the limit
 const SAVED_UI = (() => {
   try { return JSON.parse(localStorage.getItem("mpcpm-ui") || "{}"); } catch (e) { return {}; }
 })();
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
-    cardOnly: false, installedOnly: false, dismissedLauncher: false, q: "" },
+    cardOnly: false, installedOnly: false, dismissedLauncher: false, q: "", limit: 50 },
   SAVED_UI);
 function saveUi() {
   try { localStorage.setItem("mpcpm-ui", JSON.stringify(ui)); } catch (e) {}
@@ -181,7 +198,7 @@ const KIND_ORDER = ["os", "launcher", "mod", "plugin", "game", "tool", "dev", "g
 const KIND_RANK = Object.fromEntries(KIND_ORDER.map((k, i) => [k, i]));
 const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
                      launcher: "Menu", tool: "Tool", dev: "Dev", guide: "Guide" };
-const WHERE = { desktop: "on your computer", browser: "in a browser", docs: "docs",
+const WHERE = { desktop: "on a computer", browser: "in a browser", docs: "docs",
                 other: "elsewhere" };
 
 function el(tag, cls, text) {
@@ -203,6 +220,19 @@ function searchMode() {
   return (ui.q || "").trim().length > 0;
 }
 
+// Long lists get a page size, chosen at the bottom next to the count.
+function limitRows(rows) {
+  const limit = Number(ui.limit || 0);
+  const shown = limit > 0 ? rows.slice(0, limit) : rows;
+  const bar = document.getElementById("morebar");
+  bar.hidden = rows.length === 0;
+  document.getElementById("moresummary").textContent = rows.length > shown.length
+    ? `showing ${shown.length} of ${rows.length}`
+    : `${rows.length} item${rows.length === 1 ? "" : "s"}`;
+  document.getElementById("moreall").hidden = rows.length <= shown.length;
+  return shown;
+}
+
 // Search spans the whole Sample catalogue, not the tab you happen to be on, so it
 // merges card rows (which know install state) with catalogue-only entries.
 function searchRows() {
@@ -221,7 +251,8 @@ function searchRows() {
 }
 
 function renderSearch() {
-  const rows = searchRows();
+  const rows = limitRows(searchRows());
+  shownRows = rows;
   document.getElementById("legend").textContent =
     `Searching all ${(state.catalogue || []).length} MPC Sample projects — tabs and ` +
     `filters are ignored while searching.`;
@@ -392,7 +423,8 @@ function catalogueRows() {
 function renderCatalogue() {
   const box = document.getElementById("rows");
   box.textContent = "";
-  const rows = catalogueRows();
+  const rows = limitRows(catalogueRows());
+  shownRows = rows;
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
 
   let last = null;
@@ -534,7 +566,9 @@ function render() {
   if (ui.view === "catalogue") { renderCatalogue(); return; }
   renderLauncherBanner();
 
-  const rows = visibleRows();
+  const allRows = visibleRows();
+  const rows = limitRows(allRows);
+  shownRows = rows;
   const box = document.getElementById("rows");
   box.textContent = "";
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
@@ -626,7 +660,7 @@ function render() {
       : "Install";
     instBtn.title = "Installs the new items listed here; refused if they conflict";
     instBtn.disabled = busy || fresh.length === 0;
-    instBtn.onclick = () => sync(installable(visibleRows()).map(r => r.id), false);
+    instBtn.onclick = () => sync(installable(shownRows).map(r => r.id), false);
   }
 
   document.getElementById("dry").disabled = busy || (ready.length + fresh.length) === 0;
@@ -715,12 +749,11 @@ async function remove(id, name) {
 }
 
 document.getElementById("update").onclick = () => sync(
-  updatable(visibleRows()).map(r => r.id), false);
+  updatable(shownRows).map(r => r.id), false);
 document.getElementById("installall").onclick = () =>
-  sync(installable(visibleRows()).map(r => r.id), false);
+  sync(installable(shownRows).map(r => r.id), false);
 document.getElementById("dry").onclick = () => {
-  const rows = visibleRows();
-  sync(updatable(rows).concat(installable(rows)).map(r => r.id), true);
+  sync(updatable(shownRows).concat(installable(shownRows)).map(r => r.id), true);
 };
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; saveUi(); render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
@@ -742,6 +775,14 @@ document.getElementById("cardonly").onchange = e => {
 };
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
+document.getElementById("limit").onchange = e => {
+  ui.limit = Number(e.target.value); saveUi(); render();
+};
+document.getElementById("moreall").onclick = () => {
+  ui.limit = 0;
+  document.getElementById("limit").value = "0";
+  saveUi(); render();
+};
 
 // Search behaves like a search field: "/" focuses it, Esc clears it.
 document.addEventListener("keydown", e => {
@@ -800,6 +841,7 @@ document.getElementById("sort").value = ui.sort;
 document.getElementById("stockonly").checked = ui.stockOnly;
 document.getElementById("instonly").checked = ui.installedOnly && ui.view === "card";
 document.getElementById("q").value = ui.q || "";
+document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";
 document.getElementById("deskonly").checked = ui.deskOnly && ui.view === "catalogue";
 document.querySelectorAll("#viewswitch button").forEach(
