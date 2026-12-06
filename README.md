@@ -1,13 +1,15 @@
 # mpcpm
 
-**MPC package manager** — a package manager for Akai MPC Sample SD cards.
+**MPC package manager** — know what is on your Akai MPC Sample card, and when it
+moves.
 
 Current version: **0.2.0** — see [CHANGELOG.md](CHANGELOG.md) for what changed.
 
-Custom systems for the MPC Sample — boot menus, alternative OSes, mods — are all
-just files on a microSD card. Nothing is flashed, so "updating" is copying new
-files into the right place, keeping user data intact, and not installing a build
-made for a different stock firmware. That is a package manager's job.
+Custom systems for the MPC Sample — boot menus, alternative OSes, plugins and
+mods — are all just files on a microSD card, so they go stale silently: nothing
+tells you that a project you installed in October shipped a release, and nothing
+tells you whether that release runs on the stock firmware you are on. Tracking
+what you have is the job here; installing is how it acts on what it finds.
 
 ```
 $ mpcpm check
@@ -28,10 +30,22 @@ $ mpcpm check
 
 ## Why this exists
 
-Existing firmware trackers tell you a project shipped a release. They do not know
-that the release is a 1.3.0.12 build you cannot run, or that it wants the same
-`autorun.sh` your launcher already owns. Every awkward answer in this scene is a
-dependency question in disguise:
+**Keeping a card current is the problem.** There are hundreds of mods for the MPC
+Sample, and the tracking sites that catalogue them are good at discovery: finding
+what exists. None of them know what is on *your* card, so none of them can tell
+you that the plugin you installed in October has a new build, that the new build
+wants a stock firmware you are not on, or that installing it would take the boot
+slot the menu is using. The boot menus have the mirror problem: SampleBoot and MP
+Selector are very good at *running* what is on the card, and have nothing to say
+about managing it.
+
+So the tracking is the point and the install is the consequence. The catalogue is
+the tracking-site data in one list, and every row carries the state it has on
+*your* card rather than in general: installed, current, update available, held
+because the firmware refuses it, parked. "Nothing to update" is a real answer, not
+a blank toolbar.
+
+Every one of those states turns out to be a dependency question in disguise:
 
 - **Firmware gate, with a floor.** Not just "does this support 1.4.0.8" but "does
   *this release* support 1.4.0.8". Melodee runs on 1.4.0.8 from 0.8.0, SampQOL
@@ -264,6 +278,11 @@ build publishes a version for the card's firmware.
 `mpcpm serve --card /Volumes/SAMPLER64` opens a dashboard on `127.0.0.1:8765`:
 card identity, stock-firmware freshness, and the firmware the card is declared
 to be running.
+
+![The Card view on a real card](docs/card-view.png)
+
+Two systems installed and current, one boot menu available to install, and the
+toolbar saying "Nothing to update" because that is the true answer.
 
 The **Card** tab is four subcategories, in order:
 

@@ -29,6 +29,12 @@ tested:
     firmware: '1.3.0.12'
     note: '0.1.0 – 0.11.0 start from the menu (tested on the menu author''s MPC)'
     url: 'https://github.com/pxcm/SampleBoot#works-with'
+  # The page shows the first report that matches the card's firmware, so order
+  # these strongest-first: someone watching this release boot beats a menu's table.
+  - by: 'vesahc, on a 1.4.0.8 card'
+    firmware: '1.4.0.8'
+    note: '0.13.1 boots from SampleBoot on a real MPC Sample'
+    url: 'https://github.com/vesahc/mpcpm'
   - by: 'SampleBoot 1.0.5, fabiomorena''s MPC'
     firmware: '1.4.0.8'
     note: '0.10.4 starts from the menu on a real unit'

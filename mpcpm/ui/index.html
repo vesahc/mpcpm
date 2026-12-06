@@ -1223,6 +1223,24 @@ function render() {
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
     }
+    // Hardware evidence for the firmware this card is on — who saw it, where they
+    // said so. A report is not our verification, so it stays quieter than the row
+    // and names its source.
+    const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || ""));
+    if (seen) {
+      const note = el("div", "meta tested",
+        "reported working on " + seen.firmware + " — " + (seen.by || "a third party"));
+      if (seen.note) note.title = seen.note;
+      if (seen.url) {
+        const src = el("a", "out", "↗");
+        src.href = seen.url;
+        src.target = "_blank";
+        src.rel = "noreferrer";
+        src.title = "where this report comes from";
+        note.append(src);
+      }
+      left.append(note);
+    }
     if (r.installed && r.device_action) {
       left.append(el("div", "meta why", "on the MPC: " + r.device_action));
     }
