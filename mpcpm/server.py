@@ -81,6 +81,7 @@ class App:
                 "pushed": r.pushed,
                 "released": r.released,
                 "claims": sorted(r.recipe.claims_for(self.card.detect_launcher())),
+                "tags": r.recipe.tags,
                 "device_action": r.recipe.device_action,
             } for r in visible],
         }
@@ -115,6 +116,7 @@ class App:
                 "paid": recipe.paid,
                 "stock": "stock" in {h.lower() for h in recipe.hosts},
                 "hosts": recipe.hosts,
+                "tags": recipe.tags,
                 "firmware": [str(f) for f in recipe.firmware],
                 "target": target,
                 "homepage": recipe.homepage or "",

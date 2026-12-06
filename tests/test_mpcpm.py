@@ -359,6 +359,17 @@ def test_catalogue_entry_becomes_a_draft_with_no_install_steps():
     assert doc["requires"]["firmware"] == [{"version": "1.4.0.8", "min": "0.2.0"}]
 
 
+def test_topic_tags_are_parsed_and_carried(tmp_path):
+    from mpcpm.catalog import Entry, to_recipe
+
+    recipe = write_recipe(tmp_path, extra="tags: [synth, sequencer]\n")
+    assert recipe.tags == ["synth", "sequencer"]
+
+    doc = to_recipe(Entry(id="y", name="Y", kind="plugin", repo="a/b",
+                          tags=["drum-machine", "effect"]))
+    assert doc["tags"] == ["drum-machine", "effect"]
+
+
 def test_draft_recipes_load_but_refuse_to_install(tmp_path, card):
     from mpcpm.catalog import Entry, to_recipe
     import yaml as _yaml

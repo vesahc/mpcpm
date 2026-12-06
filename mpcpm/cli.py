@@ -694,9 +694,22 @@ def cmd_recipes(args) -> int:
             continue
         if args.stock and "stock" not in {h.lower() for h in r.hosts}:
             continue
+        if args.tag and args.tag.lower() not in {t.lower() for t in r.tags}:
+            continue
         if args.desktop and "device" in r.runs_on:
             continue
         keep.append(r)
+
+    if args.tags:
+        counts: dict[str, int] = {}
+        for r in keep:
+            for t in r.tags:
+                counts[t] = counts.get(t, 0) + 1
+        for tag, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+            print(f"  {tag.ljust(22)} {n}")
+        print(c(f"\n  {len(counts)} tags across {len(keep)} recipes — "
+                f"'mpcpm recipes --tag <tag>'", DIM))
+        return 0
 
     stats = _cached_stats()
     if args.fetch_stats:
@@ -793,6 +806,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--desktop", action="store_true",
                    help="only things that run on a computer, not the card")
     s.add_argument("--sort", choices=["name", "stars", "recent"], default="name")
+    s.add_argument("--tag", help="only recipes carrying this topic tag")
+    s.add_argument("--tags", action="store_true", help="list the tags in use, with counts")
     s.add_argument("--fetch-stats", action="store_true",
                    help="refresh GitHub stars/last-push for the shown recipes")
     s.set_defaults(func=cmd_recipes)

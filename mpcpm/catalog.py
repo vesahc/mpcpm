@@ -144,6 +144,8 @@ def to_recipe(entry: Entry) -> dict:
     }
     if entry.hosts:
         doc["hosts"] = entry.hosts
+    if entry.tags:
+        doc["tags"] = entry.tags
     if entry.price:
         doc["price"] = entry.price
     if entry.watch:

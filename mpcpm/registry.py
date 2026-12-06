@@ -98,6 +98,9 @@ class Recipe:
     # What it runs *inside*, not what it runs on: a CLAP plug-in needs Melodee,
     # a Knob FX needs the stock app, an OS needs nothing but the card.
     hosts: list[str] = field(default_factory=list)
+    # Topics from the catalogue (synth, sequencer, drum-machine…), not a taxonomy
+    # this tool invents.
+    tags: list[str] = field(default_factory=list)
     # Which hardware family. JJOS-era MPCs are a different family entirely.
     devices: list[str] = field(default_factory=lambda: ["mpc-sample"])
     runs_on: list[str] = field(default_factory=lambda: ["device"])
@@ -253,6 +256,7 @@ class Recipe:
             notes=raw.get("notes"),
             path=path,
             hosts=[str(h) for h in raw.get("hosts") or []],
+            tags=[str(t) for t in raw.get("tags") or []],
             devices=([str(raw["device"])] if isinstance(raw.get("device"), str)
                      else [str(d) for d in raw.get("device") or ["mpc-sample"]]),
             runs_on=[str(r) for r in raw.get("runs_on") or ["device"]],

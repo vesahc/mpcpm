@@ -42,6 +42,9 @@
                   padding-left: 10px; margin: 4px 0; }
   .row.required .tag.req { color: var(--accent); font-weight: 600; }
   .name .pick { margin-right:8px; accent-color: var(--accent); vertical-align:-2px; }
+  .tag.topic { opacity:.7; }
+  input.q { font:inherit; font-size:12.5px; padding:5px 9px; border-radius:7px; width:180px;
+            border:1px solid var(--line); background:var(--card); color:var(--fg); }
   .banner { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap;
             border:1px solid var(--warn); border-radius:9px; padding:13px 15px;
             margin:16px 0 4px; background:color-mix(in srgb, var(--warn) 7%, transparent); }
@@ -120,6 +123,7 @@
     <button id="installall" disabled>Install</button>
     <button id="dry">Dry run</button>
     <button id="checktools">Check tools</button>
+    <input class="q" id="q" placeholder="filter name or tag"> 
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
@@ -158,7 +162,7 @@ const SAVED_UI = (() => {
 })();
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
-    installedOnly: false, dismissedLauncher: false },
+    installedOnly: false, dismissedLauncher: false, q: "" },
   SAVED_UI);
 function saveUi() {
   try { localStorage.setItem("mpcpm-ui", JSON.stringify(ui)); } catch (e) {}
@@ -185,11 +189,19 @@ function el(tag, cls, text) {
   return n;
 }
 
+function matchesQuery(r) {
+  const q = (ui.q || "").trim().toLowerCase();
+  if (!q) return true;
+  const hay = [r.name || "", (r.summary || ""), (r.tags || []).join(" ")].join(" ").toLowerCase();
+  return hay.includes(q);
+}
+
 function visibleRows() {
   let rows = state.rows.slice();
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.installedOnly) rows = rows.filter(r => r.installed);
+  rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
     rows.sort((a, b) => (b.released || b.pushed || "").localeCompare(a.released || a.pushed || ""));
@@ -290,6 +302,7 @@ function catalogueRows() {
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
+  rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
     rows.sort((a, b) => (b.released || b.pushed || "").localeCompare(a.released || a.pushed || ""));
@@ -329,6 +342,7 @@ function renderCatalogue() {
       name.append(document.createTextNode(label));
     }
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
+    (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
     if (r.target && r.target !== "card") {
       name.append(el("span", "tag", WHERE[r.target] || r.target));
     }
@@ -467,6 +481,7 @@ function render() {
     name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
     if (required) name.append(el("span", "tag req", "boot menu · required"));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
+    (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     left.append(name, el("div", "meta", r.reason || ""));
 
@@ -628,6 +643,7 @@ document.getElementById("sort").onchange = e => { ui.sort = e.target.value; save
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("deskonly").onchange = e => { ui.deskOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
+document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
 document.getElementById("checktools").onclick = async () => {
   const btn = document.getElementById("checktools");
   btn.disabled = true; btn.textContent = "Checking…";
@@ -669,6 +685,7 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
 document.getElementById("sort").value = ui.sort;
 document.getElementById("stockonly").checked = ui.stockOnly;
 document.getElementById("instonly").checked = ui.installedOnly && ui.view === "card";
+document.getElementById("q").value = ui.q || "";
 document.querySelectorAll("#viewswitch button").forEach(
   x => x.classList.toggle("on", x.dataset.view === ui.view));
 
