@@ -1096,6 +1096,12 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert state["catalogue"] and all(r["kind"] for r in state["catalogue"])
         assert "trash" in state and "items" in state["trash"]
         assert all("released" in r for r in state["rows"])
+        # The page logs this line at boot: it is how a "why is that banner
+        # showing" question gets answered with data.
+        assert state["build"]["registry"] and state["build"]["recipes"] >= 1
+        assert isinstance(state["build"]["drafts"], bool)
+        # A catalogue row has to say whether it is on this card or only installable.
+        assert all("installed" in c for c in state["catalogue"])
         # Every row carries where it came from; the page links the name to it.
         assert all("repo_url" in r and "homepage" in r for r in state["rows"])
         assert any(r["repo_url"] for r in state["rows"])

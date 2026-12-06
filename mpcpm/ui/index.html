@@ -145,11 +145,12 @@
     <button class="primary" id="update" disabled>Update</button>
     <button id="installall" class="cta" disabled>Install</button>
     <button id="dry">Dry run</button>
-    <button id="checktools" title="Checks the desktop and browser apps in the Catalogue
-          for newer releases. Nothing on the SD card is touched.">Check computer tools</button>
+    <button id="checktools" title="Checks every app in the Catalogue for a newer release —
+          card packages and computer tools alike. Nothing is written to the card.">Check app updates</button>
     <button id="reimport" class="quiet"
-            title="Re-fetch the community catalogue and refresh the draft recipes
-          (needs network). Verified recipes are never overwritten.">Re-import catalogue</button>
+            title="Re-fetch the community catalogue and refresh the draft recipes (needs
+          network). Verified recipes, their install steps and any classified
+          layout are kept.">Refresh catalogue</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
@@ -500,7 +501,11 @@ function renderCatalogue() {
     // A recognised archive shape is a fact about the file list, not a promise:
     // it names where the files go and nothing more.
     if (r.layout) name.append(el("span", "tag", "layout: " + r.layout));
-    left.append(name, el("div", "meta", r.summary || ""));
+    const why = r.verified ? ""
+      : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
+                  : "no install steps yet: the archive layout is unrecognised");
+    left.append(name, el("div", "meta", r.summary || ""),
+                why ? el("div", "meta why", why) : "");
 
     const right = el("div", "ver");
     if (r.staged) {
@@ -519,10 +524,13 @@ function renderCatalogue() {
       right.textContent = "stock app · per maker";
     } else if (r.hosts && r.hosts.length) {
       right.textContent = "needs " + r.hosts.join(", ");
+    } else if (r.target === "card" && r.installed) {
+      right.textContent = `installed ${r.installed} on the card`;
     } else {
       // Target, not state: this row is not installed, and "on your SD card" read
       // as if it were.
-      right.textContent = "installs to the card";
+      right.textContent = r.target === "card" ? "installs to the card"
+                                              : "not on the card";
     }
     row.append(left, right);
     box.append(row);
@@ -836,6 +844,13 @@ function render() {
 async function refresh() {
   const res = await fetch("/api/state");
   state = await res.json();
+  if (state.build && !loggedBuild) {
+    loggedBuild = true;
+    const b = state.build;
+    log(`mpcpm — registry ${b.registry} (${b.recipes} recipes, drafts ` +
+        `${b.drafts ? "present" : "absent"}), card ${b.card}, launcher ` +
+        `${b.launcher || "none"}`);
+  }
   if (state.error) { log(state.error, true); return; }
   render();
 }

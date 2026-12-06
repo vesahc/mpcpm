@@ -283,6 +283,12 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
             if old.get("notes") and old.get("install"):
                 doc["notes"] = (str(doc.get("notes") or "").rstrip()
                                 + "\n" + str(old["notes"]).rstrip())
+            # A classified layout and its proposal are work someone did; a
+            # catalogue refresh has no business deleting them.
+            if old.get("layout"):
+                doc["layout"] = old["layout"]
+            if old.get("proposed"):
+                doc["proposed"] = old["proposed"]
         target.write_text(yaml.safe_dump(doc, sort_keys=False,
                                          width=100, allow_unicode=True))
         written.append(entry.id)
