@@ -109,6 +109,7 @@
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="deskonly"> on my computer</label>
+    <label class="check"><input type="checkbox" id="instonly"> installed</label>
     <select id="sort">
       <option value="stars">sort: most starred</option>
       <option value="released">sort: newest update</option>
@@ -132,7 +133,8 @@ const SAVED_UI = (() => {
   try { return JSON.parse(localStorage.getItem("mpcpm-ui") || "{}"); } catch (e) { return {}; }
 })();
 const ui = Object.assign(
-  { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false },
+  { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
+    installedOnly: false },
   SAVED_UI);
 function saveUi() {
   try { localStorage.setItem("mpcpm-ui", JSON.stringify(ui)); } catch (e) {}
@@ -163,6 +165,7 @@ function visibleRows() {
   let rows = state.rows.slice();
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
+  if (ui.installedOnly) rows = rows.filter(r => r.installed);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
     rows.sort((a, b) => (b.released || b.pushed || "").localeCompare(a.released || a.pushed || ""));
@@ -209,6 +212,9 @@ function renderTabs() {
   const desk = document.getElementById("deskonly");
   desk.disabled = ui.view !== "catalogue";
   if (desk.disabled) desk.checked = false;
+  const inst = document.getElementById("instonly");
+  inst.disabled = ui.view !== "card";
+  if (inst.disabled) inst.checked = false;
 }
 
 function catalogueRows() {
@@ -370,8 +376,12 @@ function render() {
   });
 
   const ready = actionable(rows);
+  const narrowed = ui.kind !== "all" || ui.stockOnly || ui.installedOnly;
   const btn = document.getElementById("update");
-  btn.textContent = ready.length ? `Update ${ready.length}` : "Up to date";
+  btn.textContent = ready.length
+    ? (narrowed ? `Update ${ready.length} here` : `Update ${ready.length}`)
+    : "Up to date";
+  btn.title = "Installs every verified, firmware-matched item listed here";
   btn.disabled = busy || ready.length === 0;
   document.getElementById("dry").disabled = busy || ready.length === 0;
   document.getElementById("foot").textContent =
@@ -457,6 +467,7 @@ document.getElementById("dry").onclick = () => sync(
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; saveUi(); render(); };
 document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("deskonly").onchange = e => { ui.deskOnly = e.target.checked; saveUi(); render(); };
+document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("checktools").onclick = async () => {
   const btn = document.getElementById("checktools");
   btn.disabled = true; btn.textContent = "Checking…";
@@ -497,6 +508,7 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
 // Restore the controls from what was saved last time.
 document.getElementById("sort").value = ui.sort;
 document.getElementById("stockonly").checked = ui.stockOnly;
+document.getElementById("instonly").checked = ui.installedOnly && ui.view === "card";
 document.querySelectorAll("#viewswitch button").forEach(
   x => x.classList.toggle("on", x.dataset.view === ui.view));
 
