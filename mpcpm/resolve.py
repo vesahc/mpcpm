@@ -47,6 +47,10 @@ class Row:
     # release publishes one), "none" (it does not, so the bytes were accepted
     # unverified), or None for anything installed before this was recorded.
     checksum: str | None = None
+    # The firmware gate refused this build. For a launcher that is critical (no
+    # boot menu); for anything else it is a warning: the build will not start and
+    # the menu falls back to stock, which is a nuisance, not a broken card.
+    not_compatible: bool = False
 
     @property
     def actionable(self) -> bool:
@@ -172,6 +176,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None) -> Row:
     if not ok:
         row.state = State.HELD
         row.reason = why
+        row.not_compatible = True
         return row
 
     # 3. Host gate: a plug-in runs inside something, and that something has to be
