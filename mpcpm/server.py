@@ -132,6 +132,7 @@ class App:
         # recognised on the card is card content whether or not we have steps for it.
         visible = [r for r in rows
                    if r.recipe.verified or r.installed or r.state == resolve.FOUND]
+        adoptable_ids = {e.id for e in found if e.adoptable}
         # Parking is computed once and read twice: the banner batches it and each
         # row offers it, and a row that disagrees with the banner would park the
         # wrong thing. Nothing is written here.
@@ -190,11 +191,17 @@ class App:
                 "newer": r.latest if (r.installed and r.latest and _is_newer(r.latest, r.installed)) else None,
                 "parked": r.recipe.id in self.card.parked,
                 "not_compatible": r.not_compatible,
+                # What the recipe claims, so the row can name the firmware it wants
+                # instead of saying "not compatible" and leaving the reader to guess.
+                "firmware": [str(req) for req in r.recipe.firmware],
                 # A tombstone whose build this card refuses has nothing to offer.
                 "reinstallable": r.reinstallable,
                 # Adopted records were read off the card, not installed by us: the
                 # row can be forgotten without touching a file.
                 "adopted": bool((self.card.installed.get(r.recipe.id) or {}).get("found")),
+                # One click records this one; a handful is the same call with more
+                # ids, so the page can offer both without a second code path.
+                "adoptable": r.recipe.id in adoptable_ids,
                 "parkable": r.recipe.id in parkable,
                 "checksum": r.checksum,
                 "reason": r.reason,
@@ -531,10 +538,7 @@ class App:
                 return {"ok": False, "errors": ["not on this card: " + ", ".join(unknown)]}
             stamp = self.card.firmware
             if self.card.firmware_recorded is None and stamp:
-                if self.card.state().get("created"):
-                    self.card.set_firmware(stamp)
-                else:
-                    self.card.init(stamp)
+                self.card.record_firmware(stamp)
             done, refused, kept = [], [], {}
             for rid in ids:
                 entry = found[rid]
@@ -632,8 +636,12 @@ class App:
                 "file": entry.get("file"), "version": entry.get("version")}
 
     def set_firmware(self, firmware: str) -> dict:
-        self.card.set_firmware(firmware.strip())
-        return {"ok": True}
+        value = firmware.strip()
+        # The selector is the control that starts a card being managed, so it has to
+        # work on a card that has never been initialised. Refusing there made the
+        # dropdown look dead on exactly the card it matters most for.
+        self.card.record_firmware(value)
+        return {"ok": True, "firmware": value}
 
     # ---- parking -----------------------------------------------------
     def park_state(self) -> dict:

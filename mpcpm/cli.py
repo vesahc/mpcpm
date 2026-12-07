@@ -534,8 +534,13 @@ def cmd_card(args) -> int:
         print(c("  back up this card before installing: copy the whole card somewhere "
                 "safe first. .mpcpm/backup covers only the files mpcpm replaces.", DIM))
     elif args.action == "set-firmware":
-        card.set_firmware(args.firmware)
-        print(f"  firmware recorded as {args.firmware}")
+        value = args.firmware.strip()
+        fresh = not card.state().get("created")
+        card.record_firmware(value)
+        if fresh:
+            print(f"  initialised {card.root} (firmware {value})")
+        else:
+            print(f"  firmware recorded as {value}")
     else:
         state = card.state()
         registry = Registry.load(Path(args.registry) if args.registry else None)
@@ -565,10 +570,7 @@ def cmd_adopt(args) -> int:
     if not args.dry_run and card.firmware_recorded is None and stamp:
         # The card says what it is running and nobody has recorded it. Adopting is
         # the moment the card starts being managed, so record the firmware too.
-        if card.state().get("created"):
-            card.set_firmware(stamp)
-        else:
-            card.init(stamp)
+        card.record_firmware(stamp)
         print(f"  firmware {stamp} recorded (read from {stamp_source})")
     for rid in sorted(wanted):
         entry = by_id[rid]

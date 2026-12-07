@@ -25,7 +25,7 @@ summary: test
 source:
 {source}
 requires:
-  firmware: ["1.3.0.12"]
+  firmware: {firmware}
 {extra}
 {install}
 """
@@ -38,7 +38,7 @@ hosted:
 
 
 def write_recipe(root, id, name, kind="os", status="verified", steps=None,
-                 extra="", hosted=False, repo=None):
+                 extra="", hosted=False, repo=None, firmware='["1.3.0.12"]'):
     steps = steps if steps is not None else [
         "  - {mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}",
     ]
@@ -47,6 +47,7 @@ def write_recipe(root, id, name, kind="os", status="verified", steps=None,
     else:
         source = "  type: manual"
     text = RECIPE.format(id=id, name=name, kind=kind, status=status, source=source,
+                         firmware=firmware,
                          extra=(HOSTED.format() if hosted else "") + extra,
                          install=("install:\n" + "\n".join(steps)) if steps else "install: []")
     root.mkdir(parents=True, exist_ok=True)
@@ -344,6 +345,48 @@ class FakeGitHub:
 
     def repo_stats(self, repo):
         return {}
+
+
+def test_the_firmware_selector_works_on_a_card_that_was_never_initialised(tmp_path):
+    card = build_card(tmp_path, firmware=None)
+    assert card.firmware_recorded is None
+
+    card.record_firmware("1.4.0.8")
+
+    assert card.firmware == "1.4.0.8"
+    assert card.firmware_source == "recorded"
+    assert card.state().get("created")
+
+
+def test_recording_a_firmware_keeps_records_that_are_already_there(tmp_path):
+    """Not `init`: a state file someone wrote by hand must survive a new firmware."""
+    card = build_card(tmp_path)
+    state = card.state()
+    state["installed"]["thing"] = {"version": "1.0", "files": []}
+    card.save_state(state)  # no `created` key, as a hand-written file would be
+
+    card.record_firmware("1.4.0.8")
+
+    assert "thing" in card.installed
+    assert card.state().get("created")
+
+
+def test_a_found_build_is_not_labelled_incompatible_with_itself(tmp_path):
+    """The gate says what mpcpm would install; the package is already there."""
+    card = build_card(tmp_path)  # 1.3.0.12
+    root = tmp_path / "registry5"
+    write_recipe(root, "sampqol", "SampQOL OS", repo="a/b", hosted=True,
+                 extra='names: ["SampQOL"]\n', firmware='["1.4.0.8"]')
+    registry = Registry.load(root)
+
+    rows = resolve.evaluate_all(registry, card, FakeGitHub())
+    marked = recognise.mark(rows, recognise.scan(card, registry))
+
+    sampqol = next(r for r in marked if r.recipe.id == "sampqol")
+    assert sampqol.state == resolve.State.FOUND
+    assert sampqol.not_compatible is False
+    assert "the recipe claims 1.4.0.8" in sampqol.reason
+    assert "outside it" in sampqol.reason
 
 
 def test_a_tombstone_does_not_offer_a_reinstall_that_would_clash(tmp_path):
