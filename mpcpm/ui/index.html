@@ -682,13 +682,16 @@ function renderCatalogue() {
       p.title = "hidden from the boot menu; SampleBoot skips folders starting with _";
       name.append(p);
     }
-    // "Newer than what this card has" is the only update signal that matters here.
-    if (r.installed && r.newer && r.newer !== r.installed) {
+    // "Newer than what this card has" is the only update signal that matters here,
+    // and only when this card can actually take it: a 1.4 build is not an update
+    // for a 1.3 card, it is a different card.
+    const fits = fitsFirmware(r);
+    const haveVersion = r.installed || r.found_version;
+    if (fits && haveVersion && r.newer && r.newer !== haveVersion) {
       name.append(el("span", "tag paid", `update ${r.newer}`));
     }
     // Only a card install has a layout to get wrong. A desktop app is carried as
     // its own installer; a guide is a link.
-    const fits = fitsFirmware(r);
     const why = r.target !== "card" ? ""
       : !fits ? `not for ${state.card.firmware} - this build targets ${(r.firmware || []).join(", ")}`
       : r.verified ? ""
@@ -765,9 +768,38 @@ function renderCatalogue() {
       b.title = "Download the installer and keep it on this card";
       b.onclick = () => carry(r.id, r.name);
       right.append(b);
-    } else if (r.target === "card" && r.installed) {
-      const b = el("span", "badge ok", `installed ${r.installed}`);
-      b.title = "on this SD card";
+    } else if (r.target === "card" && r.recorded && fits && r.newer &&
+               r.newer !== r.installed) {
+      const b = el("button", "", "Update");
+      b.title = `downloads ${r.newer} and installs it over ${r.installed}`;
+      b.onclick = () => sync([r.id], false);
+      right.append(b, document.createTextNode(" "),
+                   el("span", "badge ok", `installed ${r.installed}`));
+    } else if (r.target === "card" && r.recorded) {
+      const b = el("span", "badge ok",
+                   `${r.adopted ? "adopted" : "installed"} ${r.installed}`);
+      b.title = r.adopted
+        ? "recorded from what is already on the card; the archive was never seen"
+        : "on this SD card";
+      right.append(b);
+    } else if (r.target === "card" && r.on_card && r.adoptable) {
+      // On the card, no record: Adopt is what makes an update possible at all.
+      const b = el("button", "", "Adopt");
+      b.title = `records the ${r.found_version || ""} already on the card so a newer ` +
+                `release can be tracked. No file is written`;
+      b.onclick = () => adoptMany([r.id]);
+      right.append(b, document.createTextNode(" "),
+                   el("span", "badge",
+                      r.found_version ? `on the card ${r.found_version}` : "on the card"));
+    } else if (r.target === "card" && r.on_card) {
+      const b = el("span", "badge",
+                   r.found_version ? `on the card ${r.found_version}` : "on the card");
+      b.title = "recognised, but there are no install steps to track it against";
+      right.append(b);
+    } else if (r.target === "card" && r.verified && fits) {
+      const b = el("button", "", "Install");
+      b.title = `downloads and installs ${r.latest || "the latest release"} to this card`;
+      b.onclick = () => sync([r.id], false);
       right.append(b);
     } else if (r.stock) {
       right.append(el("span", "badge", "stock app · per maker"));
