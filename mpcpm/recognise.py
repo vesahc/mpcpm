@@ -346,8 +346,8 @@ def mark(rows: list, found: list[Found]) -> list:
         if entry.version and row.latest and compare_versions(row.latest, entry.version) > 0:
             newer = f", latest {row.latest}"
         if entry.adoptable:
-            row.reason = (f"on the card ({seen}{newer}) - "
-                          f"'mpcpm adopt {entry.recipe.id}'{claim}")
+            row.reason = f"on the card ({seen}{newer}){claim}"
+            row.hint = f"mpcpm adopt {entry.recipe.id}"
         else:
             row.reason = f"on the card ({seen}); {entry.reason}{claim}"
     return rows
