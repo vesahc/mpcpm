@@ -43,6 +43,14 @@ notes: >-
   At the card root it claims autorun.sh and autorun/, so it is an alternative to
   a launcher rather than an addition. Under a launcher it lives in that
   launcher's folder, which is why its own in-app updater stops working there.
+  Not hosted under MP Selector by a plain folder copy: MP Selector has a dedicated
+  adapter for Melodee, and it is not just a copy. The adapter writes name and
+  SHA256SUMS (a folder named melodee without one shows as unverified and does not
+  open), and it patches the last line of Melodee's own restore-stock.sh from
+  `systemctl start ac50.service` to `exit 0`, because under a launcher Melodee must
+  not start the Akai app on its way out or Cover Flow never comes back. Not tried
+  from Cover Flow on this card yet. The Add Firmware page or the importer does that
+  shape properly until it is modelled here.
 hosted:
   mpselector:
     base: 'firmware/{id}'
