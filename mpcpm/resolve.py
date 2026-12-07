@@ -59,6 +59,9 @@ class Row:
     # release there is nothing to reinstate, so the row says why instead of offering
     # a button that answers "nothing to do".
     reinstallable: bool = True
+    # The command that does what this row needs, for the CLI. The page has the
+    # button, so it must not be pasted into the row's own sentence.
+    hint: str = ""
 
     @property
     def actionable(self) -> bool:
