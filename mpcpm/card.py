@@ -100,6 +100,22 @@ class Card:
         self.save_state(state)
         return state
 
+    def record_firmware(self, firmware: str) -> dict:
+        """Set the stock firmware, creating the state file if this card has none.
+
+        The firmware selector is what starts a card being managed, so it has to work
+        on a card mpcpm has never touched. This is deliberately not `init`, which
+        resets `installed`: a state file someone edited should keep its contents.
+        """
+        state = self.state()
+        state["firmware"] = firmware.strip()
+        state.setdefault("installed", {})
+        if not state.get("created"):
+            state["created"] = time.time()
+            state["generator"] = f"mpcpm {__version__}"
+        self.save_state(state)
+        return state
+
     @property
     def firmware_recorded(self) -> str | None:
         """What `card init --firmware` declared. None until someone says so."""
