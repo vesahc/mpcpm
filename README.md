@@ -101,12 +101,16 @@ warning on its own row and its own **Park** button. Only a boot *menu* that cann
 start is treated as critical, because that is the one thing that leaves the card
 with nothing to boot.
 
-The **Catalogue** tab is everything the registry knows, with per-row Install,
-Carry, or Open depending on where the thing runs, and the community import as a
-background job with live counts. **Check app updates** sweeps the tool repos in
-parallel. Beside the firmware dropdown, a small picker and **Submit** open the right
-GitHub form: hardware evidence (with the paste-ready block from `mpcpm report`), a
-package request, or an issue.
+The **Catalogue** tab is everything the registry knows, with a per-row action that
+fits the row: **Install** for something verified that is not on the card, **Update**
+when there is a record and a newer release this card can take, **Adopt** for
+something found on the card with no record, and a state badge otherwise. **Carry**
+and **Open** cover the things that do not go on a card. `hide what is on the card`
+narrows it to "what could I add", and the community import runs as a background job
+with live counts. **Check app updates** sweeps the tool repos in parallel. Beside the
+firmware dropdown, a small picker and **Submit** open the right GitHub form: hardware
+evidence (with the paste-ready block from `mpcpm report`), a package request, or an
+issue.
 
 The page is one static file plus a JSON API (`/api/state`, `/api/sync`,
 `/api/firmware`, `/api/remove`, `/api/restore`, `/api/park`, `/api/unpark`,
