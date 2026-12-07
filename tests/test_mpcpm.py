@@ -262,6 +262,13 @@ def test_remove_takes_what_the_installer_added_and_keeps_a_shared_file(tmp_path,
     assert back["restored"] == 2 and (card.root / "WaveGrid/app.bin").is_file()
 
 
+def test_a_recipe_with_no_firmware_claim_says_so_instead_of_built_for_nothing(tmp_path):
+    recipe = write_recipe(tmp_path, firmware="")
+    ok, why = recipe.check_firmware("1.4.0.8")
+    assert ok is False
+    assert "no stock firmware stated" in why and "1.4.0.8" in why
+
+
 def test_a_named_row_the_firmware_gate_held_needs_an_explicit_override():
     from types import SimpleNamespace
     from mpcpm.cli import firmware_override
