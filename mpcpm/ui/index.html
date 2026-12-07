@@ -400,9 +400,9 @@ function renderSearch() {
     const left = el("div");
     const name = el("div", "name");
     name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
+    if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
-    if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     left.append(name, el("div", "meta", r.reason || r.summary || ""));
 
     const ver = el("div", "ver");
@@ -1258,6 +1258,9 @@ function render() {
       out.title = "open " + href.replace(/^https?:\/\//, "");
       name.append(out);
     }
+    // The star count is about the project, not about this card, so it sits with the
+    // name and its link, ahead of the badges that describe the install.
+    if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     if (r.verified) name.append(el("span", "tag verified", "verified"));
     if (r.paid) name.append(el("span", "tag paid", "paid"));
     // Installed, but the author published no checksum for the bytes we kept.
@@ -1275,7 +1278,6 @@ function render() {
     if (required) name.append(el("span", "tag req", "boot menu · required"));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
-    if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     left.append(name, el("div", "meta", r.reason || ""));
     if (r.notes) left.lastChild.title = r.notes;
     if (softBlocked) {

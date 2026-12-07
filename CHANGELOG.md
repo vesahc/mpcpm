@@ -3,10 +3,30 @@
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`; this tool is
 pre-1.0, so minor versions may change behaviour.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-07
+
+MP Selector became the launcher to install on a 1.4.0.8 card, and nine packages that
+had never been tried on that stock firmware were tried on a real unit: seven run, two
+stop short for want of game data. The batch also turned up three ways a card's own
+records could contradict what is on it, all fixed here.
 
 ### Added
 
+- **MP Selector hosting, with the files it reads.** A hosted folder needs `name` and
+  `akai` before Cover Flow will open it, and a release copied in by hand carries
+  neither. ArpeggiGator 0.1.2.1 and MINIMOD 0.12.0 were then opened from Cover Flow
+  under MP Selector 1.3.1 on a 1.4.0.8 unit and both work, which is recorded as a
+  `tested:` entry on each recipe, credited to `vesahc`.
+- **Five recipes for the MP Selector copy-in class**: MPC 600 S 2.1A, MPC Furnace
+  1.0.0, MPC Cave Story 1.0.0, MPC TIC-80 1.0.0 and MPC Gen1Recomp 1.0.1. None of them
+  states a firmware in its own README, so what admits 1.4.0.8 is the card rather than
+  the docs, and the recipe says so.
+- **MPCTRACKER claims 1.4.0.8 as well as 1.3.0.12.** Upstream builds for 1.3 and
+  SampleBoot never checked 1.4, but 0.1.1 opened from Cover Flow on a 1.4 card, loaded
+  its demo song and played.
+- **`docs/known-issues.md`** for what was seen and is not fixed: Cave Story needs its
+  game data, Gen1Recomp needs the three ROMs, MINIMOD carries an unexplained freeze at
+  Off, and MP Selector opened a folder that had no `name` or `akai` at all.
 - **A backup warning and a disclaimer.** The README opens with a warning to back up
   the card before the first install, `card init` prints the same reminder, and a
   "Safety and disclaimer" section states plainly that `verified` is about install
@@ -56,6 +76,28 @@ pre-1.0, so minor versions may change behaviour.
   stored on the install entry (`forced:`), rides in `/api/state`, and stays attached
   to the package. The page refuses the same call and points at the CLI, so an
   experiment is never silent and the recipe's claim never changes.
+- **MP Selector is the launcher the README recommends on a 1.4.0.8 card.** It is the
+  only one with 1.4 support on record for the mods that patch the stock app rather than
+  replace it. SampleBoot keeps the 1.3 card and the on-card boot log, and the section
+  says plainly that a stock-app mod draws nothing until you are on the screen it
+  patches, because that cost two rounds of "it did not work" here.
+- **The star count moved next to the name**, right of the project link and before the
+  `verified` chip. It is a fact about the project, not about this card's install, and
+  it was sitting at the far end of a line of tags.
+
+### Fixed
+
+- **A card could hold two records that contradict it.** Installing a package wrote its
+  entry and left the removal tombstone from when it was taken off, so the page listed
+  one package as installed and "in trash" at once; the CLI's `sync` also did not clear
+  a parked flag, so a live package showed as parked. Installing now clears both.
+- **The state request stopped measuring the trash.** Every `/api/state` walked each
+  trash folder to size it, which on one card meant 31,828 ms before the page could
+  draw. Sizes are recorded when files move, and older tombstones are measured once and
+  written back: the same card now reports 113 ms.
+- **`sync --only <id>` can no longer install a build the firmware gate refused.** That
+  bypass is what the `--force-firmware` flag above replaces, deliberately and on the
+  record.
 
 ## [0.2.0] - 2026-12-06
 
