@@ -10,12 +10,13 @@ it, parked. Installing is how it acts on what it finds.
 
 Version **0.3.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
-> **Back up your card before the first install.** mpcpm writes files to the card,
-> and some packages it installs add a boot script the MPC runs at power-on. Copy
-> the whole card to your computer first and keep that copy until you know the card
-> boots. mpcpm keeps a backup of every file it replaces under `.mpcpm/backup/`, but
-> that only covers what this tool wrote: a card that was already broken, or built by
-> hand from a forum post, has no such copy.
+> **Back up the whole card before you change anything on it.** mpcpm writes files to
+> the card, and some packages it installs add a boot script the MPC runs at power-on.
+> A copy taken once is a snapshot of one moment, not a safety net: take a fresh one
+> before each round of changes, and again before a firmware change. mpcpm keeps a
+> backup of every file it replaces under `.mpcpm/backup/`, but that only covers what
+> this tool wrote: a card that was already broken, or built by hand from a forum post,
+> has no such copy.
 >
 > Nothing here has been audited for you. `verified` is about install steps, not about
 > whether a package is safe. See [Safety and disclaimer](#safety-and-disclaimer).
@@ -511,9 +512,10 @@ offering a reinstall its boot slot will not allow.
 
 ## Safety and disclaimer
 
-Back up the card before the first install, and again before a firmware change. The
-warning at the top is not boilerplate: this tool writes files to a card that the MPC
-boots from, and one of the things it can write is a boot script.
+Back up the whole card before you change anything on it, and again before a firmware
+change. One copy is a snapshot, not a standing safety net. The warning at the top is
+not boilerplate: this tool writes files to a card that the MPC boots from, and one of
+the things it can write is a boot script.
 
 **No warranty, and no responsibility for what a third-party package does.** mpcpm
 downloads and extracts releases that other people publish. `verified` means the
