@@ -203,8 +203,12 @@ class Recipe:
             return False, "card firmware unknown - run 'mpcpm card init --firmware X'"
         req = self.requirement_for(firmware)
         if req is None:
-            allowed = ", ".join(str(r) for r in self.firmware) or "nothing"
             where = f"card is on {firmware}" if on_card else f"asked about {firmware}"
+            if not self.firmware:
+                # A project that states nothing is not the same as one that states a
+                # version we dislike, and "built for nothing" read like a bug.
+                return False, f"no stock firmware stated for this release; {where}"
+            allowed = ", ".join(str(r) for r in self.firmware)
             return False, f"built for {allowed}; {where}"
         if req.min_release and release_version and compare_versions(
                 release_version, req.min_release) < 0:

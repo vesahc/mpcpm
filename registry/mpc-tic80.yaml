@@ -1,0 +1,30 @@
+id: mpc-tic80
+name: MPC TIC-80
+kind: game
+status: verified
+summary: TIC-80 fantasy console on the MPC Sample, for running its little carts.
+homepage: https://github.com/garrettjwilke/mpc-tic80
+source:
+  type: github
+  repo: garrettjwilke/mpc-tic80
+  asset: ^mpc-tic80\.zip$
+requires:
+  firmware: []
+hosted:
+  mpselector:
+    base: firmware/{id}
+    write:
+      name: MPC TIC-80
+      akai: 1.4.0.8
+install:
+- mode: tree
+  from: autorun
+  to: autorun
+  claims:
+  - autorun
+notes: 'Ships a bare `autorun/` holding `autorun.json` and `autorun.sh`, which is the copy-in shape MP
+  Selector documents: firmware/{id}/ gets the release''s own autorun folder and the menu runs the script
+  its autorun.json names. The project states no stock firmware version, so the recipe claims none and
+  the card needs `--force-firmware` to try it; MP Selector 1.3.1 lists this release as opening on 1.4.0.8,
+  which is what the folder''s `akai` line is written from. Nothing here is a claim that the build runs
+  on this firmware.'

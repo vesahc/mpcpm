@@ -1,0 +1,30 @@
+id: mpc-cavestory
+name: MPC Cave Story
+kind: game
+status: verified
+summary: Cave Story (doukutsu-rs) running on the MPC Sample.
+homepage: https://github.com/garrettjwilke/mpc-cavestory
+source:
+  type: github
+  repo: garrettjwilke/mpc-cavestory
+  asset: ^mpc-cavestory\.zip$
+requires:
+  firmware: []
+hosted:
+  mpselector:
+    base: firmware/{id}
+    write:
+      name: MPC Cave Story
+      akai: 1.4.0.8
+install:
+- mode: tree
+  from: autorun
+  to: autorun
+  claims:
+  - autorun
+notes: 'Ships a bare `autorun/` holding `autorun.json` and `autorun.sh`, which is the copy-in shape MP
+  Selector documents: firmware/{id}/ gets the release''s own autorun folder and the menu runs the script
+  its autorun.json names. The project states no stock firmware version, so the recipe claims none and
+  the card needs `--force-firmware` to try it; MP Selector 1.3.1 lists this release as opening on 1.4.0.8,
+  which is what the folder''s `akai` line is written from. Nothing here is a claim that the build runs
+  on this firmware.'
