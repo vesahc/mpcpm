@@ -92,6 +92,12 @@ class Recipe:
     install: list[Step]
     hosted: dict[str, dict] = field(default_factory=dict)
     device_action: str | None = None
+    # The other half of the same idea, for when a package comes off. `paths` is what
+    # belongs to it on the card beyond the recorded files (an installer that writes
+    # into its own folder after boot), and `device` is the half that lives on the
+    # MPC. `remove` and `purge` both read this block.
+    uninstall_paths: list[str] = field(default_factory=list)
+    uninstall_device: str | None = None
     homepage: str | None = None
     notes: str | None = None
     # How to see it working, in one or two imperative lines. A stock-app mod draws
@@ -156,6 +162,28 @@ class Recipe:
         out: set[str] = set()
         for step in self.install:
             out.update(step.claims)
+        return out
+
+    @property
+    def teardown_paths(self) -> list[str]:
+        """Card paths the recipe says belong to the package beyond its record.
+
+        Only what `uninstall:` names, never derived from `install:`. A tree step's
+        destination folder can hold the user's own files (MPCTRACKER's `tracker/`,
+        anything dropped into a folder beside a system), so `remove` may only take
+        extras a recipe points at explicitly.
+        """
+        return [p.strip("/") for p in self.uninstall_paths if p.strip("/")]
+
+    @property
+    def install_destinations(self) -> list[str]:
+        """Every path `install:` writes, which is all `purge` has to go on when a
+        card carries a package with no record of it."""
+        out: list[str] = []
+        for step in self.install:
+            path = step.dst.strip("/") or step.dst
+            if step.mode != "touch" and path not in out:
+                out.append(path)
         return out
 
     # ---- firmware gate ------------------------------------------------
@@ -273,6 +301,14 @@ class Recipe:
         elif isinstance(raw_watch, str):
             watch_url = raw_watch or None
 
+        raw_uninstall = raw.get("uninstall") or {}
+        uninstall_paths: list[str] = []
+        uninstall_device: str | None = None
+        if isinstance(raw_uninstall, dict):
+            uninstall_paths = [str(p) for p in raw_uninstall.get("paths") or []]
+            device = raw_uninstall.get("device")
+            uninstall_device = str(device).strip() if device else None
+
         return cls(
             id=rid,
             name=raw["name"],
@@ -286,6 +322,8 @@ class Recipe:
             install=steps,
             hosted=raw.get("hosted") or {},
             device_action=raw.get("device_action"),
+            uninstall_paths=uninstall_paths,
+            uninstall_device=uninstall_device,
             homepage=raw.get("homepage"),
             notes=raw.get("notes"),
             usage=(str(raw["usage"]).strip() if raw.get("usage") else None),

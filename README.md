@@ -118,6 +118,7 @@ mpcpm plan --firmware 1.3.0.12                                 # the same look, 
 mpcpm sync --only melodee                                      # download, verify, install
 mpcpm sync                                                     # everything safe
 mpcpm remove mpctracker                                        # only files we installed
+mpcpm purge gridzilla                                          # the same, with no record of it
 mpcpm trash                                                    # what is sitting in the trash
 mpcpm restore mpctracker                                       # put it back
 mpcpm empty-trash --older-than 30                              # or --all, to delete for good
@@ -143,6 +144,24 @@ back, so `mpcpm restore <id>` is an undo. `mpcpm trash` lists what is there with
 dates and sizes, `mpcpm empty-trash --older-than 30` or `--all` deletes for good,
 and `--purge` on `remove` skips the trash when you mean it. The page's Remove
 button says the same thing in its confirm.
+
+**`remove` needs a record, and a record can go out of date.** A package whose own
+installer keeps writing into its folder after mpcpm put it there is the case that
+matters: GRIDZILLA's 1.4 build adds startup results and uploaded releases inside
+`WaveGrid/`, and a launcher installed later takes the root `autorun.sh` that
+GRIDZILLA's record still names. So `remove` takes the recorded files plus whatever a
+recipe lists under `uninstall: paths:`, and it will not take a file another installed
+package also lists, because the later install owns those bytes. What it kept is
+printed by name. A recipe that leaves something on the MPC carries `uninstall:
+device:`, and `remove` ends with the same `on the MPC:` line that install prints.
+
+**`mpcpm purge <id>` is for the card that never had a record.** A system copied on
+by hand, installed by its own installer, or left behind after its record was dropped
+has no entry in `.mpcpm/state.json`, so `remove` cannot know its files. `purge` reads
+the recipe's destinations instead, moves what it finds into the same trash so
+`restore` still undoes it, and keeps any path an installed package claims, so a
+launcher keeps its `autorun.sh` even though GRIDZILLA once wrote it. It comes back
+without a record, because none of it was verified by this tool.
 
 Releases are cached on disk for 15 minutes (`MPCPM_CACHE_TTL`). When the GitHub
 REST API is rate limited, the tool falls back to the releases Atom feed plus the
@@ -407,10 +426,10 @@ claims collide.
 python -m pytest tests -q
 ```
 
-81 tests, no network: archive layout parsing (including archives with no directory
+88 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
-version ordering, catalogue import.
+version ordering, catalogue import, purge of files no record accounts for.
 
 ## Safety and disclaimer
 
