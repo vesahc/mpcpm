@@ -233,6 +233,7 @@
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="instonly"> installed</label>
+    <label class="check"><input type="checkbox" id="hideoncard"> hide what is on the card</label>
     <!-- The word belongs to the page, not to every option. A six-option list
          repeating "sort:" is six repetitions of one label. -->
     <label class="sortbox"><span class="sub">sort</span>
@@ -320,7 +321,8 @@ const SAVED_UI = (() => {
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
   showAllFirmware: false,
-    cardOnly: false, installedOnly: false, dismissedLauncher: false, q: "", limit: 50 },
+    cardOnly: false, installedOnly: false, hideOnCard: false,
+    dismissedLauncher: false, q: "", limit: 50 },
   SAVED_UI);
 function saveUi() {
   try { localStorage.setItem("mpcpm-ui", JSON.stringify(ui)); } catch (e) {}
@@ -600,6 +602,9 @@ function renderTabs() {
   const inst = document.getElementById("instonly");
   inst.disabled = ui.view !== "card";
   if (inst.disabled) inst.checked = false;
+  const hide = document.getElementById("hideoncard");
+  hide.disabled = ui.view !== "catalogue";
+  hide.checked = hide.disabled ? false : !!ui.hideOnCard;
 }
 
 function fitsFirmware(r) {
@@ -614,6 +619,9 @@ function catalogueRows({ ignoreKind = false } = {}) {
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
   if (ui.cardOnly) rows = rows.filter(r => r.target === "card");
+  // "what could I add" is the catalogue's most useful shape, and a package already
+  // on the card is not an answer to it.
+  if (ui.hideOnCard) rows = rows.filter(r => !r.on_card);
   rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
@@ -1886,6 +1894,7 @@ document.getElementById("subcopy").onclick = () => {
 };
 
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
+document.getElementById("hideoncard").onchange = e => { ui.hideOnCard = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
 // Wired here as well as in the banner: a dead Import button is worse than none.
 document.getElementById("importcatalogue").onclick = importCatalogue;
