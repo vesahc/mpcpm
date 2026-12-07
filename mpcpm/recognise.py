@@ -27,11 +27,14 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .card import Card, CardError
+from .card import MENU_DIRS, Card, CardError
 from .registry import Recipe, Registry
 from .source import compare_versions
 
 # What a scan found, and what mpcpm can do about it.
+# The file a 1.4 card boots from, which a launcher installs at the card root.
+ROOT_ENTRY = "autorun.sh"
+
 MANAGED = "managed"          # on the card with a record: the resolver's job
 FOUND = "found"              # on the card, in the registry, no record
 DRAFT = "draft"              # on the card, catalogue only: no install steps
@@ -173,10 +176,14 @@ def scan(card: Card, registry: Registry) -> list[Found]:
                              version=installed[recipe.id].get("version"),
                              evidence="record", recipe=recipe))
         else:
+            # A launcher can be recorded too: its own folder and its boot entry are
+            # its files, and the menu directory is not. Reinstalling a working menu
+            # just to get a record was a worse trade than reading it.
             out.append(Found(
                 path=path, label=recipe.name, status=FOUND, evidence="launcher marker",
-                recipe=recipe,
-                reason=f"without a record - 'mpcpm sync --only {recipe.id}' records it",
+                recipe=recipe, adoptable=recipe.verified and recipe.card_installable,
+                reason=(f"records the menu's own files; the systems under its menu are "
+                        f"left alone"),
             ))
 
     label_file = card.menu_label_file()
@@ -225,25 +232,32 @@ def scan(card: Card, registry: Registry) -> list[Found]:
     return out
 
 
-def data_left_alone(entry: Found, card: Card) -> list[str]:
-    """Folders the package's own install writes that a folder claim leaves out.
+def data_left_alone(entry: Found, card: Card) -> list[dict]:
+    """What adopt deliberately does not take, and why.
 
-    MPCTRACKER ships `tracker/` at the card root as well as its menu folder, and
-    that folder is where the user's songs end up. It is the package's, but its
-    contents are the user's, so adopt records only the menu folder and names what
-    it left: a recorded file is a file `remove` will take.
+    Two kinds. A package that writes its own folder at the card root (MPCTRACKER's
+    `tracker/`) keeps user material in it, so the record names the menu folder only.
+    A launcher's menu directory is made of other packages, so it is never claimed
+    either.
     """
     if entry.recipe is None:
         return []
     base = card.root / entry.path
-    out = []
+    out: list[dict] = []
+    menu_rel = MENU_DIRS.get(card.detect_launcher() or "")
+    if entry.recipe.kind == "launcher" and menu_rel and (card.root / menu_rel).is_dir():
+        out.append({"path": menu_rel,
+                    "why": "it holds the systems the menu runs, so removing the menu "
+                           "will not take them"})
     for rel in entry.recipe.install_destinations:
         path = card.root / rel
         if not path.exists():
             continue
         if path == base or path in base.parents or base in path.parents:
             continue
-        out.append(rel)
+        out.append({"path": rel,
+                    "why": "it is where the package keeps your work, so a remove will "
+                           "not touch it"})
     return out
 
 
@@ -264,6 +278,17 @@ def adopt(entry: Found, card: Card) -> dict:
 
     files = [str(path.relative_to(card.root))
              for path in sorted(base.rglob("*")) if path.is_file()]
+    if entry.recipe.kind == "launcher":
+        # The entry files sit beside the menu folder (`autorun/autorun.sh`), and on a
+        # 1.4 card the boot entry is at the card root. The menu directory is made of
+        # other packages' folders, so it is never part of the launcher's record.
+        for path in sorted(base.parent.iterdir()):
+            if path.is_file():
+                files.append(str(path.relative_to(card.root)))
+        root_entry = card.root / ROOT_ENTRY
+        if root_entry.is_file() and any(
+                step.dst.strip("/") == ROOT_ENTRY for step in entry.recipe.install):
+            files.append(ROOT_ENTRY)
     launcher = card.detect_launcher()
     state = card.state()
     state.setdefault("installed", {})[entry.recipe.id] = {
