@@ -119,6 +119,7 @@ class App:
         # before anything is rendered so those rows stop reading as installable.
         found = recognise.scan(self.card, self.registry)
         rows = recognise.mark(rows, found)
+        rows = resolve.annotate_reinstalls(rows, self.card)
         for row in rows:
             if row.actionable:
                 clash = resolve.conflicts(rows, self.card, {row.recipe.id})
@@ -189,6 +190,11 @@ class App:
                 "newer": r.latest if (r.installed and r.latest and _is_newer(r.latest, r.installed)) else None,
                 "parked": r.recipe.id in self.card.parked,
                 "not_compatible": r.not_compatible,
+                # A tombstone whose build this card refuses has nothing to offer.
+                "reinstallable": r.reinstallable,
+                # Adopted records were read off the card, not installed by us: the
+                # row can be forgotten without touching a file.
+                "adopted": bool((self.card.installed.get(r.recipe.id) or {}).get("found")),
                 "parkable": r.recipe.id in parkable,
                 "checksum": r.checksum,
                 "reason": r.reason,
@@ -516,6 +522,56 @@ class App:
             return {"ok": True, "id": rid, "removed": entry, "dependents": dependents,
                     "stranded": stranded}
 
+    def adopt(self, ids: list[str]) -> dict:
+        """Record packages a launcher already put on the card. Writes a record only."""
+        with self._lock:
+            found = {e.id: e for e in recognise.scan(self.card, self.registry) if e.id}
+            unknown = [rid for rid in ids if rid not in found]
+            if unknown:
+                return {"ok": False, "errors": ["not on this card: " + ", ".join(unknown)]}
+            stamp = self.card.firmware
+            if self.card.firmware_recorded is None and stamp:
+                if self.card.state().get("created"):
+                    self.card.set_firmware(stamp)
+                else:
+                    self.card.init(stamp)
+            done, refused, kept = [], [], {}
+            for rid in ids:
+                entry = found[rid]
+                if not entry.adoptable:
+                    refused.append(f"{entry.recipe.name}: {entry.reason or entry.status}")
+                    continue
+                record = recognise.adopt(entry, self.card)
+                done.append({"id": rid, "name": entry.recipe.name,
+                             "version": record["version"],
+                             "files": len(record["files"]), "path": entry.path})
+                left = recognise.data_left_alone(entry, self.card)
+                if left:
+                    kept[rid] = left
+            return {"ok": True, "adopted": done, "refused": refused, "kept": kept,
+                    "firmware": self.card.firmware_recorded}
+
+    def forget(self, ids: list[str]) -> dict:
+        """Drop adopted records, leaving every file where it is."""
+        with self._lock:
+            state = self.card.state()
+            installed = state.get("installed", {})
+            dropped, refused = [], []
+            for rid in ids:
+                entry = installed.get(rid)
+                if entry is None:
+                    refused.append(f"{rid}: no record on this card")
+                elif not entry.get("found"):
+                    refused.append(f"{rid}: installed by mpcpm, so its record is what "
+                                   f"remove works from")
+                else:
+                    dropped.append(rid)
+            for rid in dropped:
+                installed.pop(rid, None)
+            if dropped:
+                self.card.save_state(state)
+            return {"ok": True, "forgotten": dropped, "refused": refused}
+
     def trash_summary(self) -> dict:
         items = install.trashed(self.card)
         return {"items": len(items),
@@ -709,6 +765,18 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no id"]}, 400)
                         return
                     self._json(app.remove(rid))
+                elif self.path == "/api/adopt":
+                    ids = [str(i) for i in body.get("ids") or []]
+                    if not ids:
+                        self._json({"ok": False, "errors": ["no ids"]}, 400)
+                        return
+                    self._json(app.adopt(ids))
+                elif self.path == "/api/forget":
+                    ids = [str(i) for i in body.get("ids") or []]
+                    if not ids:
+                        self._json({"ok": False, "errors": ["no ids"]}, 400)
+                        return
+                    self._json(app.forget(ids))
                 elif self.path == "/api/restore":
                     rid = str(body.get("id") or "")
                     if not rid:

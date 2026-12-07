@@ -75,7 +75,10 @@ mounted.
 The **Card** tab is four subcategories, in order:
 
 1. **On this card**: installed, each row with its version, state and the one line
-   that explains it, plus Update or Remove.
+   that explains it, plus Update or Remove. A package that was already there
+   before mpcpm ever saw the card shows as **found** with **Adopt**, which records
+   it without touching a file; once adopted, the row tracks releases like any other
+   and offers **Forget** instead of Remove.
 2. **Not on this card, available to install**: verified packages that run on the
    recorded firmware, with Install.
 3. **Parked**: installed but hidden from the boot menu. Parked builds keep
@@ -102,9 +105,10 @@ package request, or an issue.
 
 The page is one static file plus a JSON API (`/api/state`, `/api/sync`,
 `/api/firmware`, `/api/remove`, `/api/restore`, `/api/park`, `/api/unpark`,
-`/api/import`, `/api/tools`, `/api/report`) served by a thread in the same
-process. No Electron, no packaging, no code signing, loopback only. The CLI stays
-the engine: the page cannot express anything the resolver does not already allow.
+`/api/adopt`, `/api/forget`, `/api/import`, `/api/tools`, `/api/report`) served by
+a thread in the same process. No Electron, no packaging, no code signing, loopback
+only. The CLI stays the engine: the page cannot express anything the resolver does
+not already allow.
 
 ## Command line
 
@@ -483,12 +487,13 @@ claims collide.
 python -m pytest tests -q
 ```
 
-113 tests, no network: archive layout parsing (including archives with no directory
+116 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
-version ordering, catalogue import, purge of files no record accounts for, and
+version ordering, catalogue import, purge of files no record accounts for,
 recognition of a card built by hand (firmware stamp, menu labels, adoption, the
-undo, and what a remove after adoption may take).
+undo, and what a remove after adoption may take), and the tombstone that stops
+offering a reinstall its boot slot will not allow.
 
 ## Safety and disclaimer
 

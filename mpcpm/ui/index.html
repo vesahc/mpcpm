@@ -1337,17 +1337,32 @@ function render() {
       b.title = "Rename its folder to _<name> so SampleBoot skips it. Nothing is deleted";
       b.onclick = () => parkOne(r.id, r.name);
       act.append(b);
+    } else if (r.state === "found") {
+      const b = el("button", "", "Adopt");
+      b.title = "Record what is already on the card so updates can be tracked. "
+              + "No file is written";
+      b.onclick = () => adoptOne(r.id, r.name);
+      act.append(b);
     } else if ((r.state === "update" || r.state === "new") && !r.clash) {
       const b = el("button", "", r.state === "new" ? "Install" : "Update");
       b.onclick = () => sync([r.id], false);
       act.append(b);
-    } else if (r.state === "removed" && !r.clash) {
+    } else if (r.state === "removed" && !r.clash && r.reinstallable !== false) {
       const b = el("button", "", "Reinstall");
       b.onclick = () => sync([r.id], false);
       act.append(b);
-    } else if (r.installed) {
+    } else if (r.installed && !r.adopted) {
       const b = el("button", "ghost", "Remove");
       b.onclick = () => remove(r.id, r.name);
+      act.append(b);
+    }
+    // An adopted package was not put there by this tool, so "Remove" would be
+    // claiming files we never wrote. Forget is the honest way out, and it takes
+    // nothing with it.
+    if (r.adopted && r.state !== "found") {
+      const b = el("button", "ghost", "Forget");
+      b.title = "Drop the record and leave the files exactly where they are";
+      b.onclick = () => forgetOne(r.id, r.name);
       act.append(b);
     }
     row.append(left, ver, pill, act);
@@ -1533,6 +1548,63 @@ async function openTool(id, name) {
   } catch (e) {
     log("✗ " + e, true);
   }
+}
+
+async function adoptOne(id, name) {
+  const entry = (state.found || []).find(f => f.id === id) || {};
+  const seen = entry.version ? ` ${entry.version}` : "";
+  const ok = confirm(
+    `Record ${name}${seen} as already on this card?\n\n` +
+    `This writes a record in .mpcpm/state.json and touches no file. After it, ` +
+    `check and this page can tell you when a newer release lands.\n\n` +
+    `Forgot by mistake? Forget drops the record and leaves everything where it is.`);
+  if (!ok) return;
+  try {
+    const res = await fetch("/api/adopt", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [id] }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const done = (data.adopted || [])[0];
+      log(`adopted ${name}${done && done.version !== "unknown" ? " " + done.version : ""}` +
+          (done ? ` (${done.files} file${done.files === 1 ? "" : "s"} at ${done.path})` : "") +
+          `\n   adopted, not installed: no archive was seen, so there is no checksum to check`);
+      ((data.kept || {})[id] || []).forEach(p =>
+        log(`   ${p} is not claimed: it is where the package keeps your work, ` +
+            `so a remove will not touch it`));
+      (data.refused || []).forEach(t => log("   " + t));
+    } else {
+      log("✗ " + ((data.errors || ["failed"]).join("; ")), true);
+    }
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
+}
+
+async function forgetOne(id, name) {
+  const ok = confirm(
+    `Forget the record for ${name}?\n\n` +
+    `The files stay exactly where they are; mpcpm only stops tracking it, and you ` +
+    `can adopt it again at any time.`);
+  if (!ok) return;
+  try {
+    const res = await fetch("/api/forget", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [id] }),
+    });
+    const data = await res.json();
+    if (data.ok && (data.forgotten || []).length) {
+      log(`forgot ${name}; its files are exactly as they were`);
+    } else {
+      const why = (data.refused || data.errors || ["failed"]).join("; ");
+      log("✗ " + why, true);
+    }
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
 }
 
 async function remove(id, name) {
