@@ -100,6 +100,8 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
             note = c("  · no published checksum", DIM)
         elif row.installed and row.checksum is None:
             note = c("  · checksum unrecorded", DIM)
+        if row.hint:
+            note += c(f"  · {row.hint}", DIM)
         reason = row.reason if len(row.reason) <= 96 else row.reason[:93].rstrip() + "…"
         print(f"  {name}{paid}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}{note}")
     print()

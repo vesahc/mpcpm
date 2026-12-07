@@ -457,7 +457,10 @@ def test_a_found_row_is_reported_and_never_actionable(tmp_path):
     sampqol = next(r for r in marked if r.recipe.id == "sampqol")
     assert sampqol.state == resolve.State.FOUND
     assert sampqol.installed == "0.3.0"
-    assert "mpcpm adopt sampqol" in sampqol.reason
+    # The command is a hint for a terminal, not a sentence on the row: the page has
+    # the button right there.
+    assert sampqol.hint == "mpcpm adopt sampqol"
+    assert "adopt" not in sampqol.reason
     assert "latest 9.9.9" in sampqol.reason
     # Nothing that installs may pick it up: it is already on the card.
     assert sampqol.actionable is False
