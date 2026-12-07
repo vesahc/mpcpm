@@ -72,23 +72,27 @@ mounted.
 
 ## What the page shows
 
-The **Card** tab is four subcategories, in order:
+The **Card** tab is this card and nothing else: three subcategories, in order.
 
 1. **On this card**: installed, each row with its version, state and the one line
    that explains it, plus Update or Remove. A package that was already there
    before mpcpm ever saw the card shows as **found** with **Adopt**, which records
    it without touching a file; once adopted, the row tracks releases like any other
-   and offers **Forget** instead of Remove.
-2. **Not on this card, available to install**: verified packages that run on the
-   recorded firmware, with Install.
-3. **Parked**: installed but hidden from the boot menu. Parked builds keep
-   tracking their release: a version that runs on the card's firmware becomes
-   *Update & unpark*, one that does not is reported as "0.2.0 is out, but still
-   built for another firmware", and Unpark only appears when the card's firmware
-   can actually run the build. Parked systems that need another firmware are
-   listed under `all firmware`, with a line saying how many are hidden and why.
-4. **Trash**: what Remove took off, one row each with Restore. Emptying the trash
-   stays on the command line, because it is the only irreversible step.
+   and offers **Forget** instead of Remove. A build whose *newest release* wants
+   another stock firmware keeps its row and names the firmware, because the copy on
+   the card is not the thing being refused.
+2. **Taken off this card**: the removal records, one row each with Reinstall, and
+   no Reinstall at all where the claim it needs is taken (the boot slot, the card
+   root), because a button that cannot work is worse than no button.
+3. **Parked** and **Trash** are listed underneath: parked builds keep tracking
+   their release, and trash rows carry Restore. Emptying the trash stays on the
+   command line, because it is the only irreversible step.
+
+Nothing installable is listed here. The footer says how many packages are ready to
+install on this card's firmware and links to the Catalogue with `installs to the
+card` and this firmware already selected, which is where installing belongs: two
+tabs that both answer "what could go on here" is how a 1.4-only build ends up
+looking like something that is on a 1.3 card.
 
 The firmware selector filters both tabs, and `all firmware` shows what needs a
 different stock version instead of hiding it. A build the firmware refuses gets a
