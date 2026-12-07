@@ -180,6 +180,12 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
         "installed_at": time.time(),
         "source_url": source_url,
     }
+    # Installing something clears its removal record and its parked flag. Leaving
+    # them makes a package that is on the card resolve as "removed" and show up in
+    # the trash beside its own files, which is what a reinstall after a launcher
+    # switch produced on a real card.
+    state.get("removed", {}).pop(recipe.id, None)
+    state.get("parked", {}).pop(recipe.id, None)
     card.save_state(state)
     return state["installed"][recipe.id]
 
@@ -263,11 +269,14 @@ def uninstall(recipe: Recipe, card: Card, trash: bool = True) -> dict:
     trash_root = card.root / trash_rel
     taken: list[str] = []
     kept: list[dict] = []
+    freed = 0
 
     def take(rel: str) -> None:
+        nonlocal freed
         src_file = card.root / rel
         if not src_file.is_file():
             return
+        freed += src_file.stat().st_size
         if trash:
             dest = trash_root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -299,6 +308,7 @@ def uninstall(recipe: Recipe, card: Card, trash: bool = True) -> dict:
         "removed_at": time.time(),
         "trash": trash_rel if trash else None,
         "kept": kept,
+        "bytes": freed,
         "entry": {**entry, "files": taken},   # enough to put it back exactly as it was
     }
     card.save_state(state)
@@ -338,11 +348,14 @@ def purge(recipe: Recipe, card: Card, trash: bool = True) -> dict:
     trash_rel = f".mpcpm/trash/{stamp}-{recipe.id}"
     taken: list[str] = []
     skipped: list[dict] = []
+    freed = 0
 
     def take(rel: str) -> None:
+        nonlocal freed
         src_file = card.root / rel
         if not src_file.is_file():
             return
+        freed += src_file.stat().st_size
         if trash:
             dest = card.root / trash_rel / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -375,23 +388,40 @@ def purge(recipe: Recipe, card: Card, trash: bool = True) -> dict:
             "trash": trash_rel if trash else None,
             "purged": True,
             "paths": taken,
+            "bytes": freed,
         }
         card.save_state(state)
     return {"moved": taken, "skipped": skipped, "trash": trash_rel if trash and taken else None}
 
 
 def trashed(card: Card) -> list[dict]:
-    """Tombstones that still have their files in the trash."""
-    out = []
-    for rid, tomb in card.removed.items():
+    """Tombstones that still have their files in the trash.
+
+    The size is recorded when the files are moved. It used to be measured here by
+    walking the trash folders, which on a card with a few hundred megabytes of them
+    made every page load wait on the card: 394 MB of trash cost the state request 30
+    seconds. Tombstones from before this was recorded are measured once and written
+    back, so the cost is paid once rather than on every load.
+    """
+    state = card.state()
+    tombs = state.setdefault("removed", {})
+    out, missing = [], False
+    for rid, tomb in tombs.items():
         rel = tomb.get("trash")
         if not rel:
             continue
-        root = card.root / rel
-        size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) if root.is_dir() else 0
+        size = tomb.get("bytes")
+        if size is None:
+            root = card.root / rel
+            size = (sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+                    if root.is_dir() else 0)
+            tomb["bytes"] = size
+            missing = True
         out.append({"id": rid, "trash": rel, "files": tomb.get("files", 0),
                     "bytes": size, "removed_at": tomb.get("removed_at", 0),
                     "version": tomb.get("version")})
+    if missing:
+        card.save_state(state)
     out.sort(key=lambda r: r["removed_at"], reverse=True)
     return out
 
