@@ -12,6 +12,17 @@ source:
   asset: '^GRIDZILLA-1\.4\.zip$'
 requires:
   firmware: ["1.4.0.8"]
+uninstall:
+  paths: ['WaveGrid']
+  device: >-
+    GRIDZILLA's 1.4 release also installs a persistent startup callback on the
+    MPC, under /data/gridzilla-startup/1.4-r1 with its configuration at
+    /var/lib/alsa/conf.d/99-gridzilla-startup.conf, and its guide warns against
+    deleting that payload on its own. Remove it the way its guide says: copy
+    Recovery/autorun.sh from the release to the card root, insert the card, accept
+    the removal prompt once, then read WaveGrid/STARTUP-REMOVAL-RESULT.txt. With a
+    developer shell, 'sh /media/<card>/WaveGrid/Startup/install-startup.sh --remove'
+    does the same, so restore this package first if the card half is already gone.
 device_action: >-
   enable Developer Mode and Custom Plug-In Support, accept the one-time Autorun
   prompt, then restart. The installer deletes its own root autorun.sh afterwards.

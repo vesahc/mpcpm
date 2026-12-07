@@ -213,6 +213,30 @@ def stranded_by_removing(card: Card, recipe: Recipe) -> list[str]:
             if other != recipe.id and any("/" in c for c in entry.get("claims") or [])]
 
 
+def _files_under(card: Card, path: str) -> list[str]:
+    """Every file a card path names, for a file or a whole folder."""
+    src = card.root / path
+    if src.is_file():
+        return [path]
+    if src.is_dir():
+        return [str(p.relative_to(card.root)) for p in sorted(src.rglob("*")) if p.is_file()]
+    return []
+
+
+def _prune_empty(card: Card, moved: list[str]) -> None:
+    """Drop folders a move emptied, deepest first."""
+    for top_rel in {Path(rel).parts[0] for rel in moved}:
+        top = card.root / top_rel
+        if not top.is_dir():
+            continue
+        for folder in sorted((p for p in top.rglob("*") if p.is_dir()),
+                             key=lambda p: len(p.parts), reverse=True):
+            if not any(folder.iterdir()):
+                folder.rmdir()
+        if not any(top.iterdir()):
+            top.rmdir()
+
+
 def uninstall(recipe: Recipe, card: Card, trash: bool = True) -> dict:
     """Take a package off the card, moving its files to .mpcpm/trash by default.
 
@@ -225,38 +249,135 @@ def uninstall(recipe: Recipe, card: Card, trash: bool = True) -> dict:
     if not entry:
         raise InstallError(f"{recipe.id} is not installed")
 
+    # A file two packages both recorded belongs to whichever wrote it last, and the
+    # record cannot tell you which that was. GRIDZILLA's record names the root
+    # autorun.sh that a launcher has since replaced, so removing it would take the
+    # menu with it. Keep anything another installed package also lists, and say so.
+    shared: dict[str, str] = {}
+    for other, other_entry in state.get("installed", {}).items():
+        for rel in other_entry.get("files") or []:
+            shared[str(rel)] = other
+
     stamp = time.strftime("%Y%m%d-%H%M%S")
     trash_rel = f".mpcpm/trash/{stamp}-{recipe.id}"
     trash_root = card.root / trash_rel
-    moved = 0
-    for rel in sorted(entry["files"]):
-        src = card.root / rel
-        if not src.is_file():
-            continue
+    taken: list[str] = []
+    kept: list[dict] = []
+
+    def take(rel: str) -> None:
+        src_file = card.root / rel
+        if not src_file.is_file():
+            return
         if trash:
             dest = trash_root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dest))
+            shutil.move(str(src_file), str(dest))
         else:
-            src.unlink()
-        moved += 1
+            src_file.unlink()
+        taken.append(rel)
 
-    # Directories the package created and that are now empty.
-    for rel in sorted({Path(f).parts[0] for f in entry["files"]}, key=len, reverse=True):
-        top = card.root / rel
-        if top.is_dir() and not any(top.iterdir()):
-            top.rmdir()
+    for rel in sorted(entry["files"]):
+        if rel in shared:
+            kept.append({"path": rel, "by": shared[rel]})
+            continue
+        take(rel)
+
+    # What the package's own installer added after mpcpm wrote it. Not in the record,
+    # so `remove` used to leave it behind: GRIDZILLA's startup results and its uploaded
+    # releases sit inside its own `WaveGrid/` with nothing recording them.
+    for path in recipe.teardown_paths:
+        for rel in _files_under(card, path):
+            if rel not in entry["files"] and rel not in shared:
+                take(rel)
+
+    _prune_empty(card, taken)
 
     state.setdefault("removed", {})[recipe.id] = {
         "version": entry.get("version"),
         "sha256": entry.get("sha256"),
-        "files": moved,
+        "files": len(taken),
         "removed_at": time.time(),
         "trash": trash_rel if trash else None,
-        "entry": entry,          # enough to put it back exactly as it was
+        "kept": kept,
+        "entry": {**entry, "files": taken},   # enough to put it back exactly as it was
     }
     card.save_state(state)
-    return entry
+    return {**entry, "files": taken, "kept": kept}
+
+
+def purge(recipe: Recipe, card: Card, trash: bool = True) -> dict:
+    """Take a package's files off a card that carries them with no install record.
+
+    A package reaches a card outside this tool all the time: copied by hand,
+    installed by its own installer, or left behind after its record was dropped.
+    `remove` cannot touch that, because it works from the install record. This walks
+    what the recipe says belongs to the package instead, and it will not take a path
+    an installed package claims: the launcher's `autorun.sh` is the launcher's, even
+    when the package that once wrote it is the one being purged.
+
+    Files go to `.mpcpm/trash` like `remove` does, so `restore` puts them back. The
+    tombstone records `purged`, and `restore` then returns the files without
+    claiming the package is installed: nothing here was ever verified.
+    """
+    state = card.state()
+    if recipe.id in state.get("installed", {}):
+        raise InstallError(f"{recipe.id} is installed - use 'mpcpm remove {recipe.id}'")
+
+    owned: dict[str, str] = {}
+    for other, entry in state.get("installed", {}).items():
+        for claim in entry.get("claims") or []:
+            owned[str(claim)] = other
+
+    def holder(path: str) -> str | None:
+        for claim, other in owned.items():
+            if path == claim or path.startswith(claim + "/") or claim.startswith(path + "/"):
+                return other
+        return None
+
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    trash_rel = f".mpcpm/trash/{stamp}-{recipe.id}"
+    taken: list[str] = []
+    skipped: list[dict] = []
+
+    def take(rel: str) -> None:
+        src_file = card.root / rel
+        if not src_file.is_file():
+            return
+        if trash:
+            dest = card.root / trash_rel / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src_file), str(dest))
+        else:
+            src_file.unlink()
+        taken.append(rel)
+
+    for path in (recipe.teardown_paths or recipe.install_destinations):
+        dst = _safe(path)
+        who = holder(dst)
+        if who:
+            skipped.append({"path": dst, "why": f"claimed by {who}"})
+            continue
+        rels = _files_under(card, dst)
+        if not rels:
+            skipped.append({"path": dst, "why": "not on this card"})
+            continue
+        for rel in rels:
+            take(rel)
+
+    _prune_empty(card, taken)
+
+    if taken:
+        state.setdefault("removed", {})[recipe.id] = {
+            "version": None,
+            "sha256": None,
+            "files": len(taken),
+            "removed_at": time.time(),
+            "trash": trash_rel if trash else None,
+            "purged": True,
+            "paths": taken,
+        }
+        card.save_state(state)
+    return {"moved": taken, "skipped": skipped, "trash": trash_rel if trash and taken else None}
 
 
 def trashed(card: Card) -> list[dict]:
@@ -285,14 +406,16 @@ def restore(card: Card, key: str) -> dict:
     tomb = tombs[match]
     rel = tomb.get("trash")
     entry = tomb.get("entry")
-    if not rel or not entry:
+    if not rel:
+        raise InstallError(f"{match} was removed without keeping a copy")
+    if entry is None and not tomb.get("purged"):
         raise InstallError(f"{match} was removed without keeping a copy")
     root = card.root / rel
     if not root.is_dir():
         raise InstallError(f"trash folder for {match} is gone ({rel})")
 
     restored = 0
-    for file_rel in entry.get("files", []):
+    for file_rel in (entry.get("files", []) if entry else tomb.get("paths", [])):
         src = root / file_rel
         if not src.is_file():
             continue
@@ -302,12 +425,15 @@ def restore(card: Card, key: str) -> dict:
         restored += 1
 
     state = card.state()
-    state["installed"][match] = entry
+    if entry is not None:
+        state["installed"][match] = entry
     state["removed"].pop(match, None)
     card.save_state(state)
     if root.is_dir() and not any(root.iterdir()):
         root.rmdir()
-    return {"id": match, "restored": restored, "version": entry.get("version")}
+    return {"id": match, "restored": restored,
+            "version": entry.get("version") if entry else None,
+            "recorded": entry is not None}
 
 
 def empty_trash(card: Card, older_than_days: float | None = None,

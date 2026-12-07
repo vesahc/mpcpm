@@ -415,14 +415,46 @@ def cmd_remove(args) -> int:
     stranded = install.stranded_by_removing(card, recipe)
     entry = install.uninstall(recipe, card, trash=not args.purge)
     print(f"  removed {recipe.name} {entry['version']} ({len(entry['files'])} files)")
+    for keep in entry.get("kept") or []:
+        print(c(f"  kept {keep['path']}: {keep['by']} installed it after this one, so it "
+                f"stays", DIM))
     if stranded:
         print(c(f"  still on the card but will not boot now: {', '.join(stranded)} - "
                 f"reinstall them under a launcher", YELLOW))
+    if recipe.uninstall_device:
+        print(c("  on the MPC: " + " ".join(recipe.uninstall_device.split()), YELLOW))
     if args.purge:
         print(c("  deleted outright (--purge)", DIM))
     else:
         print(c(f"  kept in .mpcpm/trash/ - 'mpcpm restore {recipe.id}' undoes this, "
                 f"'mpcpm empty-trash --all' deletes for good", DIM))
+    return 0
+
+
+def cmd_purge(args) -> int:
+    """Take a package's own files off a card that has no record of it."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    recipe = registry.get(args.id)
+    if not recipe.install:
+        raise RegistryError(
+            f"{recipe.id} has no install steps, so there is nothing it can claim on a card"
+        )
+
+    result = install.purge(recipe, card, trash=not args.delete)
+    if not result["moved"]:
+        print(f"  nothing on this card that {recipe.name} claims")
+    else:
+        print(f"  moved {len(result['moved'])} files {recipe.name} put on this card")
+    for skip in result["skipped"]:
+        print(c(f"  kept {skip['path']}: {skip['why']}", DIM))
+    if result["trash"]:
+        print(c(f"  kept in {result['trash']}/ - 'mpcpm restore {recipe.id}' puts it back, "
+                f"'mpcpm empty-trash --all' deletes for good", DIM))
+    elif result["moved"]:
+        print(c("  deleted outright (--delete)", DIM))
+    if recipe.uninstall_device and result["moved"]:
+        print(c("  on the MPC: " + " ".join(recipe.uninstall_device.split()), YELLOW))
     return 0
 
 
@@ -637,7 +669,12 @@ def cmd_trash(args) -> int:
 def cmd_restore(args) -> int:
     card = pick_card(args)
     result = install.restore(card, args.key)
-    print(f"  restored {result['id']} {result['version']} - {result['restored']} files")
+    if result.get("recorded") is False:
+        print(f"  restored {result['id']} - {result['restored']} files back on the card")
+        print(c("  put back without a record: this tool never installed it, so `check` will "
+                "still call it unmanaged", DIM))
+    else:
+        print(f"  restored {result['id']} {result['version']} - {result['restored']} files")
     return 0
 
 
@@ -1180,6 +1217,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--purge", action="store_true",
                    help="delete outright instead of moving to the card's trash")
     s.set_defaults(func=cmd_remove)
+
+    s = sub.add_parser("purge", help="take a package's files off a card mpcpm never installed")
+    s.add_argument("id")
+    s.add_argument("--delete", action="store_true",
+                   help="delete outright instead of moving to the card's trash")
+    s.set_defaults(func=cmd_purge)
 
     s = sub.add_parser("trash", help="what is in the card's trash")
     s.set_defaults(func=cmd_trash)

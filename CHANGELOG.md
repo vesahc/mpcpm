@@ -21,6 +21,14 @@ pre-1.0, so minor versions may change behaviour.
 - **README:** a screenshot of the Card view on a real card, and a "Why this
   exists" that says what the tool is actually for - tracking what is on your card
   and when it moves, with installing as the consequence.
+- **Removal is recipe data too, and a record can go stale.** A recipe carries an
+  `uninstall:` block: `paths:` for what belongs to it on the card beyond the
+  recorded files, `device:` for the half that lives on the MPC. `remove` now takes
+  both, keeps a file another installed package also lists (the launcher that
+  replaced GRIDZILLA's root `autorun.sh` keeps it) and prints what it kept and what
+  to do on the MPC. `mpcpm purge <id>` does the same walk from the recipe alone, for
+  a card that never had a record, and `restore` returns those files without
+  claiming the package is installed.
 
 ### Changed
 
