@@ -591,9 +591,8 @@ def cmd_adopt(args) -> int:
                   f"({count} file{'' if count == 1 else 's'} at {entry.path})")
             print(c("  adopted, not installed: the archive was never seen, so there is "
                     "no checksum to check and 'check' shows 'checksum unrecorded'", DIM))
-        for rel in left:
-            print(c(f"  {rel} is not claimed: it is where the package keeps your work, "
-                    f"so a remove will not touch it", DIM))
+        for item in left:
+            print(c(f"  {item['path']} is not claimed: {item['why']}", DIM))
     return 0
 
 

@@ -243,7 +243,6 @@
         <option value="released">newest release</option>
         <option value="kind">by type (OS, menu, mod…)</option>
         <option value="status">needs attention</option>
-        <option value="recent">recently pushed</option>
         <option value="name">name</option>
       </select>
     </label>
@@ -319,12 +318,16 @@ let coldTries = 0;
 const SAVED_UI = (() => {
   try { return JSON.parse(localStorage.getItem("mpcpm-ui") || "{}"); } catch (e) { return {}; }
 })();
+// Sorts that exist. A saved choice from an older build must not fall through to
+// whichever branch happens to be last.
+const SORT_KEYS = ["stars", "released", "kind", "status", "name"];
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
   showAllFirmware: false,
     cardOnly: false, installedOnly: false, installableOnly: false, hideOnCard: false,
     dismissedLauncher: false, q: "", limit: 50 },
   SAVED_UI);
+if (!SORT_KEYS.includes(ui.sort)) ui.sort = "stars";
 function saveUi() {
   try { localStorage.setItem("mpcpm-ui", JSON.stringify(ui)); } catch (e) {}
 }
@@ -487,7 +490,6 @@ function visibleRows() {
   else if (ui.sort === "released") {
     rows.sort((a, b) => (b.released || b.pushed || "").localeCompare(a.released || a.pushed || ""));
   }
-  else if (ui.sort === "recent") rows.sort((a, b) => (b.pushed || "").localeCompare(a.pushed || ""));
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
   else if (ui.sort === "status") {
     rows.sort((a, b) => (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
@@ -640,7 +642,6 @@ function catalogueRows({ ignoreKind = false } = {}) {
   else if (ui.sort === "released") {
     rows.sort((a, b) => (b.released || b.pushed || "").localeCompare(a.released || a.pushed || ""));
   }
-  else if (ui.sort === "recent") rows.sort((a, b) => (b.pushed || "").localeCompare(a.pushed || ""));
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
   else rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
                           a.name.localeCompare(b.name));
@@ -1722,9 +1723,8 @@ async function adoptOne(id, name) {
       log(`adopted ${name}${done && done.version !== "unknown" ? " " + done.version : ""}` +
           (done ? ` (${done.files} file${done.files === 1 ? "" : "s"} at ${done.path})` : "") +
           `\n   adopted, not installed: no archive was seen, so there is no checksum to check`);
-      ((data.kept || {})[id] || []).forEach(p =>
-        log(`   ${p} is not claimed: it is where the package keeps your work, ` +
-            `so a remove will not touch it`));
+      ((data.kept || {})[id] || []).forEach(k =>
+        log(`   ${k.path} is not claimed: ${k.why}`));
       (data.refused || []).forEach(t => log("   " + t));
     } else {
       log("✗ " + ((data.errors || ["failed"]).join("; ")), true);
@@ -1753,9 +1753,8 @@ async function adoptMany(ids) {
       (data.adopted || []).forEach(d =>
         log(`adopted ${d.name}${d.version && d.version !== "unknown" ? " " + d.version : ""}` +
             ` (${d.files} file${d.files === 1 ? "" : "s"} at ${d.path})`));
-      Object.entries(data.kept || {}).forEach(([id, paths]) =>
-        paths.forEach(p => log(`   ${p} is not claimed: it is where the package keeps ` +
-                               `your work, so a remove will not touch it`)));
+      Object.entries(data.kept || {}).forEach(([id, kept]) =>
+        kept.forEach(k => log(`   ${k.path} is not claimed: ${k.why}`)));
       (data.refused || []).forEach(t => log("   " + t));
     } else {
       log("✗ " + ((data.errors || ["failed"]).join("; ")), true);

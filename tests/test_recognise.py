@@ -194,13 +194,14 @@ def test_scan_reports_a_draft_on_the_card_without_offering_adopt(tmp_path):
     assert simple.adoptable is False
 
 
-def test_the_launcher_is_reported_but_not_adoptable(tmp_path):
+def test_the_launcher_is_reported_and_can_be_recorded(tmp_path):
     card = build_card(tmp_path)
     scan = recognise.scan(card, build_registry(tmp_path))
     boot = entry_for(scan, "autorun/sampleboot")
     assert boot.id == "sampleboot"
     assert boot.status == recognise.FOUND
-    assert boot.adoptable is False
+    # It can be recorded from what is on the card; the menu directory is not taken.
+    assert boot.adoptable is True
 
 
 def test_a_recorded_package_is_managed_not_found(tmp_path):
@@ -235,7 +236,9 @@ def test_adopt_names_the_card_root_folder_it_left_alone(tmp_path):
     card = build_card(tmp_path)
     registry = build_registry(tmp_path)
     entry = entry_for(recognise.scan(card, registry), "MPCTRACKER")
-    assert recognise.data_left_alone(entry, card) == ["tracker"]
+    left = recognise.data_left_alone(entry, card)
+    assert [item["path"] for item in left] == ["tracker"]
+    assert "keeps your work" in left[0]["why"]
 
 
 def test_adopt_refuses_something_not_on_the_card(tmp_path):
@@ -532,3 +535,20 @@ def test_a_page_load_serves_what_is_already_cached(tmp_path, monkeypatch):
     assert row["state"] == "new"
     assert row["latest"] == "1.2.3"
     assert row["stars"] == 7
+
+
+def test_a_launcher_is_adoptable_and_does_not_claim_its_menu(tmp_path):
+    """SampleBoot's own files are the menu folder and the entry, never autorun/mods."""
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+
+    boot = entry_for(recognise.scan(card, registry), "autorun/sampleboot")
+    assert boot.adoptable is True
+
+    record = recognise.adopt(boot, card)
+    assert "autorun/sampleboot/sampleboot.sh" in record["files"]
+    assert "autorun/autorun.sh" in record["files"]      # the entry beside the folder
+    assert not any(f.startswith("autorun/mods/") for f in record["files"])
+
+    left = [item["path"] for item in recognise.data_left_alone(boot, card)]
+    assert left == ["autorun/mods"]
