@@ -18,12 +18,14 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from concurrent.futures import ThreadPoolExecutor, wait
+
 from . import catalog, install, park, recognise, resolve, stock
 from .card import Card
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError
 from .resolve import HOST_ALIASES as _HOST_ALIASES
-from .source import GitHub, SourceError, compare_versions, download
+from .source import GitHub, SourceError, compare_versions, download, watch_token
 
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
 
@@ -70,6 +72,9 @@ class App:
         self._lock = threading.Lock()
         self._import_lock = threading.Lock()
         self._sync_lock = threading.Lock()
+        self._prefetch_lock = threading.Lock()
+        self._prefetching = False
+        self._prefetched_at = 0.0
         self.started_at = time.time()
         self.import_job = {"running": False, "started": None, "done_at": None,
                            "written": 0, "kept_local": 0, "error": None}
@@ -113,8 +118,51 @@ class App:
             job["running"] = False
             job["done_at"] = time.time()
 
+    # Long enough for a dozen lookups to land on a normal connection, short enough
+    # that a dead host costs the first paint a moment and not a page.
+    PREFETCH_BUDGET = 2.5
+    # After a sweep, every state request in this window is pure cache: the caches
+    # themselves have their own TTLs, so re-sweeping sooner buys nothing.
+    PREFETCH_EVERY = 60.0
+
+    def _prefetch(self) -> None:
+        """Warm the disk caches in parallel, and never wait past the budget.
+
+        The page used to wait for a dozen GitHub lookups, two watched shop pages and
+        Akai's firmware page one after another: 22 seconds on a cold cache. They are
+        independent, so they go out together, and nothing waits longer than the
+        budget. Anything that has not answered is served from whatever is already on
+        disk, and the requests still running when we give up keep filling the cache
+        for the next fetch.
+        """
+        with self._prefetch_lock:
+            if self._prefetching or time.time() - self._prefetched_at < self.PREFETCH_EVERY:
+                return
+            self._prefetching = True
+            self._prefetched_at = time.time()
+        try:
+            pool = ThreadPoolExecutor(max_workers=8)
+            jobs = []
+            for recipe in self.registry:
+                if recipe.verified and recipe.repo:
+                    jobs.append(pool.submit(_quiet, self.github.latest_release,
+                                            recipe.repo))
+                if recipe.watch_url:
+                    jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
+                                            recipe.watch_pattern))
+            jobs.append(pool.submit(_quiet, stock.fetch))
+            wait(jobs, timeout=self.PREFETCH_BUDGET)
+            pool.shutdown(wait=False)
+        finally:
+            with self._prefetch_lock:
+                self._prefetching = False
+
     def state(self) -> dict:
-        rows = resolve.evaluate_all(self.registry, self.card, self.github)
+        # Everything below reads the cache. A cold cache shows "not read yet" in the
+        # spots it has nothing for, and the next fetch fills them in.
+        self._prefetch()
+        rows = resolve.evaluate_all(self.registry, self.card, self.github,
+                                   cached_only=True)
         # What a launcher left on the card that this tool never installed. Applied
         # before anything is rendered so those rows stop reading as installable.
         found = recognise.scan(self.card, self.registry)
@@ -138,14 +186,14 @@ class App:
         # wrong thing. Nothing is written here.
         park_info = self.park_state()
         parkable = {cand["id"] for cand in park_info["ready"]}
-        try:
-            models = stock.fetch()
+        models = stock.cached()
+        if models is None:
+            stock_info = {"pending": True}
+        else:
             sample = models.get("mpc-sample")
             stock_info = ({"version": sample.version,
                            "relation": stock.relation(self.card.firmware, sample.version)}
                           if sample else None)
-        except SourceError as exc:
-            stock_info = {"error": str(exc)}
 
         return {
             "card": {"path": str(self.card.root), "name": self.card.root.name,
@@ -818,6 +866,14 @@ def make_handler(app: App):
                 self._json({"ok": False, "errors": [str(exc)]}, 500)
 
     return Handler
+
+
+def _quiet(fn, *args):
+    """Run a cache-filling call and swallow its failure: none of them is fatal."""
+    try:
+        return fn(*args)
+    except Exception:  # noqa: BLE001 - one dead host must not cost the page a paint
+        return None
 
 
 def _warm_caches(app: "App") -> None:

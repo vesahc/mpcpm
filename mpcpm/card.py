@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import time
@@ -60,6 +61,11 @@ class Card:
         self.root = Path(root).expanduser().resolve()
         if not self.root.is_dir():
             raise CardError(f"card not mounted at {self.root}")
+        # One page load asks for the state hundreds of times, once per recipe per
+        # field. Parsing the file each time was a third of a warm page load, so the
+        # parse is kept and the file's mtime decides when it is stale.
+        self._state_cache: dict | None = None
+        self._state_stamp: int | None = None
 
     # ---- state -------------------------------------------------------
     @property
@@ -69,13 +75,21 @@ class Card:
     def state(self) -> dict:
         if not self.state_path.is_file():
             return {"firmware": None, "installed": {}, "created": None}
-        return json.loads(self.state_path.read_text())
+        stamp = self.state_path.stat().st_mtime_ns
+        if self._state_cache is None or self._state_stamp != stamp:
+            self._state_cache = json.loads(self.state_path.read_text())
+            self._state_stamp = stamp
+        # A copy, because callers edit what they are given and then hand it back to
+        # save_state; handing out the cache itself would edit it behind its stamp.
+        return copy.deepcopy(self._state_cache)
 
     def save_state(self, state: dict) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.state_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(state, indent=2, sort_keys=True))
         tmp.replace(self.state_path)
+        self._state_cache = None
+        self._state_stamp = None
 
     def init(self, firmware: str | None = None, force: bool = False) -> dict:
         state = self.state()

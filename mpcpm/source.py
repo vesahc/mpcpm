@@ -124,10 +124,24 @@ class GitHub:
         return CACHE / "releases.json"
 
     def _cache_read(self) -> dict:
+        """The release cache, parsed once per file change.
+
+        One page load asks this for every recipe in the registry; parsing the same
+        JSON a hundred times was most of a warm page load.
+        """
         try:
-            return json.loads(self._cache_path.read_text())
-        except (OSError, ValueError):
+            stamp = self._cache_path.stat().st_mtime
+        except OSError:
+            self._cache_parsed = {}
+            self._cache_stamp = None
             return {}
+        if getattr(self, "_cache_stamp", None) != stamp:
+            try:
+                self._cache_parsed = json.loads(self._cache_path.read_text())
+            except (OSError, ValueError):
+                self._cache_parsed = {}
+            self._cache_stamp = stamp
+        return self._cache_parsed
 
     def _cache_write(self, data: dict) -> None:
         try:
@@ -179,6 +193,14 @@ class GitHub:
         if hit and not hit.get("degraded"):
             return Release.from_cache(repo, hit)
         return None
+
+    def cached_stats(self, repo: str) -> dict:
+        """Stars and last push from the cache, whatever its age. Never a request."""
+        try:
+            cache = json.loads((CACHE / "stats.json").read_text())
+        except (OSError, ValueError):
+            return {}
+        return cache.get(repo) or {}
 
     def latest_release(self, repo: str, refresh: bool = False) -> Release:
         cache = self._cache_read()
@@ -343,6 +365,18 @@ def _save_watch_cache(cache_path: Path, cache: dict) -> None:
         tmp.replace(cache_path)
     except OSError:
         pass
+
+
+def cached_watch(url: str) -> tuple[str, str] | None:
+    """The last token read for a watched page, whatever its age. No request.
+
+    A page that answered an hour ago is worth showing while the refresh runs; the
+    alternative was a first paint waiting out a connect timeout for nothing.
+    """
+    hit = _read_watch_cache(CACHE / "watch.json").get(url)
+    if not hit or hit.get("error") or not hit.get("token"):
+        return None
+    return hit["token"], hit.get("display", hit["token"])
 
 
 def watch_token(url: str, pattern: str | None = None,

@@ -114,6 +114,12 @@ a thread in the same process. No Electron, no packaging, no code signing, loopba
 only. The CLI stays the engine: the page cannot express anything the resolver does
 not already allow.
 
+**A page load never waits on the network.** Releases, watched shop pages and Akai's
+firmware list all come from disk; the lookups go out together on the first request
+and fill those caches behind the paint. A row with nothing cached says `not read
+yet` for the second or two it takes to fill, and the page asks again on its own,
+rather than holding the first paint behind a connect timeout.
+
 ## Command line
 
 ```sh

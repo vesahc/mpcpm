@@ -303,6 +303,9 @@ let loggedBuild = false;   // the build paragraph is worth printing once, not pe
 const lastError = {};
 const picked = new Set();   // provisioning mode: what is ticked
 let shownRows = [];         // what is actually on screen, after filters and the limit
+// How many times a cold page has asked again, so a host that never answers does
+// not turn into a poll loop.
+let coldTries = 0;
 const SAVED_UI = (() => {
   try { return JSON.parse(localStorage.getItem("mpcpm-ui") || "{}"); } catch (e) { return {}; }
 })();
@@ -1182,6 +1185,10 @@ function render() {
           + `a ${s.card.firmware} card is current within it.`;
       }
     }
+  } else if (s.stock && s.stock.pending) {
+    // The first paint does not wait for Akai. Say it is being read, not that it
+    // failed, and the retry below fills it in.
+    st.textContent = "checking Akai's page";
   } else if (s.stock && s.stock.error) {
     // The label above the select already says "stock firmware"; the server's
     // message repeats it, so say who failed instead of saying it three times.
@@ -1504,6 +1511,16 @@ async function refresh(retry = true) {
   }
   if (state.error) { log(state.error, true); return; }
   render();
+  // The server serves whatever the cache holds and refreshes the rest behind the
+  // paint, so a cold row is not a failure: ask again once it has had a moment.
+  const cold = (state.rows || []).some(r => r.state === "unknown")
+            || (state.stock && state.stock.pending);
+  if (cold && coldTries < 4) {
+    coldTries += 1;
+    setTimeout(() => refresh(), 2000);
+  } else if (!cold) {
+    coldTries = 0;
+  }
 }
 
 function log(msg, isErr) {

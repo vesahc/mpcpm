@@ -469,3 +469,66 @@ def test_mark_leaves_recorded_packages_alone(tmp_path):
     row = resolve.Row(registry.get("sampqol"), resolve.State.CURRENT, "0.3.0", "0.3.0")
     marked = recognise.mark([row], scan)
     assert marked[0].state == resolve.State.CURRENT
+
+
+# ---- the page never waits on the network --------------------------------
+
+def _cold_page_registry(tmp_path):
+    """One recipe that is not on the card, so its row is the resolved one."""
+    root = tmp_path / "registry6"
+    write_recipe(root, "elsewhere", "Elsewhere", repo="x/y")
+    return Registry.load(root)
+
+
+def test_a_page_load_never_waits_on_the_network(tmp_path, monkeypatch):
+    from mpcpm import server
+
+    card = build_card(tmp_path)
+    registry = _cold_page_registry(tmp_path)
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    monkeypatch.setattr(server.stock, "cached", lambda *a, **k: None)
+
+    class Cold:
+        """Every cache miss, and a request would be a failure of the design."""
+
+        def cached_release(self, repo):
+            return None
+
+        def cached_stats(self, repo):
+            return {}
+
+        def latest_release(self, repo):
+            raise AssertionError("a page load asked GitHub for a release")
+
+        def repo_stats(self, repo):
+            raise AssertionError("a page load asked GitHub for stars")
+
+    state = server.App(registry, card, Cold()).state()
+    row = next(r for r in state["rows"] if r["id"] == "elsewhere")
+    assert row["state"] == "unknown"
+    assert "not read yet" in row["reason"]
+    assert state["stock"] == {"pending": True}
+
+
+def test_a_page_load_serves_what_is_already_cached(tmp_path, monkeypatch):
+    from mpcpm import server
+
+    card = build_card(tmp_path)
+    registry = _cold_page_registry(tmp_path)
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+
+    class Warm:
+        def cached_release(self, repo):
+            return Release(repo, "v1.2.3", "1.2.3", [])
+
+        def cached_stats(self, repo):
+            return {"stars": 7}
+
+        def latest_release(self, repo):
+            raise AssertionError("a page load asked GitHub for a release")
+
+    state = server.App(registry, card, Warm()).state()
+    row = next(r for r in state["rows"] if r["id"] == "elsewhere")
+    assert row["state"] == "new"
+    assert row["latest"] == "1.2.3"
+    assert row["stars"] == 7
