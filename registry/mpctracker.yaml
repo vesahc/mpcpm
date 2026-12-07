@@ -11,17 +11,20 @@ source:
   repo: jeffwebb-to/mpc-sample-tracker
   asset: '^mpctracker-.*-sd-card\.zip$'
 requires:
-  # The author built and tested this against 1.3.0.12 only ("It was developed
-  # against the virtual-mpc-sample emulator on firmware 1.3.0.12"), and SampleBoot's
-  # own table leaves 1.4.0.8 unchecked for it. On 1.4 the card's autorun folder no
-  # longer starts by itself, so this would need Developer Mode and the boot prompt,
-  # which nobody has confirmed for this build - 1.4.0.8 is not a claim we can make.
-  firmware: ["1.3.0.12"]
+  # The author built this against 1.3.0.12, and SampleBoot's own table leaves 1.4.0.8
+  # unchecked. What changed on 2026-12-07 is first-hand: 0.1.1 opened from MP Selector
+  # 1.3.1's Cover Flow on a 1.4.0.8 unit, loaded its demo song and played, so 1.4.0.8
+  # is now a claim with an observed run behind it rather than a borrowed one.
+  firmware: ["1.3.0.12", "1.4.0.8"]
 tested:
   - by: 'SampleBoot 1.0.6 Works-with table'
     firmware: '1.3.0.12'
     note: '0.1.0 – 0.1.1 start from the menu; 0.1.0 needs sampleboot.inplace'
     url: 'https://github.com/pxcm/SampleBoot#works-with'
+  - by: 'vesahc, on a 1.4.0.8 card'
+    firmware: '1.4.0.8'
+    note: '0.1.1 opens from Cover Flow under MP Selector 1.3.1, loads its demo song and plays'
+    url: 'https://github.com/fomoPhil/mpselector/releases/tag/v1.3.1'
 notes: >-
   tracker/ holds the user's songs and samples; it is created once and never
   overwritten. 0.1.0 needed an empty sampleboot.inplace marker to run from
@@ -32,6 +35,9 @@ notes: >-
 hosted:
   mpselector:
     base: 'firmware/{id}'
+    write:
+      name: MPCTRACKER
+      akai: '1.4.0.8'
   sampleboot:
     base: 'autorun/mods/{name}'
     write:
