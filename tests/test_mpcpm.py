@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import zipfile
 
+import yaml
+
 import pytest
 
 from mpcpm import install, park, resolve
@@ -438,7 +440,7 @@ def test_draft_recipes_load_but_refuse_to_install(tmp_path, card):
     doc = to_recipe(Entry(id="ghost", name="Ghost", kind="mod", repo="a/ghost",
                           firmware=[{"version": "1.4.0.8"}]))
     path = tmp_path / "ghost.yaml"
-    path.write_text(_yaml.safe_dump(doc))
+    path.write_text(yaml.safe_dump(doc))
     recipe = Recipe.load(path)
     assert recipe.install == []
     row = resolve.evaluate(recipe, card, FakeGitHub({"a/ghost": "1.0"}))
@@ -1709,3 +1711,38 @@ def test_restoring_something_that_is_not_there_is_a_message_not_a_crash(tmp_path
     out = app.restore("nothing-here")
     assert out["ok"] is False and "nothing removed" in out["errors"][0]
 
+
+
+def test_a_promoted_recipe_shadows_its_generated_draft(tmp_path):
+    """Promoting a draft must not break the registry for anyone who imported first.
+
+    The draft stays behind in a gitignored directory, so the same id lands twice.
+    That used to stop every command; the committed recipe is the one that counts.
+    """
+    from mpcpm.registry import Registry
+
+    (tmp_path / "drafts").mkdir()
+    recipe = {
+        "id": "thing", "name": "Thing", "kind": "mod", "status": "verified",
+        "source": {"type": "github", "repo": "a/b", "asset": r"\.zip$"},
+        "requires": {"firmware": ["1.4.0.8"]},
+        "install": [{"mode": "tree", "from": "autorun", "to": "autorun",
+                     "claims": ["autorun"]}],
+    }
+    draft = dict(recipe, status="draft")
+    draft.pop("install")
+    (tmp_path / "thing.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False))
+    (tmp_path / "drafts" / "thing.yaml").write_text(yaml.safe_dump(draft, sort_keys=False))
+
+    registry = Registry.load(tmp_path)
+    assert len(registry) == 1
+    assert registry.get("thing").verified, "the committed recipe wins over the draft"
+
+    # Two real recipes with one id is still an error: that is an author mistake.
+    (tmp_path / "copy.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False))
+    try:
+        Registry.load(tmp_path)
+    except Exception as exc:            # noqa: BLE001 - the message is the assertion
+        assert "duplicate recipe id" in str(exc)
+    else:
+        raise AssertionError("two committed recipes with one id must not load")
