@@ -17,7 +17,14 @@
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--fg);
          font:14px/1.45 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 26px 20px 60px; }
+  /* The card list is rows of text: on a wide window the 900px column left a third
+     of the screen empty either side. Cap it high enough to use the width and let
+     the padding stop the rows touching the edge. */
+  .wrap { max-width: 1560px; margin: 0 auto; padding: 26px 28px 60px; }
+  /* Catalogue-only filters: wrapped so the Card tab can hide them as a set without
+     breaking the flex row they sit in. */
+  #checks { display: contents; }
+  #checks[hidden] { display: none; }
 
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
   h1 { font-size:17px; margin:0; letter-spacing:-0.01em; }
@@ -229,12 +236,13 @@
     <!-- Filters and sort are a second row: the buttons write to the card, these
          only narrow what the list shows. -->
     <div class="filters">
+    <span id="checks">
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
-    <label class="check"><input type="checkbox" id="instonly"> installed</label>
     <label class="check"><input type="checkbox" id="installonly"> installable</label>
     <label class="check"><input type="checkbox" id="hideoncard"> hide installed</label>
+    </span>
     <!-- The word belongs to the page, not to every option. A six-option list
          repeating "sort:" is six repetitions of one label. -->
     <label class="sortbox"><span class="sub">sort</span>
@@ -324,7 +332,7 @@ const SORT_KEYS = ["stars", "released", "kind", "status", "name"];
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
   showAllFirmware: false,
-    cardOnly: false, installedOnly: false, installableOnly: false, hideOnCard: false,
+    cardOnly: false, installableOnly: false, hideOnCard: false,
     dismissedLauncher: false, q: "", limit: 50 },
   SAVED_UI);
 if (!SORT_KEYS.includes(ui.sort)) ui.sort = "stars";
@@ -484,7 +492,6 @@ function visibleRows() {
   let rows = state.rows.filter(r => !r.parked && !gone.has(r.id));
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
-  if (ui.installedOnly) rows = rows.filter(r => r.installed);
   rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
@@ -602,9 +609,9 @@ function renderTabs() {
   // The footer's Catalogue link sets `ui.cardOnly` before this runs, so the box has
   // to follow the state and not merely be cleared when it is disabled.
   cardcb.checked = cardcb.disabled ? false : !!ui.cardOnly;
-  const inst = document.getElementById("instonly");
-  inst.disabled = ui.view !== "card";
-  if (inst.disabled) inst.checked = false;
+  const checks = document.getElementById("checks");
+  checks.hidden = ui.view !== "catalogue";
+  document.getElementById("reimport").hidden = ui.view !== "catalogue";
   const hide = document.getElementById("hideoncard");
   hide.disabled = ui.view !== "catalogue";
   hide.checked = hide.disabled ? false : !!ui.hideOnCard;
@@ -1502,7 +1509,7 @@ function render() {
 
   const ready = updatable(rows);
   const fresh = installable(rows);
-  const narrowed = ui.kind !== "all" || ui.stockOnly || ui.installedOnly;
+  const narrowed = ui.kind !== "all" || ui.stockOnly;
 
   const btn = document.getElementById("update");
   btn.textContent = ready.length
@@ -1902,7 +1909,6 @@ document.getElementById("subcopy").onclick = () => {
   if (row) reportTool(row.id, row.name);
 };
 
-document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("hideoncard").onchange = e => { ui.hideOnCard = e.target.checked; saveUi(); render(); };
 document.getElementById("installonly").onchange = e => { ui.installableOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
@@ -1991,7 +1997,6 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
 // Restore the controls from what was saved last time.
 document.getElementById("sort").value = ui.sort;
 document.getElementById("stockonly").checked = ui.stockOnly;
-document.getElementById("instonly").checked = ui.installedOnly && ui.view === "card";
 document.getElementById("q").value = ui.q || "";
 document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";
