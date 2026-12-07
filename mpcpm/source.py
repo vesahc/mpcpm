@@ -399,10 +399,29 @@ def watch_token(url: str, pattern: str | None = None,
 # Writing a recipe needs the archive's layout, not the archive. For a multi-hundred
 # megabyte release, read the central directory with range requests instead.
 
+def _discover_size(url: str) -> int:
+    """The object's total size, from a one-byte ranged request.
+
+    A release resolved through the Atom feed has no asset sizes, so `asset.size` is
+    0 and the reader asked for `bytes=0--1`, which the CDN refuses with `501
+    Unsupported client range`. `Content-Range` carries the real total; `HEAD` does
+    not answer this, so ask for one byte and read only the headers.
+    """
+    headers = {"Range": "bytes=0-0", "User-Agent": "mpcpm/0.1"}
+    with httpx.stream("GET", url, headers=headers, timeout=60,
+                      follow_redirects=True) as r:
+        r.raise_for_status()
+        total = r.headers.get("content-range", "").rpartition("/")[2].strip()
+        if total.isdigit():
+            return int(total)
+        length = r.headers.get("content-length", "")
+        return int(length) if length.isdigit() else 0
+
+
 class _RangeFile:
     def __init__(self, url: str, size: int, block: int = 1 << 16):
         self.url = url
-        self.size = size
+        self.size = size if size and size > 0 else _discover_size(url)
         self.block = block
         self.pos = 0
         self._cache: dict[int, bytes] = {}
@@ -452,7 +471,11 @@ def peek_namelist(asset: Asset) -> list[str]:
     import zipfile
 
     try:
-        with zipfile.ZipFile(_RangeFile(asset.url, asset.size)) as zf:
+        reader = _RangeFile(asset.url, asset.size)
+        if not reader.size:
+            raise SourceError(f"could not read {asset.name} remotely: the release reports "
+                              "no size and the server answered no Content-Range")
+        with zipfile.ZipFile(reader) as zf:
             return zf.namelist()
     except (zipfile.BadZipFile, httpx.HTTPError) as exc:
         raise SourceError(f"could not read {asset.name} remotely: {exc}") from None
