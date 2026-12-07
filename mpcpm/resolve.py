@@ -8,7 +8,7 @@ import time
 
 from .card import Card
 from .registry import Recipe, Registry
-from .source import SourceError, compare_versions, watch_token
+from .source import SourceError, cached_watch, compare_versions, watch_token
 
 CURRENT = "current"
 UPDATE = "update"
@@ -73,7 +73,8 @@ HOST_ALIASES = {"melodee-sample": "melodee", "mpselector": "mpselector",
                 "mpc-sample-tracker": "mpctracker"}
 
 
-def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str | None) -> Row:
+def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str | None,
+                cached_only: bool = False) -> Row:
     """A project with no repo: installable by hand, trackable through a page."""
     add_hint = f"'mpcpm add {recipe.id} <archive>'"
     if not recipe.watch_url:
@@ -84,8 +85,18 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
         return Row(recipe, State.REVIEW, installed_version, None,
                    f"manual download{tail}; install with {add_hint}")
 
+    cached = cached_watch(recipe.watch_url) if cached_only else None
+    if cached_only and cached is None:
+        # Nothing read yet, and the page is not the place to find out: say so and
+        # let the background refresh fill it in.
+        label = "installed; watched page not read yet" if installed_version else \
+                f"manual download - page not read yet; install with {add_hint}"
+        return Row(recipe, State.UNKNOWN if not installed_version else State.CURRENT,
+                   installed_version, None, label)
+
     try:
-        token, display = watch_token(recipe.watch_url, recipe.watch_pattern)
+        token, display = cached if cached else watch_token(recipe.watch_url,
+                                                           recipe.watch_pattern)
     except SourceError as exc:
         return Row(recipe, State.ERROR, installed_version, None, str(exc))
 
@@ -109,22 +120,28 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
     return row
 
 
-def evaluate(recipe: Recipe, card: Card, github, firmware: str | None = None) -> Row:
+def evaluate(recipe: Recipe, card: Card, github, firmware: str | None = None,
+             cached_only: bool = False) -> Row:
     """What this recipe looks like on the card - or on the firmware you name.
 
     `firmware` is the read-only preview: the card keeps its recorded version, and
     the gate is asked about the one you are considering. Nothing is written, which
     is the whole point - a downgrade should be a look before it is a flash.
+
+    `cached_only` is for a caller that must not wait on a network: every value comes
+    from what is already on disk, and a package with nothing cached resolves as
+    unknown rather than stalling the page behind a timeout.
     """
     preview = firmware is not None
-    row = _evaluate(recipe, card, github, firmware or card.firmware, preview=preview)
+    row = _evaluate(recipe, card, github, firmware or card.firmware, preview=preview,
+                    cached_only=cached_only)
     entry = card.installed.get(recipe.id) or {}
     row.checksum = entry.get("checksum_source")
     return row
 
 
 def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
-              preview: bool = False) -> Row:
+              preview: bool = False, cached_only: bool = False) -> Row:
     installed = card.installed.get(recipe.id)
     installed_version = installed["version"] if installed else None
 
@@ -137,7 +154,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     # A watched manual project is trackable even before its install steps exist:
     # you still want to know a new build landed.
     if not recipe.repo and recipe.watch_url:
-        return _manual_row(recipe, installed, installed_version)
+        return _manual_row(recipe, installed, installed_version, cached_only)
 
     # A draft has no install steps and can never be installed, so it is not worth
     # a GitHub request - with a large registry that is the difference between a
@@ -166,17 +183,35 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
 
     # No repo: a hand-downloaded copy plus an optional watched page.
     if not recipe.repo:
-        return _manual_row(recipe, installed, installed_version)
+        return _manual_row(recipe, installed, installed_version, cached_only)
 
-    try:
-        release = github.latest_release(recipe.repo)
-        latest = release.version
-    except SourceError as exc:
-        return Row(recipe, State.ERROR, installed_version, None, str(exc))
+    if cached_only:
+        cached = getattr(github, "cached_release", None)
+        try:
+            # No cache notion on this object (a test double): its answer is already
+            # local, so use it. A real GitHub always has the cached path.
+            release = cached(recipe.repo) if callable(cached) else \
+                github.latest_release(recipe.repo)
+        except SourceError as exc:
+            return Row(recipe, State.ERROR, installed_version, None, str(exc))
+        if release is None:
+            return Row(recipe, State.UNKNOWN, installed_version, None,
+                       "release not read yet; it fills in on the next refresh")
+    else:
+        try:
+            release = github.latest_release(recipe.repo)
+        except SourceError as exc:
+            return Row(recipe, State.ERROR, installed_version, None, str(exc))
+    latest = release.version
 
     row = Row(recipe, State.UNKNOWN, installed_version, latest)
     row.released = release.published
-    stats = getattr(github, "repo_stats", lambda r: {})(recipe.repo)
+    if cached_only:
+        stats_of = getattr(github, "cached_stats", None) or getattr(
+            github, "repo_stats", lambda r: {})
+        stats = stats_of(recipe.repo)
+    else:
+        stats = getattr(github, "repo_stats", lambda r: {})(recipe.repo)
     row.stars = int(stats.get("stars") or 0)
     row.pushed = stats.get("pushed")
 
@@ -259,8 +294,9 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
 
 
 def evaluate_all(registry: Registry, card: Card, github,
-                 firmware: str | None = None) -> list[Row]:
-    return [evaluate(r, card, github, firmware) for r in registry]
+                 firmware: str | None = None, cached_only: bool = False) -> list[Row]:
+    return [evaluate(r, card, github, firmware, cached_only=cached_only)
+            for r in registry]
 
 
 def annotate_reinstalls(rows: list[Row], card: Card) -> list[Row]:

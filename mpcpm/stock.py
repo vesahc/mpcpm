@@ -83,6 +83,18 @@ def fetch(url: str = DEFAULT_URL, ttl: int | None = None) -> dict[str, StockFirm
     return models
 
 
+def cached(url: str = DEFAULT_URL) -> dict[str, StockFirmware] | None:
+    """The last published list, whatever its age. Never makes a request."""
+    try:
+        cache = json.loads((CACHE / "stock.json").read_text())
+    except (OSError, ValueError):
+        return None
+    hit = cache.get(url)
+    if not hit or not hit.get("models"):
+        return None
+    return {k: StockFirmware(**v) for k, v in hit["models"].items()}
+
+
 def relation(card_version: str | None, published: str) -> str:
     """How the card's stock firmware compares with what Akai publishes."""
     if not card_version:
