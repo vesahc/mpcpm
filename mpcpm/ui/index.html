@@ -389,6 +389,8 @@ function searchRows() {
 }
 
 function renderSearch() {
+  // The search view acts on the whole catalogue, so the install control comes back.
+  document.getElementById("installall").hidden = false;
   const rows = limitRows(searchRows());
   shownRows = rows;
   document.getElementById("legend").textContent =
@@ -571,8 +573,9 @@ function renderTabs() {
       + "card. “Stock app” is the maker's claim, not something tested here. "
       + "“Newest update” uses the latest release date where one is known, and the repo's "
       + "last push otherwise."
-    : "Card view: what is on the card first, then what could be installed on it. "
-      + "Parked systems and the trash are listed underneath. "
+    : "Card view: what is on this card, and what it says about itself. "
+      + "Packages that could be installed here are in the Catalogue, filtered to "
+      + "this firmware. Parked systems and the trash are listed underneath. "
       + "“Most starred” and “newest update” come from GitHub; stars are a rough "
       + "popularity signal, not a quality one.";
   const desk = document.getElementById("deskonly");
@@ -580,7 +583,9 @@ function renderTabs() {
   if (desk.disabled) desk.checked = false;
   const cardcb = document.getElementById("cardonly");
   cardcb.disabled = ui.view !== "catalogue";
-  if (cardcb.disabled) cardcb.checked = false;
+  // The footer's Catalogue link sets `ui.cardOnly` before this runs, so the box has
+  // to follow the state and not merely be cleared when it is disabled.
+  cardcb.checked = cardcb.disabled ? false : !!ui.cardOnly;
   const inst = document.getElementById("instonly");
   inst.disabled = ui.view !== "card";
   if (inst.disabled) inst.checked = false;
@@ -611,6 +616,8 @@ function catalogueRows({ ignoreKind = false } = {}) {
 }
 
 function renderCatalogue() {
+  // Installing happens here now: the Card view is a record of what is on the card.
+  document.getElementById("installall").hidden = false;
   const box = document.getElementById("rows");
   box.textContent = "";
   const rows = limitRows(catalogueRows());
@@ -1195,7 +1202,11 @@ function render() {
   renderLauncherBanner();
   renderParkBanner();
 
-  const allRows = visibleRows();
+  // The Card view is about this card: what is on it, and what the card says about
+  // it. What could be installed here is the Catalogue's question, and it has its
+  // own firmware filter; keeping both in one list put a 1.4-only build next to a
+  // system that is running, which reads as a contradiction.
+  const allRows = visibleRows().filter(r => r.on_card);
   const rows = limitRows(allRows);
   shownRows = rows;
   const box = document.getElementById("rows");
@@ -1208,14 +1219,14 @@ function render() {
   const prov = provisioning();
   rows.forEach(r => {
     if (!kindGrouped) {
-      // Two different claims share this list: what is on the card, and what could
-      // be put on it. Side by side they read as one list of card contents ("even
-      // GRIDZILLA shows as being on the card"), so say which is which.
-      const bucket = r.installed ? "on" : "off";
+      // Two different claims share this list: what is on the card, and what is
+      // recorded as having been taken off it. Side by side they read as one list
+      // of card contents, so say which is which.
+      const bucket = r.state === "removed" ? "off" : "on";
       if (bucket !== lastBucket) {
         box.append(el("div", "group", bucket === "on"
-          ? `On this card · ${rows.filter(x => x.installed).length}`
-          : `Not on this card, available to install · ${rows.filter(x => !x.installed).length}`));
+          ? `On this card · ${rows.filter(x => x.state !== "removed").length}`
+          : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
         lastBucket = bucket;
       }
     } else if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
@@ -1430,9 +1441,15 @@ function render() {
                  + "No file is written, and Forget undoes it";
   adoptBtn.disabled = busy || adoptable.length < 2;
   adoptBtn.onclick = () => adoptMany(adoptable.map(r => r.id));
+  // Nothing on this page installs: a package that is not on the card belongs to the
+  // Catalogue, which has the filters for it. The footer says how many fit and takes
+  // you there with those filters already set.
+  document.getElementById("installall").hidden = true;
+  const elsewhere = (state.rows || []).filter(r => !r.on_card && r.state === "new");
   document.getElementById("dry").title =
     "Shows what the two buttons above would do, without downloading anything";
-  document.getElementById("foot").textContent =
+  const foot = document.getElementById("foot");
+  foot.textContent =
     ((ui.q ? `${rows.length} of ${state.rows.length} match “${ui.q}”. ` : "") +
      (s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
      (s.trash && s.trash.items
@@ -1440,6 +1457,26 @@ function render() {
          `empty it with mpcpm empty-trash --all. `
        : "") +
      "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
+  // Always offer the door: a card with nothing on it is exactly when "what could go
+  // on here" is the next question, and the count is only meaningful when some of
+  // them actually fit this firmware.
+  const fitNote = elsewhere.length
+    ? ` · ${elsewhere.length} ready to install on ${s.card.firmware || "this card"}`
+    : "";
+  {
+    foot.append(" ");
+    const go = el("button", "quiet", `open the Catalogue${fitNote}`);
+    go.title = "Switches to the Catalogue showing only what installs to a card "
+             + "and what runs on this firmware";
+    go.onclick = () => {
+      ui.view = "catalogue";
+      ui.cardOnly = true;
+      ui.showAllFirmware = false;
+      saveUi();
+      render();
+    };
+    foot.append(go);
+  }
 }
 
 async function refresh(retry = true) {

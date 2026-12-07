@@ -190,6 +190,13 @@ class App:
                 # information even when 0.2.0 will not run here either.
                 "newer": r.latest if (r.installed and r.latest and _is_newer(r.latest, r.installed)) else None,
                 "parked": r.recipe.id in self.card.parked,
+                # Is this thing on this card at all? The Card view answers that
+                # question and nothing else; what could be installed here is the
+                # Catalogue's job, with its own firmware filter. A tombstone whose
+                # build this card refuses resolves as held, and a held row is not on
+                # the card, so it belongs in the Catalogue like any other refusal.
+                "on_card": bool(r.recipe.id in self.card.installed
+                                or r.state in (resolve.FOUND, resolve.REMOVED)),
                 "not_compatible": r.not_compatible,
                 # What the recipe claims, so the row can name the firmware it wants
                 # instead of saying "not compatible" and leaving the reader to guess.
