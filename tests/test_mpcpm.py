@@ -175,6 +175,14 @@ def test_restore_puts_a_removed_package_back(tmp_path, card):
     assert "thing" in card.installed and "thing" not in card.removed
 
 
+def test_recipe_carries_how_to_see_it_and_what_to_watch_for(tmp_path):
+    recipe = write_recipe(
+        tmp_path,
+        extra="usage: '16 Levels, then hold SHIFT'\nhazards:\n  - 'answer No when it asks about the card script'\n")
+    assert recipe.usage == "16 Levels, then hold SHIFT"
+    assert recipe.hazards == ["answer No when it asks about the card script"]
+
+
 def test_empty_trash_deletes_only_when_asked(tmp_path, card):
     recipe = write_recipe(tmp_path)
     archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})

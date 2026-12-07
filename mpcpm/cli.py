@@ -357,6 +357,10 @@ def cmd_sync(args) -> int:
                   f"  {c('previous version kept in .mpcpm/backup', DIM)}")
             if result["device_action"]:
                 print(c(f"  on the MPC: {result['device_action']}", CYAN))
+            if recipe.usage:
+                print(c(f"  to see it: {' '.join(recipe.usage.split())}", CYAN))
+            for hazard in recipe.hazards:
+                print(c(f"  careful: {' '.join(hazard.split())}", YELLOW))
         except (SourceError, install.InstallError) as exc:
             failures += 1
             print(c(f"  failed: {exc}", RED))

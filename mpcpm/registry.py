@@ -94,6 +94,13 @@ class Recipe:
     device_action: str | None = None
     homepage: str | None = None
     notes: str | None = None
+    # How to see it working, in one or two imperative lines. A stock-app mod draws
+    # nothing until you are on the screen it patches, and "it didn't work" turned
+    # out twice to mean "I was on the wrong screen", so the recipe carries the answer.
+    usage: str | None = None
+    # Anything with consequences, in the same voice as a warning. The page gives
+    # these the caution treatment rather than another explanatory paragraph.
+    hazards: list[str] = field(default_factory=list)
     # The archive shape `mpcpm classify` recognised, if it has been run. A layout
     # is a fact about the file list; it is not a claim that the build works.
     layout: str | None = None
@@ -281,6 +288,9 @@ class Recipe:
             device_action=raw.get("device_action"),
             homepage=raw.get("homepage"),
             notes=raw.get("notes"),
+            usage=(str(raw["usage"]).strip() if raw.get("usage") else None),
+            hazards=([str(raw["hazards"])] if isinstance(raw.get("hazards"), str)
+                     else [str(h).strip() for h in raw.get("hazards") or [] if str(h).strip()]),
             layout=raw.get("layout"),
             tested=raw.get("tested") or [],
             path=path,
