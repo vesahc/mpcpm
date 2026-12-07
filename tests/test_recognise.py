@@ -7,9 +7,11 @@ the launcher's `firmware.txt` stamp.
 
 from __future__ import annotations
 
+from types import SimpleNamespace as Namespace
+
 import pytest
 
-from mpcpm import install, recognise, resolve
+from mpcpm import cli, install, recognise, resolve
 from mpcpm.card import Card, CardError
 from mpcpm.registry import Registry
 from mpcpm.source import Release
@@ -299,7 +301,30 @@ def test_an_adopted_version_is_compared_like_any_other(tmp_path):
     assert "adopted" in row.reason
 
 
-# ---- what the rows say ----------------------------------------------------
+def test_forget_drops_an_adopted_record_and_keeps_the_files(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    recognise.adopt(entry_for(recognise.scan(card, registry), "SampQOL-0.3.0"), card)
+    assert "sampqol" in card.installed
+
+    cli.cmd_forget(Namespace(card=str(card.root), ids="sampqol", dry_run=False))
+
+    assert "sampqol" not in card.installed
+    assert (card.root / "autorun/mods/SampQOL-0.3.0/mpcqol.so").is_file()
+
+
+def test_forget_refuses_a_record_mpcpm_wrote_itself(tmp_path):
+    card = build_card(tmp_path)
+    entry = {"version": "0.5.1", "sha256": "a" * 64, "files": [], "checksum_source": "none"}
+    state = card.state()
+    state.setdefault("installed", {})["sampqol"] = entry
+    card.save_state(state)
+
+    cli.cmd_forget(Namespace(card=str(card.root), ids="sampqol", dry_run=False))
+
+    # Dropping this record would leave files nothing can name, so it stays.
+    assert card.installed["sampqol"]["sha256"] == "a" * 64
+
 
 def test_a_found_row_is_reported_and_never_actionable(tmp_path):
     card = build_card(tmp_path)

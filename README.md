@@ -122,6 +122,7 @@ mpcpm remove mpctracker                                        # only files we i
 mpcpm purge gridzilla                                          # the same, with no record of it
 mpcpm card status                                              # what is on it, adopted or not
 mpcpm adopt sampqol,melodee                                    # record what a menu already put there
+mpcpm forget sampqol                                           # drop that record, leave the files
 mpcpm trash                                                    # what is sitting in the trash
 mpcpm restore mpctracker                                       # put it back
 mpcpm empty-trash --older-than 30                              # or --all, to delete for good
@@ -196,6 +197,10 @@ It is marked differently from an installed one on purpose: the archive was never
 seen, so there is no hash to record and `check` prints `checksum unrecorded`. Data
 folders at the card root are left out of the record and named, because
 `tracker/` holds songs rather than the package.
+
+`mpcpm forget <id>` is the undo: it drops an adopted record and touches nothing
+else, so the files stay exactly where they are. It refuses a record mpcpm wrote
+itself, because that record is the only thing `remove` has to go on.
 
 Releases are cached on disk for 15 minutes (`MPCPM_CACHE_TTL`). When the GitHub
 REST API is rate limited, the tool falls back to the releases Atom feed plus the
@@ -478,12 +483,12 @@ claims collide.
 python -m pytest tests -q
 ```
 
-111 tests, no network: archive layout parsing (including archives with no directory
+113 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for, and
-recognition of a card built by hand (firmware stamp, menu labels, adoption, and
-what a remove after adoption may take).
+recognition of a card built by hand (firmware stamp, menu labels, adoption, the
+undo, and what a remove after adoption may take).
 
 ## Safety and disclaimer
 
