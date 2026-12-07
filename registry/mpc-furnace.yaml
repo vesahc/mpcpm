@@ -9,7 +9,14 @@ source:
   repo: garrettjwilke/mpc-furnace
   asset: ^mpc-furnace\.zip$
 requires:
-  firmware: []
+  firmware:
+  - 1.4.0.8
+tested:
+- by: vesahc, on a 1.4.0.8 unit
+  firmware: 1.4.0.8
+  note: 1.0.0 opened from Cover Flow and ran under MP Selector 1.3.1
+  url: https://github.com/fomoPhil/mpselector/releases/tag/v1.3.1
+usage: Opens from Cover Flow into Furnace's own screen.
 hosted:
   mpselector:
     base: firmware/{id}
@@ -24,7 +31,5 @@ install:
   - autorun
 notes: 'Ships a bare `autorun/` holding `autorun.json` and `autorun.sh`, which is the copy-in shape MP
   Selector documents: firmware/{id}/ gets the release''s own autorun folder and the menu runs the script
-  its autorun.json names. The project states no stock firmware version, so the recipe claims none and
-  the card needs `--force-firmware` to try it; MP Selector 1.3.1 lists this release as opening on 1.4.0.8,
-  which is what the folder''s `akai` line is written from. Nothing here is a claim that the build runs
-  on this firmware.'
+  its autorun.json names. The project states no stock firmware version, so what admits 1.4.0.8 here is
+  the card rather than a README: it was opened from Cover Flow under MP Selector 1.3.1 on a 1.4.0.8 unit.'
