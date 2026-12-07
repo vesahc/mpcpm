@@ -262,6 +262,17 @@ def test_remove_takes_what_the_installer_added_and_keeps_a_shared_file(tmp_path,
     assert back["restored"] == 2 and (card.root / "WaveGrid/app.bin").is_file()
 
 
+def test_a_named_row_the_firmware_gate_held_needs_an_explicit_override():
+    from types import SimpleNamespace
+    from mpcpm.cli import firmware_override
+
+    held = SimpleNamespace(not_compatible=True, reason="built for 1.3.0.12; card is on 1.4.0.8")
+    assert firmware_override(held, allowed=False) == (None, held.reason)
+    assert firmware_override(held, allowed=True) == (held.reason, None)
+    fine = SimpleNamespace(not_compatible=False, reason="")
+    assert firmware_override(fine, allowed=False) == (None, None)
+
+
 def test_empty_trash_deletes_only_when_asked(tmp_path, card):
     recipe = write_recipe(tmp_path)
     archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})

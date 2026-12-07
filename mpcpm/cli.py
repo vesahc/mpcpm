@@ -246,8 +246,26 @@ def cmd_plan(args) -> int:
     return 0
 
 
-def install_row(row, card, github, dry_run: bool = False) -> dict:
-    """Download, verify and install one resolved row. Used by the CLI and the UI."""
+def firmware_override(row, allowed: bool) -> tuple[str | None, str | None]:
+    """(reason to record, refusal) for a row the firmware gate held.
+
+    Naming an id is not consent: without the flag the refusal is the answer. With it,
+    the gate's own words are recorded on the install entry, so nothing later reads as
+    a normal install of a build that was never claimed for this card.
+    """
+    if not row.not_compatible:
+        return None, None
+    return (row.reason, None) if allowed else (None, row.reason)
+
+
+def install_row(row, card, github, dry_run: bool = False,
+                forced: str | None = None) -> dict:
+    """Download, verify and install one resolved row. Used by the CLI and the UI.
+
+    `forced` carries the gate's own refusal when the caller overrode a firmware
+    mismatch. It is recorded on the install entry, so the card says afterwards that
+    this build went on outside its claim rather than looking like a normal install.
+    """
     recipe = row.recipe
     release = github.latest_release(recipe.repo)
     asset = github.pick_asset(release, recipe.asset)
@@ -280,6 +298,11 @@ def install_row(row, card, github, dry_run: bool = False) -> dict:
     source = "upstream" if expect else "none"
     entry = install.apply(recipe, path, digest, card, release.version,
                           source_url=asset.url, checksum_source=source)
+    if forced:
+        state = card.state()
+        state.setdefault("installed", {}).get(recipe.id, {})["forced"] = forced
+        card.save_state(state)
+        entry = {**entry, "forced": forced}
     result["sha256"] = digest
     result["checksum_source"] = source
     result["files"] = len(entry["files"])
@@ -345,12 +368,27 @@ def cmd_sync(args) -> int:
         recipe = row.recipe
         try:
             print(f"\n  {c(recipe.name, BOLD)}")
-            result = install_row(row, card, github, dry_run=args.dry_run)
+            # Naming an id is not consent to install a build the gate refused: the
+            # whole point of the firmware gate is that this build will not start.
+            # The override is explicit and it is recorded on the card, so the row
+            # afterwards says it was installed outside its claim.
+            forced, refusal = firmware_override(row, getattr(args, "force_firmware", False))
+            if refusal:
+                failures += 1
+                print(c(f"  refused: {refusal}", RED))
+                print(c(f"  nothing for the card: re-run with --force-firmware to install "
+                        f"it anyway and record that you did", DIM))
+                continue
+            result = install_row(row, card, github, dry_run=args.dry_run, forced=forced)
             if args.dry_run:
                 print(c(f"  would install {result['asset']} "
                         f"({result['size'] / 1e6:.1f} MB)", DIM))
+                if forced:
+                    print(c(f"  outside its claim: {forced} (--force-firmware)", YELLOW))
                 continue
             print(f"  {result['version']} - {result['asset']}")
+            if forced:
+                print(c(f"  installed outside its claim: {forced}", YELLOW))
             print(c(f"  sha256 {result['sha256']}", DIM))
             print(f"  {result['added']} added, {result['replaced']} replaced → "
                   f"{result['files']} files"
@@ -1177,6 +1215,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--new", action="store_true",
                    help="only install things that are not on the card yet")
     s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--force-firmware", action="store_true",
+                   help="install a build the firmware gate refused, and record that on the card")
     s.add_argument("--yes", "-y", action="store_true")
     s.add_argument("--verbose", "-v", action="store_true")
     s.set_defaults(func=cmd_sync)
