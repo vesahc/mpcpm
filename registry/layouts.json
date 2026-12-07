@@ -1,0 +1,1000 @@
+{
+ "1604-drive": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Clark F - VST - 1604 Drive",
+     "to": "Clark F - VST - 1604 Drive",
+     "claims": [
+      "Clark F - VST - 1604 Drive"
+     ]
+    }
+   ]
+  }
+ },
+ "am-mod": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "arpeggigator": {
+  "layout": "autorun-root",
+  "title": "autorun/ plus a root autorun.sh",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    },
+    {
+     "mode": "file",
+     "from": "*/autorun.sh",
+     "to": "autorun.sh",
+     "claims": [
+      "autorun.sh"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "beat-train": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "console-mpc": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "disco-pole": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Clark F - VST - Disco Pole",
+     "to": "Clark F - VST - Disco Pole",
+     "claims": [
+      "Clark F - VST - Disco Pole"
+     ]
+    }
+   ]
+  }
+ },
+ "draw-handler": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "epicycle": {
+  "layout": "autorun-root",
+  "title": "autorun/ plus a root autorun.sh",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    },
+    {
+     "mode": "file",
+     "from": "*/autorun.sh",
+     "to": "autorun.sh",
+     "claims": [
+      "autorun.sh"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "fm-step": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "hdslave-anvil-synth": {
+  "layout": "stock-plugin",
+  "title": "plug-in binaries for the stock firmware",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "file",
+     "from": "Plugins/Anvil.clap",
+     "to": "Plugins/Anvil.clap",
+     "claims": [
+      "Plugins/Anvil.clap"
+     ]
+    },
+    {
+     "mode": "tree",
+     "from": "PluginDocs/hdslave Anvil-docs",
+     "to": "PluginDocs/hdslave Anvil-docs",
+     "claims": [
+      "PluginDocs/hdslave Anvil-docs"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-cortex-filter": {
+  "layout": "stock-plugin",
+  "title": "plug-in binaries for the stock firmware",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "file",
+     "from": "Plugins/CortexFilter.clap",
+     "to": "Plugins/CortexFilter.clap",
+     "claims": [
+      "Plugins/CortexFilter.clap"
+     ]
+    },
+    {
+     "mode": "tree",
+     "from": "PluginDocs/hdslave Cortex Filter-docs",
+     "to": "PluginDocs/hdslave Cortex Filter-docs",
+     "claims": [
+      "PluginDocs/hdslave Cortex Filter-docs"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-foundry-drum-machine": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Foundry.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-machine": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Machine.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-moonbass-synth": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave MoonBass.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-mystik-synth": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Mystik.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-necronomicon-synth": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Necronomicon.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-nexus-synth": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Nexus.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-psychic-synth": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Psychic.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-reverie-synth": {
+  "layout": "stock-plugin",
+  "title": "plug-in binaries for the stock firmware",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "file",
+     "from": "Plugins/Reverie.clap",
+     "to": "Plugins/Reverie.clap",
+     "claims": [
+      "Plugins/Reverie.clap"
+     ]
+    },
+    {
+     "mode": "tree",
+     "from": "PluginDocs/hdslave Reverie-docs",
+     "to": "PluginDocs/hdslave Reverie-docs",
+     "claims": [
+      "PluginDocs/hdslave Reverie-docs"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-slink-synth": {
+  "layout": "stock-plugin",
+  "title": "plug-in binaries for the stock firmware",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "file",
+     "from": "Plugins/TB-MPC-3-P-0.clap",
+     "to": "Plugins/TB-MPC-3-P-0.clap",
+     "claims": [
+      "Plugins/TB-MPC-3-P-0.clap"
+     ]
+    },
+    {
+     "mode": "tree",
+     "from": "PluginDocs/hdslave Slink-docs",
+     "to": "PluginDocs/hdslave Slink-docs",
+     "claims": [
+      "PluginDocs/hdslave Slink-docs"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslave-synths": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Anvil.clap",
+      "Melodee/Plugins/hdslave/hdslave Cortex Filter.clap",
+      "Melodee/Plugins/hdslave/hdslave Foundry.clap",
+      "Melodee/Plugins/hdslave/hdslave Machine.clap",
+      "Melodee/Plugins/hdslave/hdslave MoonBass.clap",
+      "Melodee/Plugins/hdslave/hdslave Mystik.clap",
+      "Melodee/Plugins/hdslave/hdslave Necronomicon.clap",
+      "Melodee/Plugins/hdslave/hdslave Nexus.clap",
+      "Melodee/Plugins/hdslave/hdslave Psychic.clap",
+      "Melodee/Plugins/hdslave/hdslave Reverie.clap",
+      "Melodee/Plugins/hdslave/hdslave TB-MPC-3-P-0.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hdslaveos": {
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
+     "claims": [
+      "Melodee/Plugins/hdslave/hdslave Anvil.clap",
+      "Melodee/Plugins/hdslave/hdslave Cortex Filter.clap",
+      "Melodee/Plugins/hdslave/hdslave Foundry.clap",
+      "Melodee/Plugins/hdslave/hdslave Machine.clap",
+      "Melodee/Plugins/hdslave/hdslave MoonBass.clap",
+      "Melodee/Plugins/hdslave/hdslave Mystik.clap",
+      "Melodee/Plugins/hdslave/hdslave Necronomicon.clap",
+      "Melodee/Plugins/hdslave/hdslave Nexus.clap",
+      "Melodee/Plugins/hdslave/hdslave Psychic.clap",
+      "Melodee/Plugins/hdslave/hdslave Reverie.clap",
+      "Melodee/Plugins/hdslave/hdslave TB-MPC-3-P-0.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "hs-mpc-free": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "kaosample": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "melodee-chip": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "melodee-pd": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "melodee-poly": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "mpc-600-s": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/stems",
+     "to": "stems",
+     "claims": [
+      "stems"
+     ]
+    }
+   ]
+  }
+ },
+ "mpc-addin-sample-kitload": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "mpc-addin-sample-rack": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "mpc-calculator": {
+  "layout": "mpselector-firmware",
+  "title": "MP Selector firmware folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "firmware",
+     "to": "firmware/{id}",
+     "claims": [
+      "firmware/{id}"
+     ]
+    }
+   ]
+  }
+ },
+ "mpc-guitar": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "MPC Guitar Project - VST - MPC Guitar",
+     "to": "MPC Guitar Project - VST - MPC Guitar",
+     "claims": [
+      "MPC Guitar Project - VST - MPC Guitar"
+     ]
+    }
+   ]
+  }
+ },
+ "mpc-minimod": {
+  "layout": "autorun-root",
+  "title": "autorun/ plus a root autorun.sh",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    },
+    {
+     "mode": "file",
+     "from": "*/autorun.sh",
+     "to": "autorun.sh",
+     "claims": [
+      "autorun.sh"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "mpc-nam-player": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Vazgen - VST - NAM Player",
+     "to": "Vazgen - VST - NAM Player",
+     "claims": [
+      "Vazgen - VST - NAM Player"
+     ]
+    }
+   ]
+  }
+ },
+ "mpc-plugins": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/DJ Effects.vst",
+     "to": "DJ Effects.vst",
+     "claims": [
+      "DJ Effects.vst"
+     ]
+    }
+   ]
+  }
+ },
+ "mpc-remote": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "mpc-sample-doom": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "mpc-sample-draw-handler": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "mpc-sample-engine-ports": {
+  "layout": "mpselector-firmware",
+  "title": "MP Selector firmware folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/firmware",
+     "to": "firmware/{id}",
+     "claims": [
+      "firmware/{id}"
+     ]
+    }
+   ]
+  }
+ },
+ "mpc-sample-root-ssh": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "mpc-simple-plugins": {
+  "layout": "stock-plugin",
+  "title": "plug-in binaries for the stock firmware",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "file",
+     "from": "MPC-Simple/Plugins/Surge XT.clap",
+     "to": "Plugins/Surge XT.clap",
+     "claims": [
+      "Plugins/Surge XT.clap"
+     ]
+    }
+   ]
+  }
+ },
+ "mpc-stemloop": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "mpc-vst-plaits": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "mpc-vst-tuner": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/Plugin Skins",
+     "to": "Plugin Skins",
+     "claims": [
+      "Plugin Skins"
+     ]
+    }
+   ]
+  }
+ },
+ "pitch-snap": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Justin Knight - VST - Pitch Snap",
+     "to": "Justin Knight - VST - Pitch Snap",
+     "claims": [
+      "Justin Knight - VST - Pitch Snap"
+     ]
+    }
+   ]
+  }
+ },
+ "rhythmer-os": {
+  "layout": "mpselector-firmware",
+  "title": "MP Selector firmware folder",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/firmware",
+     "to": "firmware/{id}",
+     "claims": [
+      "firmware/{id}"
+     ]
+    }
+   ]
+  }
+ },
+ "sample-base": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "scalemode": {
+  "layout": "plugin-installer",
+  "title": "a package that ships its own installer script",
+  "checked": "2026-12-07"
+ },
+ "sxl": {
+  "layout": "autorun-root",
+  "title": "autorun/ plus a root autorun.sh",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    },
+    {
+     "mode": "file",
+     "from": "*/autorun.sh",
+     "to": "autorun.sh",
+     "claims": [
+      "autorun.sh"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ },
+ "tape-workshop": {
+  "layout": "app-dir",
+  "title": "a single app folder plus a root autorun.sh",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/melodee",
+     "to": "melodee",
+     "claims": [
+      "melodee"
+     ]
+    },
+    {
+     "mode": "file",
+     "from": "*/autorun.sh",
+     "to": "autorun.sh",
+     "claims": [
+      "autorun.sh"
+     ]
+    }
+   ]
+  }
+ },
+ "top-10-boards-mpc": {
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "Fleet Warzone - VST - EaSkiB50Pre",
+     "to": "Fleet Warzone - VST - EaSkiB50Pre",
+     "claims": [
+      "Fleet Warzone - VST - EaSkiB50Pre"
+     ]
+    }
+   ]
+  }
+ },
+ "usb-declick-mpc-sample": {
+  "layout": "autorun-fragment",
+  "title": "autorun/ only",
+  "checked": "2026-12-07",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "autorun",
+     "to": "autorun",
+     "claims": [
+      "autorun"
+     ]
+    }
+   ],
+   "hosted": {
+    "sampleboot": {
+     "base": "autorun/mods/{name}",
+     "write": {
+      "sampleboot.txt": "{name} {version}"
+     }
+    },
+    "mpselector": {
+     "base": "firmware/{id}"
+    }
+   }
+  }
+ }
+}
