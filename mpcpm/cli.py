@@ -591,6 +591,41 @@ def cmd_adopt(args) -> int:
     return 0
 
 
+def cmd_forget(args) -> int:
+    """Drop an adopted record without touching a single file on the card.
+
+    Adopt's undo. It refuses anything adopt did not write: a record for a real
+    install is the only thing `remove` has to go on, and dropping it would leave
+    files nobody can name.
+    """
+    card = pick_card(args)
+    wanted = {x.strip() for x in args.ids.split(",") if x.strip()}
+    state = card.state()
+    installed = state.get("installed", {})
+    dropped, refused = [], []
+    for rid in sorted(wanted):
+        entry = installed.get(rid)
+        if entry is None:
+            refused.append((rid, "no record on this card"))
+        elif not entry.get("found"):
+            refused.append((rid, "installed by mpcpm, not adopted; 'remove' takes its "
+                                 "files, and dropping the record would leave them unnamed"))
+        else:
+            dropped.append(rid)
+    for rid, why in refused:
+        print(c(f"  {rid}: {why}", YELLOW))
+    if args.dry_run:
+        for rid in dropped:
+            print(f"  would forget {rid} (the files stay where they are)")
+        return 0
+    for rid in dropped:
+        installed.pop(rid, None)
+        print(f"  forgot {rid}; its files are exactly as they were")
+    if dropped:
+        card.save_state(state)
+    return 0
+
+
 def cmd_import(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     if args.runmpc:
@@ -1343,6 +1378,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dry-run", action="store_true",
                    help="say what would be recorded, write nothing")
     s.set_defaults(func=cmd_adopt)
+
+    s = sub.add_parser("forget", help="drop an adopted record, leaving the files alone")
+    s.add_argument("ids", help="comma separated ids")
+    s.add_argument("--dry-run", action="store_true",
+                   help="say what would be dropped, write nothing")
+    s.set_defaults(func=cmd_forget)
 
     s = sub.add_parser("trash", help="what is in the card's trash")
     s.set_defaults(func=cmd_trash)
