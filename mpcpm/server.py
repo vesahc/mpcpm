@@ -254,6 +254,9 @@ class App:
                 # Adopted records were read off the card, not installed by us: the
                 # row can be forgotten without touching a file.
                 "adopted": bool((self.card.installed.get(r.recipe.id) or {}).get("found")),
+                # Has mpcpm written a record of its own for this? Only then does
+                # Remove know which files are its to take.
+                "recorded": r.recipe.id in self.card.installed,
                 # One click records this one; a handful is the same call with more
                 # ids, so the page can offer both without a second code path.
                 "adoptable": r.recipe.id in adoptable_ids,

@@ -88,11 +88,12 @@ The **Card** tab is this card and nothing else: three subcategories, in order.
    their release, and trash rows carry Restore. Emptying the trash stays on the
    command line, because it is the only irreversible step.
 
-Nothing installable is listed here. The footer says how many packages are ready to
-install on this card's firmware and links to the Catalogue with `installs to the
-card` and this firmware already selected, which is where installing belongs: two
-tabs that both answer "what could go on here" is how a 1.4-only build ends up
-looking like something that is on a 1.3 card.
+Nothing installable is listed here. A banner at the top says how many packages run
+on this card's firmware and are not on it, with one button into the Catalogue
+carrying `installs to the card` and this firmware already selected, which is where
+installing belongs: two tabs that both answer "what could go on here" is how a
+1.4-only build ends up looking like something that is on a 1.3 card. An empty card
+gets the same banner saying to start with a boot menu.
 
 The firmware selector filters both tabs, and `all firmware` shows what needs a
 different stock version instead of hiding it. A build the firmware refuses gets a

@@ -257,6 +257,14 @@
     <div class="actions" id="launcheractions"></div>
   </div>
 
+  <div class="banner" id="storebanner" hidden>
+    <div>
+      <h2 id="storetitle">Install something on this card</h2>
+      <p id="storetext"></p>
+    </div>
+    <div class="actions" id="storeactions"></div>
+  </div>
+
   <div class="banner" id="parkbanner" hidden>
     <div>
       <h2 id="parktitle">Systems this firmware cannot run</h2>
@@ -822,6 +830,50 @@ async function importCatalogue() {
   }
 }
 
+// Packages that could be installed here are the Catalogue's business, but the
+// Card tab is where someone looks first, so the door has to be in front of them
+// rather than in a footer sentence.
+function offCardInstallable() {
+  return (state.rows || []).filter(r => !r.on_card && r.state === "new");
+}
+
+function renderStoreBanner() {
+  const banner = document.getElementById("storebanner");
+  const actions = document.getElementById("storeactions");
+  const onCard = (state.rows || []).filter(r => r.on_card && r.state !== "removed");
+  const ready = offCardInstallable();
+  if (!state || !state.card || ui.view !== "card" || (!ready.length && onCard.length)) {
+    hideBanner(banner, "storetext");
+    return;
+  }
+  banner.hidden = false;
+  actions.textContent = "";
+  const title = document.getElementById("storetitle");
+  const text = document.getElementById("storetext");
+  const fw = state.card.firmware || "this card's firmware";
+  if (ready.length) {
+    title.textContent = "There is more for this card";
+    text.textContent = `${ready.length} package${ready.length === 1 ? "" : "s"} ` +
+      `${ready.length === 1 ? "runs" : "run"} on ${fw} and ${ready.length === 1 ? "is" : "are"} ` +
+      `not on it. Installing happens in the Catalogue, so this page stays a record ` +
+      `of what the card actually holds.`;
+  } else {
+    title.textContent = "Nothing on this card yet";
+    text.textContent = "Start with a boot menu: without one the MPC boots the stock " +
+      "app and any system you add never appears. Everything installable is in the " +
+      "Catalogue.";
+  }
+  const go = el("button", "primary", "Open the Catalogue");
+  go.onclick = () => {
+    ui.view = "catalogue";
+    ui.cardOnly = true;
+    ui.showAllFirmware = false;
+    saveUi();
+    render();
+  };
+  actions.append(go);
+}
+
 function renderCatalogueBanner() {
   // The repo ships only hand-checked recipes; the community catalogue is
   // generated on demand. Without this line an empty-ish list looks like the
@@ -1208,6 +1260,7 @@ function render() {
   if (ui.view === "catalogue") { renderCatalogue(); return; }
   renderLauncherBanner();
   renderParkBanner();
+  renderStoreBanner();
 
   // The Card view is about this card: what is on it, and what the card says about
   // it. What could be installed here is the Catalogue's question, and it has its
@@ -1366,7 +1419,9 @@ function render() {
       b.title = "Rename its folder to _<name> so SampleBoot skips it. Nothing is deleted";
       b.onclick = () => parkOne(r.id, r.name);
       act.append(b);
-    } else if (r.state === "found") {
+    } else if (r.state === "found" && r.adoptable) {
+      // Only what adopt can actually record. A draft has no install steps and a
+      // launcher spans the card root, so a button there answers with a refusal.
       const b = el("button", "", "Adopt");
       b.title = "Record what is already on the card so updates can be tracked. "
               + "No file is written";
@@ -1380,7 +1435,9 @@ function render() {
       const b = el("button", "", "Reinstall");
       b.onclick = () => sync([r.id], false);
       act.append(b);
-    } else if (r.installed && !r.adopted) {
+    } else if (r.recorded && !r.adopted) {
+      // Remove works from the record mpcpm wrote. A package it found on the card
+      // has no such record, so there is nothing for Remove to name.
       const b = el("button", "ghost", "Remove");
       b.onclick = () => remove(r.id, r.name);
       act.append(b);
@@ -1452,7 +1509,6 @@ function render() {
   // Catalogue, which has the filters for it. The footer says how many fit and takes
   // you there with those filters already set.
   document.getElementById("installall").hidden = true;
-  const elsewhere = (state.rows || []).filter(r => !r.on_card && r.state === "new");
   document.getElementById("dry").title =
     "Shows what the two buttons above would do, without downloading anything";
   const foot = document.getElementById("foot");
@@ -1464,26 +1520,6 @@ function render() {
          `empty it with mpcpm empty-trash --all. `
        : "") +
      "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
-  // Always offer the door: a card with nothing on it is exactly when "what could go
-  // on here" is the next question, and the count is only meaningful when some of
-  // them actually fit this firmware.
-  const fitNote = elsewhere.length
-    ? ` · ${elsewhere.length} ready to install on ${s.card.firmware || "this card"}`
-    : "";
-  {
-    foot.append(" ");
-    const go = el("button", "quiet", `open the Catalogue${fitNote}`);
-    go.title = "Switches to the Catalogue showing only what installs to a card "
-             + "and what runs on this firmware";
-    go.onclick = () => {
-      ui.view = "catalogue";
-      ui.cardOnly = true;
-      ui.showAllFirmware = false;
-      saveUi();
-      render();
-    };
-    foot.append(go);
-  }
 }
 
 async function refresh(retry = true) {
