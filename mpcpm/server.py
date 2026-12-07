@@ -195,6 +195,8 @@ class App:
                 "tags": r.recipe.tags,
                 "device_action": r.recipe.device_action,
                 "notes": r.recipe.notes or "",
+                "usage": r.recipe.usage or "",
+                "hazards": r.recipe.hazards,
                 "tested": r.recipe.tested,
                 "repo_url": f"https://github.com/{r.recipe.repo}" if r.recipe.repo else "",
                 "homepage": r.recipe.homepage or "",

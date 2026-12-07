@@ -296,6 +296,19 @@ price: pay-what-you-want    # free | paid | pay-what-you-want; paid items are ta
 device: mpc-sample          # hardware family
 ```
 
+Two more say what to do once it is on the card, because a mod that patches the stock
+app draws nothing until you are on the screen it patches, and that is indistinguishable
+from a failed install:
+
+```yaml
+usage: '16 Levels, hold SHIFT: the B1/B2/B3 captions appear, B2 is the mod version.'
+hazards:
+  - 'When it restarts the Akai app from a menu, the MPC asks about the card script again; answer No.'
+```
+
+`usage` prints as `to see it:` at the end of an install, and both fields ride in
+`/api/state` so the page can show them on an installed row.
+
 **Manual and paid items.** A project with no public repo (`source: type: manual`)
 still gets tracked: the catalogue often publishes a page that changes when a new
 build lands, recorded as `watch:`. `check` then reports the page's state, and once
