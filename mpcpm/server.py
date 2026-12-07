@@ -197,6 +197,7 @@ class App:
                 "notes": r.recipe.notes or "",
                 "usage": r.recipe.usage or "",
                 "hazards": r.recipe.hazards,
+                "forced": (self.card.installed.get(r.recipe.id) or {}).get("forced"),
                 "tested": r.recipe.tested,
                 "repo_url": f"https://github.com/{r.recipe.repo}" if r.recipe.repo else "",
                 "homepage": r.recipe.homepage or "",
@@ -460,6 +461,11 @@ class App:
                 if holders:
                     message += f" - remove {holders[0]} first"
                 results.append({"id": rid, "ok": False, "message": message})
+                continue
+            if row.not_compatible:
+                results.append({"id": rid, "ok": False,
+                                "message": row.reason + " - install it with 'mpcpm sync "
+                                           f"--only {rid} --force-firmware' to record the override"})
                 continue
             try:
                 # A parked build sits in `_<name>` - off the menu but still on the

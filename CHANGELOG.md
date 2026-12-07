@@ -50,6 +50,12 @@ pre-1.0, so minor versions may change behaviour.
   printed as `careful:` lines. Both ride in `/api/state`. Twice in one session an
   installed mod was reported as broken when the screen being looked at was simply
   not the one it draws on, which is a gap in the tool rather than in the report.
+- **A firmware override that records itself.** `sync --only <id>` used to install a
+  build the gate had refused, because naming an id skipped the check. It now refuses
+  with the gate's own reason until you add `--force-firmware`; with it, that reason is
+  stored on the install entry (`forced:`), rides in `/api/state`, and stays attached
+  to the package. The page refuses the same call and points at the CLI, so an
+  experiment is never silent and the recipe's claim never changes.
 
 ## [0.2.0] - 2026-12-06
 

@@ -116,6 +116,7 @@ mpcpm check --firmware 1.3.0.12                                # "if I downgrade
 mpcpm plan                                                     # exact releases, sizes, checksums
 mpcpm plan --firmware 1.3.0.12                                 # the same look, against another firmware
 mpcpm sync --only melodee                                      # download, verify, install
+mpcpm sync --only mpctracker --force-firmware                  # try a held build, recorded as such
 mpcpm sync                                                     # everything safe
 mpcpm remove mpctracker                                        # only files we installed
 mpcpm purge gridzilla                                          # the same, with no record of it
@@ -191,6 +192,13 @@ Every state on the page is a dependency question underneath:
   from 0.5.0, SampleBoot needs its own 1.0.5. A recipe declares
   `1.4.0.8 (v0.8.0+)`, the card declares what it is, and anything short of that is
   held with the reason on one line.
+- **A held build needs an explicit override, and the override is recorded.** Naming
+  an id with `--only` is not consent to install something the gate refused: it stays
+  refused until you add `--force-firmware`, and then the gate's own words are stored
+  on the install entry (`forced:`), ride in `/api/state`, and stay attached to the
+  package afterwards. That is how a 1.3 build gets tried on a 1.4 card as an
+  experiment: the claim is untouched, the card says which ones were installed
+  outside theirs.
 - **Path claims.** `autorun/`, `autorun.sh` and `firmware/` can only have one
   owner. Two launchers, or a launcher plus a root-level OS, is an impossible card
   and is refused before a byte is written.
