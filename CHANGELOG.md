@@ -36,6 +36,12 @@ pre-1.0, so minor versions may change behaviour.
   page strings use commas, colons or plain hyphens instead.
 - **Melodee 0.13.1 and SampQOL OS 0.5.1 recorded as seen booting from SampleBoot
   on a 1.4.0.8 card** (`vesahc`), alongside the existing third-party reports.
+- **A recipe says how to see the package working, and what to watch for.** `usage:`
+  is one or two imperative lines (`16 Levels, hold SHIFT`), printed as `to see it:`
+  at the end of an install. `hazards:` is a list of things with consequences,
+  printed as `careful:` lines. Both ride in `/api/state`. Twice in one session an
+  installed mod was reported as broken when the screen being looked at was simply
+  not the one it draws on, which is a gap in the tool rather than in the report.
 
 ## [0.2.0] - 2026-12-06
 
