@@ -238,7 +238,7 @@
     <div class="filters">
     <span id="checks">
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
-    <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
+    <label class="check"><input type="checkbox" id="cardonly"> runs on the SD card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="installonly"> installable</label>
     <label class="check"><input type="checkbox" id="hideoncard"> hide installed</label>
@@ -590,12 +590,12 @@ function renderTabs() {
     box.append(b);
   });
   document.getElementById("legend").textContent = ui.view === "catalogue"
-    ? "Kinds say what a thing does. “Installs to the SD card” runs on the MPC; "
-      + "“runs on this computer”, “opens in a browser” and “reference material” live on "
-      + "the machine - this tool only installs to the "
+    ? "Kinds say what a thing does. “Runs on the SD card” is software the MPC boots "
+      + "or loads; “runs on this computer”, “opens in a browser” and “reference "
+      + "material” live on the machine, and this tool can still carry those onto the "
       + "card. “Stock app” is the maker's claim, not something tested here. "
-      + "“Newest update” uses the latest release date where one is known, and the repo's "
-      + "last push otherwise."
+      + "“Newest release” uses the release date where one is known, and the repo's last "
+      + "push otherwise."
     : "Card view: what is on this card, and what it says about itself. "
       + "Packages that could be installed here are in the Catalogue, filtered to "
       + "this firmware. Parked systems and the trash are listed underneath. "
@@ -748,7 +748,7 @@ function renderCatalogue() {
         reported.append(src);
       }
     }
-    const where = r.target === "card" ? "installs to the SD card"
+    const where = r.target === "card" ? "runs on the SD card"
                 : r.target === "desktop" ? "runs on this computer"
                 : r.target === "browser" ? "opens in a browser"
                 : r.target === "docs" ? "reference material" : "elsewhere";
