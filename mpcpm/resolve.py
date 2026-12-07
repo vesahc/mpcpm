@@ -55,6 +55,10 @@ class Row:
     # boot menu); for anything else it is a warning: the build will not start and
     # the menu falls back to stock, which is a nuisance, not a broken card.
     not_compatible: bool = False
+    # A tombstone normally offers Reinstall. When the gate would refuse the current
+    # release there is nothing to reinstate, so the row says why instead of offering
+    # a button that answers "nothing to do".
+    reinstallable: bool = True
 
     @property
     def actionable(self) -> bool:
@@ -257,6 +261,27 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
 def evaluate_all(registry: Registry, card: Card, github,
                  firmware: str | None = None) -> list[Row]:
     return [evaluate(r, card, github, firmware) for r in registry]
+
+
+def annotate_reinstalls(rows: list[Row], card: Card) -> list[Row]:
+    """Stop a tombstone offering a Reinstall that would be refused.
+
+    A removed row used to say "install again to restore" whatever the card looked
+    like, and the button next to it answered with a clash: the menu already owns the
+    boot slot, GRIDZILLA wants the card root, Melodee wants an adapter folder. The
+    obstacle is a path claim, so it is asked for here rather than in the resolver,
+    which only sees one recipe at a time.
+    """
+    for row in rows:
+        if row.state != State.REMOVED:
+            continue
+        clash = conflicts(rows, card, {row.recipe.id})
+        if not clash:
+            continue
+        row.reinstallable = False
+        row.reason += "; a reinstall would be refused: " + clash[0].replace(
+            " - only one can own it", "")
+    return rows
 
 
 def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,

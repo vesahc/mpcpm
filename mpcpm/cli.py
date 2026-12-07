@@ -150,6 +150,7 @@ def cmd_check(args) -> int:
     # resolving so a package that is already there stops reading as installable.
     found = recognise.scan(card, registry)
     rows = recognise.mark(rows, found)
+    rows = resolve.annotate_reinstalls(rows, card)
     if target and target != card.firmware:
         print(c(f"  preview: gates answered for {target} - the card stays on "
                 f"{card.firmware or 'no firmware'}, nothing written", DIM))
