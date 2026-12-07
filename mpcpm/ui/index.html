@@ -233,13 +233,14 @@
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="instonly"> installed</label>
-    <label class="check"><input type="checkbox" id="hideoncard"> hide what is on the card</label>
+    <label class="check"><input type="checkbox" id="installonly"> installable</label>
+    <label class="check"><input type="checkbox" id="hideoncard"> hide installed</label>
     <!-- The word belongs to the page, not to every option. A six-option list
          repeating "sort:" is six repetitions of one label. -->
     <label class="sortbox"><span class="sub">sort</span>
       <select id="sort">
         <option value="stars">most starred</option>
-        <option value="released">newest update</option>
+        <option value="released">newest release</option>
         <option value="kind">by type (OS, menu, mod…)</option>
         <option value="status">needs attention</option>
         <option value="recent">recently pushed</option>
@@ -321,7 +322,7 @@ const SAVED_UI = (() => {
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
   showAllFirmware: false,
-    cardOnly: false, installedOnly: false, hideOnCard: false,
+    cardOnly: false, installedOnly: false, installableOnly: false, hideOnCard: false,
     dismissedLauncher: false, q: "", limit: 50 },
   SAVED_UI);
 function saveUi() {
@@ -605,11 +606,21 @@ function renderTabs() {
   const hide = document.getElementById("hideoncard");
   hide.disabled = ui.view !== "catalogue";
   hide.checked = hide.disabled ? false : !!ui.hideOnCard;
+  const instNow = document.getElementById("installonly");
+  instNow.disabled = ui.view !== "catalogue";
+  instNow.checked = instNow.disabled ? false : !!ui.installableOnly;
 }
 
 function fitsFirmware(r) {
   const fw = state.card && state.card.firmware;
   return !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
+}
+
+// Verified, built for this card's firmware, and not already on it: the rows that
+// have an Install button, and nothing else.
+function canInstallNow(r) {
+  return r.target === "card" && r.verified && fitsFirmware(r)
+      && !r.recorded && !r.on_card;
 }
 
 function catalogueRows({ ignoreKind = false } = {}) {
@@ -619,9 +630,11 @@ function catalogueRows({ ignoreKind = false } = {}) {
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
   if (ui.cardOnly) rows = rows.filter(r => r.target === "card");
-  // "what could I add" is the catalogue's most useful shape, and a package already
-  // on the card is not an answer to it.
-  if (ui.hideOnCard) rows = rows.filter(r => !r.on_card);
+  // Two narrowings, deliberately separate: "hide installed" drops what mpcpm has a
+  // record of, and "installable" keeps only what could be put on this card right
+  // now, which is the question the banner used to answer.
+  if (ui.hideOnCard) rows = rows.filter(r => !r.recorded);
+  if (ui.installableOnly) rows = rows.filter(canInstallNow);
   rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
@@ -873,16 +886,14 @@ async function importCatalogue() {
 // Packages that could be installed here are the Catalogue's business, but the
 // Card tab is where someone looks first, so the door has to be in front of them
 // rather than in a footer sentence.
-function offCardInstallable() {
-  return (state.rows || []).filter(r => !r.on_card && r.state === "new");
-}
-
 function renderStoreBanner() {
   const banner = document.getElementById("storebanner");
   const actions = document.getElementById("storeactions");
   const onCard = (state.rows || []).filter(r => r.on_card && r.state !== "removed");
-  const ready = offCardInstallable();
-  if (!state || !state.card || ui.view !== "card" || (!ready.length && onCard.length)) {
+  // Only for a card with nothing on it. "N packages could go here" is what the
+  // Catalogue is for, and a banner repeating it is one more thing to read on a
+  // page whose job is to describe what the card holds.
+  if (!state || !state.card || ui.view !== "card" || onCard.length) {
     hideBanner(banner, "storetext");
     return;
   }
@@ -890,19 +901,9 @@ function renderStoreBanner() {
   actions.textContent = "";
   const title = document.getElementById("storetitle");
   const text = document.getElementById("storetext");
-  const fw = state.card.firmware || "this card's firmware";
-  if (ready.length) {
-    title.textContent = "There is more for this card";
-    text.textContent = `${ready.length} package${ready.length === 1 ? "" : "s"} ` +
-      `${ready.length === 1 ? "runs" : "run"} on ${fw} and ${ready.length === 1 ? "is" : "are"} ` +
-      `not on it. Installing happens in the Catalogue, so this page stays a record ` +
-      `of what the card actually holds.`;
-  } else {
-    title.textContent = "Nothing on this card yet";
-    text.textContent = "Start with a boot menu: without one the MPC boots the stock " +
-      "app and any system you add never appears. Everything installable is in the " +
-      "Catalogue.";
-  }
+  title.textContent = "Nothing on this card yet";
+  text.textContent = "Start with a boot menu: without one the MPC boots the stock app " +
+    "and any system you add never appears. Everything installable is in the Catalogue.";
   const go = el("button", "primary", "Open the Catalogue");
   go.onclick = () => {
     ui.view = "catalogue";
@@ -1864,18 +1865,27 @@ document.getElementById("submit-open").onclick = () => {
   const panel = document.getElementById("submitpanel");
   panel.hidden = !panel.hidden;
   if (!panel.hidden) {
-    const installed = (state.rows || []).filter(r => r.installed);
+    // Anything on the card can be reported, recorded or not. A draft with no
+    // install steps is exactly the package whose report is worth having: it is how
+    // the recipe gets written, and the report block works for any id.
+    const reportable = (state.rows || []).filter(r => r.on_card);
     const pick = document.getElementById("subpick");
     pick.textContent = "";
-    installed.forEach(r => {
-      const o = el("option", "", `${r.name} ${r.installed}`);
+    reportable.forEach(r => {
+      const seen = r.installed || (state.found || []).find(f => f.id === r.id)?.version;
+      const o = el("option", "", `${r.name}${seen ? " " + seen : ""}` +
+                                  (r.verified ? "" : " (draft)"));
       o.value = r.id;
       pick.append(o);
     });
     document.getElementById("sublink").href = REPO + "/issues/new/choose";
-    if (!installed.length) {
+    if (!reportable.length) {
       document.getElementById("submithelp").textContent =
-        "Nothing is installed on this card yet - install something first.";
+        "Nothing on this card to report yet - install something, or point it at a card.";
+    } else {
+      document.getElementById("submithelp").textContent =
+        "This is not a bug report. It says a package ran on your MPC and what the "
+        + "screen did - the half of \"verified\" this tool cannot see.";
     }
   }
 };
@@ -1895,6 +1905,7 @@ document.getElementById("subcopy").onclick = () => {
 
 document.getElementById("instonly").onchange = e => { ui.installedOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("hideoncard").onchange = e => { ui.hideOnCard = e.target.checked; saveUi(); render(); };
+document.getElementById("installonly").onchange = e => { ui.installableOnly = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
 // Wired here as well as in the banner: a dead Import button is worse than none.
 document.getElementById("importcatalogue").onclick = importCatalogue;
