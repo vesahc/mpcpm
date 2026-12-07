@@ -571,6 +571,9 @@ def cmd_adopt(args) -> int:
         print(f"  firmware {stamp} recorded (read from {stamp_source})")
     for rid in sorted(wanted):
         entry = by_id[rid]
+        if entry.status == recognise.MANAGED:
+            print(c(f"  {entry.recipe.name}: already in this card's record", DIM))
+            continue
         if not entry.adoptable:
             print(c(f"  {entry.recipe.name}: {entry.reason or entry.status}", YELLOW))
             continue
@@ -586,8 +589,8 @@ def cmd_adopt(args) -> int:
             print(c("  adopted, not installed: the archive was never seen, so there is "
                     "no checksum to check and 'check' shows 'checksum unrecorded'", DIM))
         for rel in left:
-            print(c(f"  left {rel} alone: it holds your own files, not the package's",
-                    DIM))
+            print(c(f"  {rel} is not claimed: it is where the package keeps your work, "
+                    f"so a remove will not touch it", DIM))
     return 0
 
 

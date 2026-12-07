@@ -213,11 +213,12 @@ def scan(card: Card, registry: Registry) -> list[Found]:
 
 
 def data_left_alone(entry: Found, card: Card) -> list[str]:
-    """Folders the package's own install would write that a folder claim misses.
+    """Folders the package's own install writes that a folder claim leaves out.
 
-    MPCTRACKER writes `tracker/` at the card root as well as its menu folder, and
-    that folder is where the user's songs go. Adopt records only the menu folder,
-    so this is the list of what it deliberately did not take.
+    MPCTRACKER ships `tracker/` at the card root as well as its menu folder, and
+    that folder is where the user's songs end up. It is the package's, but its
+    contents are the user's, so adopt records only the menu folder and names what
+    it left: a recorded file is a file `remove` will take.
     """
     if entry.recipe is None:
         return []
