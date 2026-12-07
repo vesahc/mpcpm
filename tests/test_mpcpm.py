@@ -280,6 +280,36 @@ def test_a_named_row_the_firmware_gate_held_needs_an_explicit_override():
     assert firmware_override(fine, allowed=False) == (None, None)
 
 
+def test_installing_over_a_removal_clears_the_tombstone(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    assert "thing" in card.removed
+
+    # The same package comes back: install is the opposite of removed, and a card
+    # that keeps both records shows one package in two places at once.
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    assert "thing" not in card.removed
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "1.0"}))
+    assert row.state == resolve.CURRENT
+
+
+def test_the_trash_size_is_recorded_when_files_move_not_measured_later(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+
+    tomb = card.removed["thing"]
+    assert tomb["bytes"] == 10
+    # A tombstone that predates the recording is measured once and then remembered.
+    tomb.pop("bytes")
+    card.save_state(card.state())
+    assert install.trashed(card)[0]["bytes"] == 10
+    assert card.removed["thing"]["bytes"] == 10
+
+
 def test_empty_trash_deletes_only_when_asked(tmp_path, card):
     recipe = write_recipe(tmp_path)
     archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})
