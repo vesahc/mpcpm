@@ -389,17 +389,28 @@ MP Selector and SampleBoot do the same job, a menu at power-on, and both take ov
 the card root (`autorun/`, `autorun.sh`), so `mpcpm` refuses to install them
 together. Pick one:
 
-| | MP Selector 1.3.0 | SampleBoot 1.0.6 |
+| | MP Selector 1.3.1 | SampleBoot 1.0.6 |
 |---|---|---|
 | Firmware | 1.4.0.8 only | 1.3.0.12 and 1.4.0.8 (1.0.5+) |
 | Systems live in | `firmware/<id>/` | `autorun/mods/<Name>/` + `sampleboot.txt` |
-| Failure mode | pick the Akai cover to boot stock | falls back to stock if a system doesn't start in 60s |
-| Diagnostics | none | boot logs written to the card |
+| Stock-app mods on 1.4 | recorded: the 1.3.1 notes name ArpeggiGator 0.1.2.1 and MINIMOD 0.12.0 opening from Cover Flow | no record for either mod |
+| Failure mode | Cover Flow comes back after a minute and says it did not start | falls back to stock if a system doesn't start in 60s |
+| Diagnostics | a log file per entry, passed to its start script | boot logs written to the card |
 | Extras | cover flow, favourites, quit-to-menu | timeout, beeps, themes, hidden entries |
 
-For a first install on real hardware, **SampleBoot** is the safer pick: the 60s
-fallback and the on-card boot logs mean a system that fails to start doesn't cost
-you a recovery session. MP Selector is the nicer menu once you know the card works.
+**On a 1.4.0.8 card, install MP Selector.** It is the only launcher with 1.4.0.8
+support on record for the mods that patch the stock app rather than replacing it,
+and it documents the one follow-up it needs: when the mod restarts the Akai app and
+the MPC asks about the card script again, answer **No** to stay in the mod.
+SampleBoot is the choice for a 1.3.0.12 card, and its on-card boot log is still the
+best diagnostic when something does not start, because MP Selector only tells you
+that it did not.
+
+Either way, **a mod that patches the stock app is invisible until you are on the
+screen it patches.** ArpeggiGator only draws anything inside 16 Levels: hold SHIFT
+there and its B1/B2/B3 captions appear, with the version and firmware in B2 and B3,
+and SHIFT + DATA opens its engine library. A boot that shows the plain Akai app is
+not evidence that the mod failed; check that screen before changing anything else.
 
 Switching later means removing one first (`mpcpm remove mpselector`), because their
 claims collide.
