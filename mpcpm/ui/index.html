@@ -529,7 +529,10 @@ function renderTabs() {
   // bottom, not in the tabs of what this card can run. Trash is not on the card
   // at all, only its bytes are.
   const gone = ui.view === "card" ? trashedIds() : new Set();
-  const list = (ui.view === "catalogue" ? catalogueRows()
+  // Counts and the tab strip itself ignore the kind filter: narrowing to Guide
+  // must not make All read 10 or remove the other tabs, or one click leaves the
+  // strip with nowhere to go and reads as a freeze.
+  const list = (ui.view === "catalogue" ? catalogueRows({ ignoreKind: true })
     : (state.rows || []).filter(r => !r.parked && !gone.has(r.id))) || [];
   const kinds = [["all", "All"]].concat(
     [...new Set(list.map(r => r.kind))].sort().map(k => [k, KIND_LABEL[k] || k]));
@@ -567,10 +570,10 @@ function fitsFirmware(r) {
   return !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
 }
 
-function catalogueRows() {
+function catalogueRows({ ignoreKind = false } = {}) {
   let rows = (state.catalogue || []).slice();
   if (!ui.showAllFirmware) rows = rows.filter(fitsFirmware);
-  if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
+  if (!ignoreKind && ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
   if (ui.stockOnly) rows = rows.filter(r => r.stock);
   if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
   if (ui.cardOnly) rows = rows.filter(r => r.target === "card");
@@ -1108,22 +1111,29 @@ function render() {
   document.getElementById("launcher").textContent = s.card.launcher || "none";
 
   const sel = document.getElementById("fwselect");
-  sel.textContent = "";
   const opts = (s.firmware_options || []).slice();
   if (s.card.firmware && !opts.includes(s.card.firmware)) opts.unshift(s.card.firmware);
   if (!opts.length) opts.push("");
-  // "all firmware" is a view mode, not a card setting: it lists packages that
-  // need a different stock version instead of hiding them.
-  const all = el("option", "", "all firmware");
-  all.value = "*";
-  all.selected = !!ui.showAllFirmware;
-  sel.append(all);
-  opts.forEach(v => {
-    const o = el("option", "", v || "unset");
-    o.value = v;
-    if (!ui.showAllFirmware && v === (s.card.firmware || "")) o.selected = true;
-    sel.append(o);
-  });
+  // The list is rebuilt only when it actually differs. It used to be emptied and
+  // refilled on every poll, so an open dropdown closed itself every few seconds
+  // and the pick never landed on a card - it looked like the selector was dead.
+  const wanted = [["*", "all firmware"]].concat(opts.map(v => [v, v || "unset"]));
+  const wantValue = ui.showAllFirmware ? "*" : (s.card.firmware || "");
+  const same = sel.options.length === wanted.length
+    && wanted.every(([v, label], i) => sel.options[i].value === v
+                                    && sel.options[i].textContent === label)
+    && sel.value === wantValue;
+  if (!same) {
+    sel.textContent = "";
+    // "all firmware" is a view mode, not a card setting: it lists packages that
+    // need a different stock version instead of hiding them.
+    wanted.forEach(([v, label], i) => {
+      const o = el("option", "", label);
+      o.value = v;
+      if (v === wantValue) o.selected = true;
+      sel.append(o);
+    });
+  }
 
   const st = document.getElementById("stock");
   st.textContent = "";
