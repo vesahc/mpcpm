@@ -1,0 +1,329 @@
+"""Tests for recognising what is already on a card. No network needed.
+
+The card under test is shaped like a real one: SampleBoot in `autorun/sampleboot/`,
+systems in `autorun/mods/<Name-version>/`, their own `sampleboot.txt` labels, and
+the launcher's `firmware.txt` stamp.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from mpcpm import install, recognise, resolve
+from mpcpm.card import Card, CardError
+from mpcpm.registry import Registry
+from mpcpm.source import Release
+
+RECIPE = """
+id: {id}
+name: {name}
+kind: {kind}
+status: {status}
+summary: test
+source:
+{source}
+requires:
+  firmware: ["1.3.0.12"]
+{extra}
+{install}
+"""
+
+HOSTED = """
+hosted:
+  sampleboot:
+    base: 'autorun/mods/{{id}}'
+"""
+
+
+def write_recipe(root, id, name, kind="os", status="verified", steps=None,
+                 extra="", hosted=False, repo=None):
+    steps = steps if steps is not None else [
+        "  - {mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}",
+    ]
+    if repo:
+        source = f"  type: github\n  repo: {repo}\n  asset: '\\\\.zip$'"
+    else:
+        source = "  type: manual"
+    text = RECIPE.format(id=id, name=name, kind=kind, status=status, source=source,
+                         extra=(HOSTED.format() if hosted else "") + extra,
+                         install=("install:\n" + "\n".join(steps)) if steps else "install: []")
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / f"{id}.yaml"
+    path.write_text(text)
+    return path
+
+
+def put(root, rel, content=""):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    return path
+
+
+def build_card(tmp_path, firmware="b6584cba 1.3.0.12"):
+    """A card the way SampleBoot leaves it, plus folders it does not own."""
+    root = tmp_path / "CARD"
+    root.mkdir()
+    put(root, "autorun/autorun.sh", "#!/bin/sh\n")
+    put(root, "autorun/sampleboot/sampleboot.sh", "#!/bin/sh\n")
+    if firmware:
+        put(root, "autorun/sampleboot/firmware.txt", firmware + "\n")
+    put(root, "autorun/mods/_template/sampleboot.txt", "template\n")
+    put(root, "autorun/mods/README.txt", "readme\n")
+    put(root, "autorun/mods/SampQOL-0.3.0/sampleboot.txt", "SampQOL 0.3.0\n")
+    put(root, "autorun/mods/SampQOL-0.3.0/mpcqol.so", "so")
+    put(root, "autorun/mods/Melodee-0.5.1/sampleboot.txt", "Melodee\n")
+    put(root, "autorun/mods/Melodee-0.5.1/melodee/VERSION", "0.5.1\n")
+    put(root, "autorun/mods/MPCTRACKER/sampleboot.txt", "MPCTRACKER\n")
+    put(root, "autorun/mods/BeatTrain/sampleboot.txt", "BeatTrain\n")
+    put(root, "autorun/mods/MPC-Simple-1.0b5/sampleboot.txt", "MPC Simple 1.0b5\n")
+    # The user's own material, at the card root and inside a package's folder.
+    put(root, "tracker/songs/demo.txt", "song\n")
+    return Card(root)
+
+
+def build_registry(tmp_path):
+    root = tmp_path / "registry"
+    write_recipe(root, "sampqol", "SampQOL OS", hosted=True,
+                 extra='names: ["SampQOL", "SampQOL OS"]\n')
+    write_recipe(root, "melodee", "Melodee", hosted=True)
+    write_recipe(root, "mpctracker", "MPCTRACKER", hosted=True, steps=[
+        "  - {mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}",
+        "  - {mode: tree, from: '*/tracker', to: 'tracker', claims: ['tracker']}",
+    ])
+    write_recipe(root, "mpc-simple", "MPC Simple", status="draft", steps=[])
+    write_recipe(root, "sampleboot", "SampleBoot", kind="launcher", steps=[
+        "  - {mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}",
+        "  - {mode: file, from: '*/autorun.sh', to: 'autorun.sh', claims: ['autorun.sh']}",
+    ])
+    return Registry.load(root)
+
+
+def entry_for(scan, path_end):
+    return next(e for e in scan if e.path.endswith(path_end))
+
+
+# ---- the firmware stamp ---------------------------------------------------
+
+def test_firmware_is_read_from_the_launcher_stamp(tmp_path):
+    card = build_card(tmp_path)
+    assert card.firmware_recorded is None
+    assert card.firmware == "1.3.0.12"
+    assert card.firmware_source == "autorun/sampleboot/firmware.txt"
+
+
+def test_a_recorded_firmware_wins_over_the_stamp(tmp_path):
+    card = build_card(tmp_path)
+    card.init("1.4.0.8")
+    assert card.firmware == "1.4.0.8"
+    assert card.firmware_source == "recorded"
+
+
+def test_a_stamp_that_is_not_a_version_is_ignored(tmp_path):
+    card = build_card(tmp_path, firmware="no version here")
+    assert card.detect_firmware() == (None, None)
+    assert card.firmware is None
+
+
+def test_no_stamp_means_no_detected_firmware(tmp_path):
+    card = build_card(tmp_path, firmware=None)
+    assert card.firmware is None
+    assert card.firmware_source is None
+
+
+# ---- what the scan finds --------------------------------------------------
+
+def test_scan_matches_labels_and_reads_versions(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    scan = recognise.scan(card, registry)
+
+    sampqol = entry_for(scan, "SampQOL-0.3.0")
+    assert sampqol.id == "sampqol"
+    assert sampqol.version == "0.3.0"
+    assert sampqol.status == recognise.FOUND
+
+    # The label has no version, so the folder name supplies it.
+    melodee = entry_for(scan, "Melodee-0.5.1")
+    assert melodee.id == "melodee"
+    assert melodee.version == "0.5.1"
+    assert melodee.evidence == "folder name"
+
+    # Neither the label nor the folder carries one: say so rather than guess.
+    tracker = entry_for(scan, "MPCTRACKER")
+    assert tracker.id == "mpctracker"
+    assert tracker.version is None
+
+
+def test_scan_skips_the_menus_own_scaffolding(tmp_path):
+    card = build_card(tmp_path)
+    scan = recognise.scan(card, build_registry(tmp_path))
+    paths = {e.path for e in scan}
+    assert "autorun/mods/_template" not in paths
+    assert not any(e.path == "autorun/mods" for e in scan)
+
+
+def test_scan_reports_a_folder_in_no_recipe(tmp_path):
+    card = build_card(tmp_path)
+    scan = recognise.scan(card, build_registry(tmp_path))
+    beat = entry_for(scan, "BeatTrain")
+    assert beat.status == recognise.UNRECOGNISED
+    assert beat.recipe is None
+    assert beat.adoptable is False
+
+
+def test_a_menu_label_is_a_prefix_and_nothing_more(tmp_path):
+    """`MPC Simple` must not claim `MPC Simplest Tool`."""
+    card = build_card(tmp_path)
+    put(card.root, "autorun/mods/MPC Simplest Tool/sampleboot.txt", "MPC Simplest Tool\n")
+    scan = recognise.scan(card, build_registry(tmp_path))
+    entry = entry_for(scan, "MPC Simplest Tool")
+    assert entry.status == recognise.UNRECOGNISED
+
+
+def test_scan_reports_a_draft_on_the_card_without_offering_adopt(tmp_path):
+    card = build_card(tmp_path)
+    scan = recognise.scan(card, build_registry(tmp_path))
+    simple = entry_for(scan, "MPC-Simple-1.0b5")
+    assert simple.id == "mpc-simple"
+    assert simple.version == "1.0b5"
+    assert simple.status == recognise.DRAFT
+    assert simple.adoptable is False
+
+
+def test_the_launcher_is_reported_but_not_adoptable(tmp_path):
+    card = build_card(tmp_path)
+    scan = recognise.scan(card, build_registry(tmp_path))
+    boot = entry_for(scan, "autorun/sampleboot")
+    assert boot.id == "sampleboot"
+    assert boot.status == recognise.FOUND
+    assert boot.adoptable is False
+
+
+def test_a_recorded_package_is_managed_not_found(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    recognise.adopt(entry_for(recognise.scan(card, registry), "SampQOL-0.3.0"), card)
+    scan = recognise.scan(card, registry)
+    assert entry_for(scan, "SampQOL-0.3.0").status == recognise.MANAGED
+
+
+# ---- adopting -------------------------------------------------------------
+
+def test_adopt_records_the_menu_folder_and_not_the_users_files(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    entry = entry_for(recognise.scan(card, registry), "MPCTRACKER")
+    record = recognise.adopt(entry, card)
+
+    assert record["version"] == "unknown"
+    assert record["checksum_source"] is None
+    assert record["launcher"] == "sampleboot"
+    assert record["found"]["path"] == "autorun/mods/MPCTRACKER"
+    assert set(record["files"]) == {
+        "autorun/mods/MPCTRACKER/sampleboot.txt",
+    }
+    # The songs at the card root are not the package's.
+    assert "tracker/songs/demo.txt" not in record["files"]
+    assert card.installed["mpctracker"]["files"] == record["files"]
+
+
+def test_adopt_names_the_card_root_folder_it_left_alone(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    entry = entry_for(recognise.scan(card, registry), "MPCTRACKER")
+    assert recognise.data_left_alone(entry, card) == ["tracker"]
+
+
+def test_adopt_refuses_something_not_on_the_card(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    entry = recognise.Found(path="autorun/mods/SampQOL-0.3.0", label="SampQOL",
+                            status=recognise.FOUND, version="0.3.0",
+                            recipe=registry.get("sampqol"), adoptable=False)
+    with pytest.raises(CardError):
+        recognise.adopt(entry, card)
+
+
+def test_remove_after_adopt_takes_only_the_adopted_files(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    recipe = registry.get("mpctracker")
+    recognise.adopt(entry_for(recognise.scan(card, registry), "MPCTRACKER"), card)
+
+    install.uninstall(recipe, card, trash=True)
+
+    assert not (card.root / "autorun/mods/MPCTRACKER").exists()
+    # Recorded before the adopt, still there after the remove.
+    assert (card.root / "tracker/songs/demo.txt").is_file()
+
+
+def test_an_unknown_version_is_not_a_permanent_update(tmp_path):
+    """Adopted with no version on the card: say that, do not report a phantom update."""
+    card = build_card(tmp_path)
+    root = tmp_path / "registry2"
+    write_recipe(root, "tracker2", "MPCTRACKER", repo="a/b")
+    registry = Registry.load(root)
+    recognise.adopt(entry_for(recognise.scan(card, registry), "MPCTRACKER"), card)
+
+    class GitHub:
+        def latest_release(self, repo):
+            return Release(repo, "v0.2.0", "0.2.0", [])
+
+        def repo_stats(self, repo):
+            return {}
+
+    row = resolve.evaluate(registry.get("tracker2"), card, GitHub())
+    assert row.state == resolve.State.CURRENT
+    assert "version not stated" in row.reason
+
+
+def test_an_adopted_version_is_compared_like_any_other(tmp_path):
+    card = build_card(tmp_path)
+    root = tmp_path / "registry2"
+    write_recipe(root, "sampqol2", "SampQOL OS", repo="a/b",
+                 extra='names: ["SampQOL"]\n')
+    registry = Registry.load(root)
+    recognise.adopt(entry_for(recognise.scan(card, registry), "SampQOL-0.3.0"), card)
+
+    class GitHub:
+        def latest_release(self, repo):
+            return Release(repo, "v0.5.1", "0.5.1", [])
+
+        def repo_stats(self, repo):
+            return {}
+
+    row = resolve.evaluate(registry.get("sampqol2"), card, GitHub())
+    assert row.state == resolve.State.UPDATE
+    assert row.installed == "0.3.0"
+    assert "adopted" in row.reason
+
+
+# ---- what the rows say ----------------------------------------------------
+
+def test_a_found_row_is_reported_and_never_actionable(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    scan = recognise.scan(card, registry)
+    rows = [resolve.Row(registry.get(rid), resolve.State.NEW, None, "9.9.9")
+            for rid in ("sampqol", "melodee", "mpc-simple")]
+    marked = recognise.mark(rows, scan)
+
+    sampqol = next(r for r in marked if r.recipe.id == "sampqol")
+    assert sampqol.state == resolve.State.FOUND
+    assert sampqol.installed == "0.3.0"
+    assert "mpcpm adopt sampqol" in sampqol.reason
+    assert "latest 9.9.9" in sampqol.reason
+    # Nothing that installs may pick it up: it is already on the card.
+    assert sampqol.actionable is False
+    assert all(r.actionable is False for r in marked)
+
+
+def test_mark_leaves_recorded_packages_alone(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    recognise.adopt(entry_for(recognise.scan(card, registry), "SampQOL-0.3.0"), card)
+    scan = recognise.scan(card, registry)
+    row = resolve.Row(registry.get("sampqol"), resolve.State.CURRENT, "0.3.0", "0.3.0")
+    marked = recognise.mark([row], scan)
+    assert marked[0].state == resolve.State.CURRENT

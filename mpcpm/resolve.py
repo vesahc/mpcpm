@@ -18,6 +18,9 @@ REVIEW = "review"
 REMOVED = "removed"
 UNKNOWN = "unknown"
 ERROR = "error"
+# On the card and in the registry, with no record of how it got there. Deliberately
+# not actionable: install must not write over something that is already there.
+FOUND = "found"
 
 
 class State(str, Enum):
@@ -29,6 +32,7 @@ class State(str, Enum):
     REMOVED = REMOVED
     UNKNOWN = UNKNOWN
     ERROR = ERROR
+    FOUND = FOUND
 
 
 @dataclass
@@ -183,7 +187,11 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     ok, why = recipe.check_firmware(firmware, latest, on_card=not preview)
     if not ok:
         row.state = State.HELD
-        row.reason = why
+        # A refused build that is nevertheless sitting on the card is the one case
+        # where the gate alone is misleading: say the claim and the observation in
+        # the same breath instead of reporting the card as if it were empty.
+        row.reason = (f"{why}; {installed_version} is on the card anyway, outside "
+                      f"that claim" if installed_version else why)
         row.not_compatible = True
         return row
 
@@ -221,13 +229,25 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         row.reason = (f"not installed "
                       f"({len(recipe.claims_for(card.detect_launcher()))} path claim(s))")
         return row
+
+    # Adopted packages were read off the card, so there may be no version to
+    # compare. Reporting the latest as an update forever would be a lie the user
+    # cannot clear without reinstalling, so say what is true instead.
+    origin = (installed or {}).get("found") or {}
+    where = f" from {origin['path']}" if origin else ""
+    if installed_version == "unknown":
+        row.state = State.CURRENT
+        row.reason = f"on the card{where}, version not stated; nothing to compare"
+        return row
     if compare_versions(latest, installed_version) > 0:
         row.state = State.UPDATE
-        row.reason = "newer release available"
+        row.reason = (f"adopted{where}, newer release available" if origin
+                      else "newer release available")
         return row
     if compare_versions(latest, installed_version) == 0:
         row.state = State.CURRENT
-        row.reason = "up to date"
+        row.reason = (f"adopted{where}; matches the latest release" if origin
+                      else "up to date")
         return row
     row.state = State.HELD
     row.reason = f"installed {installed_version} is newer than published {latest}"

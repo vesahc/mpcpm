@@ -120,6 +120,8 @@ mpcpm sync --only mpctracker --force-firmware                  # try a held buil
 mpcpm sync                                                     # everything safe
 mpcpm remove mpctracker                                        # only files we installed
 mpcpm purge gridzilla                                          # the same, with no record of it
+mpcpm card status                                              # what is on it, adopted or not
+mpcpm adopt sampqol,melodee                                    # record what a menu already put there
 mpcpm trash                                                    # what is sitting in the trash
 mpcpm restore mpctracker                                       # put it back
 mpcpm empty-trash --older-than 30                              # or --all, to delete for good
@@ -132,8 +134,11 @@ mpcpm stock                                                    # newest Akai fir
 ```
 
 `--firmware` is the stock firmware the card is running (SHIFT + PAD 8 → Dev
-Enhancements). It is a deliberate one-time declaration: guessing it from a
-directory listing is the mistake this tool exists to prevent.
+Enhancements). It is a deliberate one-time declaration, and it wins over anything
+else. It is not guessed from a directory listing, which is the mistake this tool
+exists to prevent. One thing is read rather than asked for: if SampleBoot is on the
+card it writes what the device reported into `autorun/sampleboot/firmware.txt`, and
+`check` uses that and says where it came from.
 
 Nothing is deleted. Replaced files are copied to
 `.mpcpm/backup/<package>/<version>/` first, and the installed set is recorded in
@@ -163,6 +168,34 @@ the recipe's destinations instead, moves what it finds into the same trash so
 `restore` still undoes it, and keeps any path an installed package claims, so a
 launcher keeps its `autorun.sh` even though GRIDZILLA once wrote it. It comes back
 without a record, because none of it was verified by this tool.
+
+**A card made by hand is not empty.** Recognition reads three files the launcher
+writes and nothing else: its own folder (which launcher and where its menu lives),
+`autorun/sampleboot/firmware.txt` for the stock firmware the device reported, and
+each entry's `sampleboot.txt`, whose first line is `<name> <version>`. Where that
+line carries no version the folder name often does (`Melodee-0.5.1`,
+`SampQOL-0.3.0`), and where neither does, the version is reported as unknown rather
+than guessed.
+
+Names are matched against `names:` in a recipe, falling back to its `name:`. A
+folder that matches no recipe is reported as unrecognised, not attached to the
+closest id, because half a match would make `remove` act on the wrong package.
+
+`mpcpm card status` lists all of it as JSON. `check` puts what it recognised in the
+list as `found`, keeps it out of every install path, and names the command that
+records it:
+
+```sh
+mpcpm adopt sampqol,melodee      # ids as 'card status' reports them
+mpcpm adopt sampqol --dry-run    # say what would be recorded, write nothing
+```
+
+An adopted record covers the package's folder, claims the paths its recipe claims
+for this launcher, and stores what the menu said (`found: {path, label, evidence}`).
+It is marked differently from an installed one on purpose: the archive was never
+seen, so there is no hash to record and `check` prints `checksum unrecorded`. Data
+folders at the card root are left out of the record and named, because
+`tracker/` holds songs rather than the package.
 
 Releases are cached on disk for 15 minutes (`MPCPM_CACHE_TTL`). When the GitHub
 REST API is rate limited, the tool falls back to the releases Atom feed plus the
@@ -445,10 +478,12 @@ claims collide.
 python -m pytest tests -q
 ```
 
-88 tests, no network: archive layout parsing (including archives with no directory
+111 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
-version ordering, catalogue import, purge of files no record accounts for.
+version ordering, catalogue import, purge of files no record accounts for, and
+recognition of a card built by hand (firmware stamp, menu labels, adoption, and
+what a remove after adoption may take).
 
 ## Safety and disclaimer
 
