@@ -563,7 +563,10 @@ def test_archive_shapes_are_recognised_from_the_file_list():
         "SampleBoot-1.0.6/autorun/sampleboot/sampleboot.sh",
     ])
     assert fragment and fragment.id == "autorun-fragment"
-    assert fragment.install[0]["from"] == "autorun"
+    # This archive wraps everything in SampleBoot-1.0.6/, so the tree source is
+    # wildcarded. It used to say plain "autorun" here, which matched no entry in
+    # the real archive and made every proposal for a wrapped release uninstallable.
+    assert fragment.install[0]["from"] == "*/autorun"
 
     root = shapes.classify(["Melodee-0.13.1/autorun/melodee/app",
                             "Melodee-0.13.1/autorun.sh"])
@@ -637,6 +640,27 @@ def test_the_plug_in_class_is_shaped_by_what_runs_not_where_it_goes():
     # Nothing that boots may be read as a plug-in: the boot slot wins.
     mixed = shapes.classify(["autorun/autorun.sh", "Plugins/Odd.clap"])
     assert mixed and mixed.id == "autorun-fragment"
+
+
+def test_a_boot_entry_with_no_wrapper_is_not_wildcarded():
+    """`*/autorun.sh` matches nothing in an archive that ships it at the root.
+
+    The step has to name the real path: an archive with a version wrapper keeps the
+    wildcard, one without it must not, or a correctly read layout installs nothing.
+    """
+    from mpcpm import shapes
+
+    bare = shapes.classify(["autorun.sh", "autorun/autorun.sh", "autorun/autorun.json"])
+    assert bare and bare.id == "autorun-root"
+    assert [s["from"] for s in bare.install] == ["autorun", "autorun.sh"]
+
+    wrapped = shapes.classify(["SXL-0.1.0/autorun.sh", "SXL-0.1.0/autorun/autorun.sh"])
+    assert wrapped and wrapped.id == "autorun-root"
+    assert [s["from"] for s in wrapped.install] == ["*/autorun", "*/autorun.sh"]
+
+    app = shapes.classify(["App/start.sh", "App/autorun.sh", "autorun.sh"])
+    assert app and app.id == "app-dir"
+    assert [s["from"] for s in app.install] == ["*/App", "autorun.sh"]
 
 
 

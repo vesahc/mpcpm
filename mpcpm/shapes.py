@@ -77,6 +77,21 @@ _PLUGIN_SUFFIXES = (".clap", ".so")
 _INSTALLERS = ("install.sh", "uninstall.sh")
 
 
+def _file_prefix(names: list[str], target: str) -> str:
+    """The archive path for a root *file*, wildcarded only when a wrapper sits above it.
+
+    `_prefix` looks for `parts[1] == target` and needs three segments, which is right
+    for a directory and wrong for a file: `Wrapper/autorun.sh` has two. Emitting
+    `*/autorun.sh` for an archive with no wrapper matches nothing, and the install
+    then fails on a package whose layout was read correctly.
+    """
+    if target in names:
+        return target
+    if any(n.endswith("/" + target) for n in names):
+        return "*/" + target
+    return target
+
+
 _ROOTS = ("Plugins", "Melodee", "autorun", "firmware")
 
 
@@ -147,10 +162,10 @@ def classify(names: list[str]) -> Shape | None:
             id="autorun-root",
             title="autorun/ plus a root autorun.sh",
             question="Card root, or hosted inside a boot menu? It claims the boot slot either way.",
-            install=[{"mode": "tree", "from": _prefix(inner, "autorun") or "*/autorun",
+            install=[{"mode": "tree", "from": _prefix(names, "autorun") or "*/autorun",
                       "to": "autorun", "claims": ["autorun"]},
-                     {"mode": "file", "from": "*/autorun.sh", "to": "autorun.sh",
-                      "claims": ["autorun.sh"]}],
+                     {"mode": "file", "from": _file_prefix(names, "autorun.sh"),
+                      "to": "autorun.sh", "claims": ["autorun.sh"]}],
             hosted=_HOSTED,
         )
 
@@ -159,7 +174,7 @@ def classify(names: list[str]) -> Shape | None:
             id="autorun-fragment",
             title="autorun/ only",
             question="A fragment: it can sit at the root or inside a menu.",
-            install=[{"mode": "tree", "from": _prefix(inner, "autorun") or "*/autorun",
+            install=[{"mode": "tree", "from": _prefix(names, "autorun") or "*/autorun",
                       "to": "autorun", "claims": ["autorun"]}],
             hosted=_HOSTED,
         )
@@ -171,8 +186,8 @@ def classify(names: list[str]) -> Shape | None:
             title="a single app folder plus a root autorun.sh",
             question="A root app: it takes the card's boot slot, so not alongside a menu.",
             install=[{"mode": "tree", "from": "*/" + name, "to": name, "claims": [name]},
-                     {"mode": "file", "from": "*/autorun.sh", "to": "autorun.sh",
-                      "claims": ["autorun.sh"]}],
+                     {"mode": "file", "from": _file_prefix(names, "autorun.sh"),
+                      "to": "autorun.sh", "claims": ["autorun.sh"]}],
         )
 
     # ---- what runs, and what only sits there ------------------------------
