@@ -3,6 +3,10 @@ name: SampQOL OS
 kind: os
 status: verified
 catalog_id: sampqol-os
+# SampleBoot's menu shows the first line of `sampleboot.txt`, and that line says
+# `SampQOL 0.3.0` rather than this recipe's name. Recognition matches menu labels
+# against these, so a card made by hand is not reported as an unknown folder.
+names: ["SampQOL", "SampQOL OS"]
 tags: [os, qol, sequencer]
 summary: Quality-of-life OS - 16 drum tracks, sequencing, stem separation, Knob FX on 1.4.
 homepage: https://github.com/snarebes/SampQOL-OS

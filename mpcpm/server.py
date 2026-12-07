@@ -18,7 +18,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import catalog, install, park, resolve, stock
+from . import catalog, install, park, recognise, resolve, stock
 from .card import Card
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError
@@ -115,6 +115,10 @@ class App:
 
     def state(self) -> dict:
         rows = resolve.evaluate_all(self.registry, self.card, self.github)
+        # What a launcher left on the card that this tool never installed. Applied
+        # before anything is rendered so those rows stop reading as installable.
+        found = recognise.scan(self.card, self.registry)
+        rows = recognise.mark(rows, found)
         for row in rows:
             if row.actionable:
                 clash = resolve.conflicts(rows, self.card, {row.recipe.id})
@@ -123,8 +127,10 @@ class App:
                     row.reason = clash[0].replace(" - only one can own it", "")
         # The card view answers "what can this card run"; a watched shop page with
         # no install steps is a catalogue entry, not a card item. It stays visible
-        # there (and in search) without pretending it belongs on the card.
-        visible = [r for r in rows if r.recipe.verified or r.installed]
+        # there (and in search) without pretending it belongs on the card. A package
+        # recognised on the card is card content whether or not we have steps for it.
+        visible = [r for r in rows
+                   if r.recipe.verified or r.installed or r.state == resolve.FOUND]
         # Parking is computed once and read twice: the banner batches it and each
         # row offers it, and a row that disagrees with the banner would park the
         # wrong thing. Nothing is written here.
@@ -142,9 +148,13 @@ class App:
         return {
             "card": {"path": str(self.card.root), "name": self.card.root.name,
                      "firmware": self.card.firmware,
+                     "firmware_source": self.card.firmware_source,
                      "launcher": self.card.detect_launcher()},
             "stock": stock_info,
             "firmware_options": self.firmware_options(stock_info),
+            # What is on the card that has no record: the page cannot offer install
+            # actions for something that is already there.
+            "found": [entry.as_dict() for entry in found],
             "kinds": sorted({r.recipe.kind for r in visible}),
             "catalogue": self.catalogue(),
             "catalogue_hint": self.catalogue_hint(),

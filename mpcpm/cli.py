@@ -10,8 +10,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import (__version__, catalog, compat, emulate, inspect, install, park, resolve,
-               shapes, stock)
+from . import (__version__, catalog, compat, emulate, inspect, install, park, recognise,
+               resolve, shapes, stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, download, peek_namelist, sha256_file,
@@ -34,6 +34,7 @@ CYAN = "36"
 STATE_STYLE = {
     resolve.CURRENT: (GREEN, "current"),
     resolve.UPDATE: (YELLOW, "update"),
+    resolve.FOUND: (CYAN, "found"),
     resolve.NEW: (CYAN, "new"),
     resolve.HELD: (DIM, "held"),
     resolve.REVIEW: (DIM, "review"),
@@ -62,13 +63,16 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
     print()
     print(c(f"  {card.root}", BOLD))
     fw = card.firmware or c("unset", YELLOW)
+    fw_src = card.firmware_source
+    fw_note = f" (read from {fw_src})" if fw_src and fw_src != "recorded" else ""
     launcher = card.detect_launcher() or c("none", DIM)
-    print(c(f"  firmware {fw}   launcher {launcher}   registry {len(registry)} recipes", DIM))
+    print(c(f"  firmware {fw}{fw_note}   launcher {launcher}   "
+            f"registry {len(registry)} recipes", DIM))
     print()
 
-    order = {resolve.UPDATE: 0, resolve.NEW: 1, resolve.CURRENT: 2,
-             resolve.ERROR: 3, resolve.REMOVED: 4, resolve.HELD: 4,
-             resolve.REVIEW: 5, resolve.UNKNOWN: 6}
+    order = {resolve.UPDATE: 0, resolve.FOUND: 1, resolve.NEW: 2, resolve.CURRENT: 3,
+             resolve.ERROR: 4, resolve.REMOVED: 5, resolve.HELD: 5,
+             resolve.REVIEW: 6, resolve.UNKNOWN: 7}
     for row in sorted(rows, key=lambda r: (order.get(r.state, 9), r.recipe.name.lower())):
         code, label = STATE_STYLE.get(row.state, (DIM, row.state))
         name = row.recipe.name.ljust(width)
@@ -79,6 +83,10 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
             ver = f"{row.installed} → {row.latest}"
         elif row.state == resolve.NEW:
             ver = row.latest or ""
+        elif row.state == resolve.FOUND:
+            # What is on the card is the only version this row can claim; showing
+            # the latest release here would read as if it were installed.
+            ver = row.installed or "?"
         else:
             ver = row.installed or (row.latest or "")
         ver = ver.ljust(20)
@@ -86,7 +94,9 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
         # Provenance is a fact about what is on the card, so it rides on the row
         # rather than in a footnote: "installed" must not imply "verified".
         note = ""
-        if row.installed and row.checksum == "none":
+        if row.state == resolve.FOUND:
+            note = ""
+        elif row.installed and row.checksum == "none":
             note = c("  · no published checksum", DIM)
         elif row.installed and row.checksum is None:
             note = c("  · checksum unrecorded", DIM)
@@ -96,12 +106,15 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
 
     updates = sum(1 for r in rows if r.actionable and not r.clash)
     held = sum(1 for r in rows if r.state in (resolve.HELD, resolve.REVIEW) or r.clash)
+    found = sum(1 for r in rows if r.state == resolve.FOUND)
+    tail = f" · {found} on the card without a record" if found else ""
     if updates:
-        print(f"  {c(str(updates), BOLD)} ready · {held} held · nothing removed without --force")
+        print(f"  {c(str(updates), BOLD)} ready · {held} held · nothing removed "
+              f"without --force{tail}")
     elif held:
-        print(f"  everything installable is current · {held} held back")
+        print(f"  everything installable is current · {held} held back{tail}")
     else:
-        print("  everything is current")
+        print(f"  everything is current{tail}")
     print()
 
 
@@ -133,6 +146,10 @@ def cmd_check(args) -> int:
     card = pick_card(args)
     target = getattr(args, "firmware", None)
     rows = resolve.evaluate_all(registry, card, GitHub(), target)
+    # What a launcher left on the card that mpcpm has no record of. Done after
+    # resolving so a package that is already there stops reading as installable.
+    found = recognise.scan(card, registry)
+    rows = recognise.mark(rows, found)
     if target and target != card.firmware:
         print(c(f"  preview: gates answered for {target} - the card stays on "
                 f"{card.firmware or 'no firmware'}, nothing written", DIM))
@@ -140,7 +157,8 @@ def cmd_check(args) -> int:
     if not args.all:
         keep = []
         for row in rows:
-            if not row.recipe.verified and not row.installed and not row.recipe.watch_url:
+            if (not row.recipe.verified and not row.installed
+                    and row.state != resolve.FOUND and not row.recipe.watch_url):
                 hidden += 1
                 continue
             keep.append(row)
@@ -165,6 +183,12 @@ def cmd_check(args) -> int:
         if guess:
             print(c(f"  firmware not recorded - {why}; if that is right: "
                     f"'mpcpm --card {card.root} card set-firmware {guess}'", YELLOW))
+    unknown = [e for e in found if e.status == recognise.UNRECOGNISED]
+    if unknown:
+        names = ", ".join(e.path.split("/")[-1] for e in unknown)
+        print(c(f"  on the card but in no recipe: {names}", YELLOW))
+        print(c("  mpcpm can see them and will not touch them; managing one needs a "
+                "recipe with its release and install steps", DIM))
     if hidden:
         print(c(f"  {hidden} draft/reference recipe(s) not shown; 'mpcpm recipes --drafts' "
                 f"lists them", DIM))
@@ -513,12 +537,57 @@ def cmd_card(args) -> int:
         print(f"  firmware recorded as {args.firmware}")
     else:
         state = card.state()
+        registry = Registry.load(Path(args.registry) if args.registry else None)
+        found = recognise.scan(card, registry)
         print(json.dumps({
             "path": str(card.root),
-            "firmware": state.get("firmware"),
+            "firmware": card.firmware,
+            "firmware_source": card.firmware_source,
             "launcher": card.detect_launcher(),
             "installed": {k: v["version"] for k, v in state.get("installed", {}).items()},
+            "found": [entry.as_dict() for entry in found],
         }, indent=2))
+    return 0
+
+
+def cmd_adopt(args) -> int:
+    """Record what a launcher already put on the card, so mpcpm can track it."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    found = recognise.scan(card, registry)
+    wanted = {x.strip() for x in args.ids.split(",") if x.strip()}
+    by_id = {entry.id: entry for entry in found if entry.id}
+    unknown = wanted - set(by_id)
+    if unknown:
+        raise RegistryError("not on this card: " + ", ".join(sorted(unknown)))
+    stamp, stamp_source = card.firmware, card.firmware_source
+    if not args.dry_run and card.firmware_recorded is None and stamp:
+        # The card says what it is running and nobody has recorded it. Adopting is
+        # the moment the card starts being managed, so record the firmware too.
+        if card.state().get("created"):
+            card.set_firmware(stamp)
+        else:
+            card.init(stamp)
+        print(f"  firmware {stamp} recorded (read from {stamp_source})")
+    for rid in sorted(wanted):
+        entry = by_id[rid]
+        if not entry.adoptable:
+            print(c(f"  {entry.recipe.name}: {entry.reason or entry.status}", YELLOW))
+            continue
+        left = recognise.data_left_alone(entry, card)
+        if args.dry_run:
+            print(f"  would record {entry.recipe.name} {entry.version or '(no version)'} "
+                  f"at {entry.path}")
+        else:
+            record = recognise.adopt(entry, card)
+            count = len(record["files"])
+            print(f"  recorded {entry.recipe.name} {record['version']} "
+                  f"({count} file{'' if count == 1 else 's'} at {entry.path})")
+            print(c("  adopted, not installed: the archive was never seen, so there is "
+                    "no checksum to check and 'check' shows 'checksum unrecorded'", DIM))
+        for rel in left:
+            print(c(f"  left {rel} alone: it holds your own files, not the package's",
+                    DIM))
     return 0
 
 
@@ -1268,6 +1337,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--delete", action="store_true",
                    help="delete outright instead of moving to the card's trash")
     s.set_defaults(func=cmd_purge)
+
+    s = sub.add_parser("adopt", help="record packages a launcher already put on the card")
+    s.add_argument("ids", help="comma separated ids, as 'card status' reports them")
+    s.add_argument("--dry-run", action="store_true",
+                   help="say what would be recorded, write nothing")
+    s.set_defaults(func=cmd_adopt)
 
     s = sub.add_parser("trash", help="what is in the card's trash")
     s.set_defaults(func=cmd_trash)
