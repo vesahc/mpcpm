@@ -326,6 +326,80 @@ def test_forget_refuses_a_record_mpcpm_wrote_itself(tmp_path):
     assert card.installed["sampqol"]["sha256"] == "a" * 64
 
 
+def build_reinstall_registry(tmp_path):
+    """Two menus that claim the same boot entry, so only one can be on a card."""
+    root = tmp_path / "registry3"
+    for rid, name, repo in (("sampleboot", "SampleBoot", "a/b"),
+                            ("mpselector", "MP Selector", "c/d")):
+        write_recipe(root, rid, name, kind="launcher", repo=repo, steps=[
+            "  - {mode: file, from: '*/autorun.sh', to: 'autorun.sh', "
+            "claims: ['autorun.sh']}",
+        ])
+    return Registry.load(root)
+
+
+class FakeGitHub:
+    def latest_release(self, repo):
+        return Release(repo, "v1.0.6", "1.0.6", [])
+
+    def repo_stats(self, repo):
+        return {}
+
+
+def test_a_tombstone_does_not_offer_a_reinstall_that_would_clash(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_reinstall_registry(tmp_path)
+    state = card.state()
+    state.setdefault("installed", {})["mpselector"] = {
+        "version": "1.3.1", "sha256": "a" * 64, "files": [],
+        "claims": ["@boot"], "launcher": "mpselector"}
+    state.setdefault("removed", {})["sampleboot"] = {"removed_at": 0, "version": "1.0.5"}
+    card.save_state(state)
+
+    rows = resolve.annotate_reinstalls(
+        resolve.evaluate_all(registry, card, FakeGitHub()), card)
+
+    boot = next(r for r in rows if r.recipe.id == "sampleboot")
+    assert boot.state == resolve.State.REMOVED
+    assert boot.reinstallable is False
+    assert "a reinstall would be refused" in boot.reason
+    assert "the boot slot" in boot.reason
+
+
+def test_a_tombstone_on_a_free_boot_slot_still_offers_itself(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_reinstall_registry(tmp_path)
+    state = card.state()
+    state.setdefault("removed", {})["sampleboot"] = {"removed_at": 0, "version": "1.0.5"}
+    card.save_state(state)
+
+    rows = resolve.annotate_reinstalls(
+        resolve.evaluate_all(registry, card, FakeGitHub()), card)
+
+    boot = next(r for r in rows if r.recipe.id == "sampleboot")
+    assert boot.state == resolve.State.REMOVED
+    assert boot.reinstallable is True
+
+
+def test_a_removal_record_outranks_a_folder_that_is_still_there(tmp_path):
+    """Record and filesystem disagree: say both rather than flip the row to found."""
+    card = build_card(tmp_path)
+    root = tmp_path / "registry4"
+    write_recipe(root, "sampqol", "SampQOL OS", repo="a/b", hosted=True,
+                 extra='names: ["SampQOL"]\n')
+    registry = Registry.load(root)
+    state = card.state()
+    state.setdefault("removed", {})["sampqol"] = {"removed_at": 0, "version": "0.2.0"}
+    card.save_state(state)
+
+    rows = resolve.evaluate_all(registry, card, FakeGitHub())
+    marked = recognise.mark(rows, recognise.scan(card, registry))
+
+    sampqol = next(r for r in marked if r.recipe.id == "sampqol")
+    assert sampqol.state == resolve.State.REMOVED
+    assert "the folder is still at autorun/mods/SampQOL-0.3.0" in sampqol.reason
+
+
 def test_a_found_row_is_reported_and_never_actionable(tmp_path):
     card = build_card(tmp_path)
     registry = build_registry(tmp_path)

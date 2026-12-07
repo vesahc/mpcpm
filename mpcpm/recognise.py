@@ -287,6 +287,12 @@ def mark(rows: list, found: list[Found]) -> list:
         row = by_id.get(entry.recipe.id)
         if row is None:
             continue
+        if row.state == resolve.State.REMOVED:
+            # A removal record and a folder that is still there is a card
+            # contradicting itself. The record wins, because that is what was
+            # asked for, but the leftover has to be said out loud.
+            row.reason += f"; the folder is still at {entry.path}"
+            continue
         row.state = resolve.State.FOUND
         row.installed = entry.version
         seen = entry.version or "version unknown"
