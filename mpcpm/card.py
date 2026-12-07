@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,6 +18,17 @@ LAUNCHER_MARKERS = {
     "sampleboot": ["autorun/sampleboot/sampleboot.sh"],
     "mpselector": ["autorun/mpc-select"],
 }
+# The line a menu shows for one of its entries: a name, then usually a version.
+MENU_LABEL_FILES = {"sampleboot": "sampleboot.txt", "mpselector": "name"}
+# Where each launcher keeps the systems it runs.
+MENU_DIRS = {"sampleboot": "autorun/mods", "mpselector": "firmware"}
+# A launcher's own record of the stock firmware the device reported. The card
+# carries no firmware image (that lives in the machine), but SampleBoot writes
+# what it saw at boot, which is the closest thing to a detector that exists.
+FIRMWARE_STAMPS = ("autorun/sampleboot/firmware.txt",)
+# A version, as a menu label or a stamp can carry it: 1.3.0.12, 1.6D, 1.0b5.
+_VERSIONISH = re.compile(r"^[vV]?\d[\w.]*$")
+
 # Directories that are user data on any card: never pruned, never counted as ours.
 USER_DATA_DIRS = {"projects", "Samples", "samples", "Expansions", "LOST.DIR", ".Spotlight-V100"}
 
@@ -89,8 +101,49 @@ class Card:
         return state
 
     @property
-    def firmware(self) -> str | None:
+    def firmware_recorded(self) -> str | None:
+        """What `card init --firmware` declared. None until someone says so."""
         return self.state().get("firmware")
+
+    def detect_firmware(self) -> tuple[str | None, str | None]:
+        """The stock firmware a launcher recorded, and where it was read.
+
+        SampleBoot writes what the device reported into `firmware.txt` as a
+        shasum line, `"<sha256> 1.3.0.12"`, so the version is the last field.
+        This is evidence from the card, not a guess from the registry: nothing
+        here infers a firmware from which packages are present.
+        """
+        for rel in FIRMWARE_STAMPS:
+            path = self.root / rel
+            if not path.is_file():
+                continue
+            text = path.read_text(errors="replace").strip()
+            fields = text.split()
+            if fields and _VERSIONISH.match(fields[-1]):
+                return fields[-1], rel
+        return None, None
+
+    @property
+    def firmware_source(self) -> str | None:
+        """`recorded`, the path a launcher wrote it to, or None."""
+        if self.firmware_recorded:
+            return "recorded"
+        version, where = self.detect_firmware()
+        return where if version else None
+
+    @property
+    def firmware(self) -> str | None:
+        """The stock firmware the gate answers against.
+
+        The declaration wins, because `card init --firmware` is a decision. Failing
+        that, a launcher that recorded what the device reported is read: a card
+        mpcpm never installed should not have to be asked a question its own menu
+        already answered.
+        """
+        recorded = self.firmware_recorded
+        if recorded:
+            return recorded
+        return self.detect_firmware()[0]
 
     @property
     def installed(self) -> dict[str, dict]:
@@ -112,6 +165,25 @@ class Card:
             if all((self.root / m).exists() for m in markers):
                 return launcher
         return None
+
+    def launcher_path(self) -> str | None:
+        """The launcher's own folder, as the card holds it."""
+        for launcher, markers in LAUNCHER_MARKERS.items():
+            if all((self.root / m).exists() for m in markers):
+                return str(Path(markers[0]).parent)
+        return None
+
+    def menu_dir(self) -> Path | None:
+        """Where the launcher on this card keeps the systems it runs."""
+        launcher = self.detect_launcher()
+        rel = MENU_DIRS.get(launcher or "")
+        if not rel:
+            return None
+        path = self.root / rel
+        return path if path.is_dir() else None
+
+    def menu_label_file(self) -> str | None:
+        return MENU_LABEL_FILES.get(self.detect_launcher() or "")
 
     def has(self, rel: str) -> bool:
         return (self.root / rel).exists()

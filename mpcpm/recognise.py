@@ -1,0 +1,299 @@
+"""Recognise what is already on a card, including what mpcpm never installed.
+
+A card can arrive carrying a launcher and a dozen systems this tool has never
+seen. Until it can read them, the card looks empty, every package is offered for
+install on top of itself, and there is nowhere to attach evidence for something
+mpcpm did not put there.
+
+Everything here is read from files the launcher itself writes, never inferred
+from the registry:
+
+- ``autorun/sampleboot/firmware.txt``, the stock firmware the device reported.
+- ``<menu folder>/sampleboot.txt``, the one line the menu shows for an entry,
+  ``<name> <version>``.
+- the folder name, which by SampleBoot's convention often ends in the version
+  (``Melodee-0.5.1``, ``SampQOL-0.3.0``).
+
+Matching is by name and never fuzzy across the catalogue: a recipe declares the
+names its menu entry may carry (``names:``, defaulting to ``name:``), and a label
+that matches none of them is reported as unrecognised rather than attached to the
+nearest id. Half a match would make ``remove`` act on the wrong package.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .card import Card, CardError
+from .registry import Recipe, Registry
+from .source import compare_versions
+
+# What a scan found, and what mpcpm can do about it.
+MANAGED = "managed"          # on the card with a record: the resolver's job
+FOUND = "found"              # on the card, in the registry, no record
+DRAFT = "draft"              # on the card, catalogue only: no install steps
+UNRECOGNISED = "unrecognised"  # on the card, in no recipe at all
+
+_VERSIONISH = re.compile(r"^[vV]?\d[\w.]*$")
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[A-Za-z0-9]+", text)
+
+
+def _alias_pattern(alias: str) -> re.Pattern:
+    """A name, tolerant of the separators people and menus put in it.
+
+    ``MPC 600 S`` has to match ``MPC-600-S-1.6D`` and ``MPC600S`` without also
+    matching ``MPC 600 Super``: the rest of the label is captured so the caller
+    can insist it looks like a version or is empty.
+    """
+    body = r"[\s\-_]*".join(re.escape(word) for word in _words(alias))
+    return re.compile(rf"^{body}[\s\-_]*(?P<rest>.*)$", re.I)
+
+
+def _index(registry: Registry) -> list[tuple[int, re.Pattern, Recipe]]:
+    """Every menu name in the registry, longest first so the best match wins."""
+    out: list[tuple[int, re.Pattern, Recipe]] = []
+    for recipe in registry:
+        for alias in recipe.menu_names:
+            out.append((len("".join(_words(alias))), _alias_pattern(alias), recipe))
+    out.sort(key=lambda item: item[0], reverse=True)
+    return out
+
+
+def _match(label: str, index) -> tuple[Recipe | None, str | None]:
+    """The recipe a menu label names, and the version the label carries."""
+    for _size, pattern, recipe in index:
+        hit = pattern.match(label)
+        if not hit:
+            continue
+        rest = hit.group("rest").strip(" -_")
+        # A name is only a prefix: "MPC Simple" must not swallow "MPC Simplest
+        # Tool". Whatever follows has to be a version, or there has to be nothing.
+        if rest and not _VERSIONISH.match(rest):
+            continue
+        return recipe, (rest or None)
+    return None, None
+
+
+@dataclass
+class Found:
+    """One thing on the card, and what the registry says about it."""
+
+    path: str                      # relative to the card root
+    label: str                     # what the menu shows
+    status: str
+    version: str | None = None
+    evidence: str = ""
+    recipe: Recipe | None = None
+    reason: str = ""
+    adoptable: bool = False
+
+    @property
+    def id(self) -> str | None:
+        return self.recipe.id if self.recipe else None
+
+    @property
+    def name(self) -> str:
+        return self.recipe.name if self.recipe else self.label
+
+    def as_dict(self) -> dict:
+        return {
+            "path": self.path,
+            "label": self.label,
+            "id": self.id,
+            "name": self.name,
+            "version": self.version,
+            "status": self.status,
+            "evidence": self.evidence,
+            "reason": self.reason,
+            "adoptable": self.adoptable,
+        }
+
+
+def _label(folder: Path, label_file: str | None) -> tuple[str, str]:
+    """The line the menu shows for this folder, and where it was read."""
+    if label_file:
+        path = folder / label_file
+        if path.is_file():
+            for line in path.read_text(errors="replace").splitlines():
+                line = line.strip()
+                if line:
+                    return line, path.name
+    return folder.name, "folder name"
+
+
+def _menu_folders(card: Card) -> list[Path]:
+    base = card.menu_dir()
+    if base is None:
+        return []
+    out = []
+    for folder in sorted(base.iterdir()):
+        if not folder.is_dir():
+            continue
+        # SampleBoot hides a folder from the menu with a leading `_`, and its own
+        # `_template` is scaffolding rather than a system.
+        if folder.name.startswith(("_", ".")):
+            continue
+        out.append(folder)
+    return out
+
+
+def scan(card: Card, registry: Registry) -> list[Found]:
+    """Everything on the card that a launcher put there, recognised or not."""
+    index = _index(registry)
+    installed = card.installed
+    out: list[Found] = []
+
+    # The launcher itself. Its files span the card root and the menu folder, so it
+    # is reported but not adoptable: one path cannot honestly claim it.
+    launcher = card.detect_launcher()
+    if launcher and launcher in registry:
+        recipe = registry.get(launcher)
+        path = card.launcher_path() or ""
+        if recipe.id in installed:
+            out.append(Found(path=path, label=recipe.name, status=MANAGED,
+                             version=installed[recipe.id].get("version"),
+                             evidence="record", recipe=recipe))
+        else:
+            out.append(Found(
+                path=path, label=recipe.name, status=FOUND, evidence="launcher marker",
+                recipe=recipe,
+                reason=f"without a record - 'mpcpm sync --only {recipe.id}' records it",
+            ))
+
+    label_file = card.menu_label_file()
+    for folder in _menu_folders(card):
+        label, evidence = _label(folder, label_file)
+        recipe, version = _match(label, index)
+        if recipe is None:
+            recipe, version = _match(folder.name, index)
+            evidence = "folder name"
+        elif version is None:
+            # A label with no version is common ("MPCTRACKER"), and the folder
+            # name often has one. Only take it from the same recipe.
+            other, other_version = _match(folder.name, index)
+            if other is recipe and other_version:
+                version, evidence = other_version, "folder name"
+
+        rel = f"{card.menu_dir().relative_to(card.root)}/{folder.name}"
+        if recipe is None:
+            out.append(Found(path=rel, label=folder.name, status=UNRECOGNISED,
+                             evidence="folder name",
+                             reason="no recipe in the registry matches this name"))
+            continue
+        if recipe.id in installed:
+            out.append(Found(path=rel, label=label, status=MANAGED, version=version,
+                             evidence=evidence, recipe=recipe))
+            continue
+        if not recipe.verified:
+            out.append(Found(
+                path=rel, label=label, status=DRAFT, version=version,
+                evidence=evidence, recipe=recipe,
+                reason="catalogue only, no install steps yet",
+            ))
+            continue
+        if not recipe.card_installable:
+            out.append(Found(
+                path=rel, label=label, status=DRAFT, version=version,
+                evidence=evidence, recipe=recipe,
+                reason=f"runs on {', '.join(recipe.runs_on)}, not from a card",
+            ))
+            continue
+        out.append(Found(
+            path=rel, label=label, status=FOUND, version=version, evidence=evidence,
+            recipe=recipe, adoptable=True,
+            reason=f"'mpcpm adopt {recipe.id}' records what is already there",
+        ))
+    return out
+
+
+def data_left_alone(entry: Found, card: Card) -> list[str]:
+    """Folders the package's own install would write that a folder claim misses.
+
+    MPCTRACKER writes `tracker/` at the card root as well as its menu folder, and
+    that folder is where the user's songs go. Adopt records only the menu folder,
+    so this is the list of what it deliberately did not take.
+    """
+    if entry.recipe is None:
+        return []
+    base = card.root / entry.path
+    out = []
+    for rel in entry.recipe.install_destinations:
+        path = card.root / rel
+        if not path.exists():
+            continue
+        if path == base or path in base.parents or base in path.parents:
+            continue
+        out.append(rel)
+    return out
+
+
+def adopt(entry: Found, card: Card) -> dict:
+    """Write a record for something already on the card.
+
+    The record carries the files inside the menu folder, the version the menu
+    showed, and a `found:` block naming where it was read. There is no archive, so
+    there is no hash and no checksum claim to make: `checksum_source` stays None,
+    which the page and `check` already render as "checksum unrecorded".
+    """
+    if not entry.adoptable or entry.recipe is None:
+        raise CardError(f"{entry.label} is not something adopt can record "
+                        f"({entry.reason or entry.status})")
+    base = card.root / entry.path
+    if not base.is_dir():
+        raise CardError(f"nothing at {entry.path} on this card")
+
+    files = [str(path.relative_to(card.root))
+             for path in sorted(base.rglob("*")) if path.is_file()]
+    launcher = card.detect_launcher()
+    state = card.state()
+    state.setdefault("installed", {})[entry.recipe.id] = {
+        "version": entry.version or "unknown",
+        # Adopted, not installed: mpcpm never saw the archive that put this here.
+        "sha256": "",
+        "checksum_source": None,
+        "files": files,
+        "claims": sorted(entry.recipe.claims_for(launcher)),
+        "launcher": launcher,
+        "installed_at": time.time(),
+        "source_url": None,
+        "found": {"path": entry.path, "label": entry.label, "evidence": entry.evidence},
+    }
+    state.get("removed", {}).pop(entry.recipe.id, None)
+    state.get("parked", {}).pop(entry.recipe.id, None)
+    card.save_state(state)
+    return state["installed"][entry.recipe.id]
+
+
+def mark(rows: list, found: list[Found]) -> list:
+    """Turn the resolver's rows for unrecorded packages into `found` rows.
+
+    The resolver only knows the state file, so without this a package sitting on
+    the card is reported as new and offered for install on top of itself. A row
+    marked FOUND is deliberately not actionable: `sync` must not touch it.
+    """
+    from . import resolve
+
+    by_id = {row.recipe.id: row for row in rows}
+    for entry in found:
+        if entry.status not in (FOUND, DRAFT) or entry.recipe is None:
+            continue
+        row = by_id.get(entry.recipe.id)
+        if row is None:
+            continue
+        row.state = resolve.State.FOUND
+        row.installed = entry.version
+        seen = entry.version or "version unknown"
+        newer = ""
+        if entry.version and row.latest and compare_versions(row.latest, entry.version) > 0:
+            newer = f", latest {row.latest}"
+        if entry.adoptable:
+            row.reason = f"on the card ({seen}{newer}) - 'mpcpm adopt {entry.recipe.id}'"
+        else:
+            row.reason = f"on the card ({seen}); {entry.reason}"
+    return rows

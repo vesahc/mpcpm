@@ -316,11 +316,14 @@ function saveUi() {
 
 const PILL = {
   current: ["p-ok", "current"], update: ["p-up", "update"], new: ["p-new", "new"],
+  // On the card with no record: not an install, and not the tool's to update yet.
+  found: ["p-new", "found"],
   held: ["p-blk", "held"], review: ["p-blk", "review"], removed: ["p-blk", "removed"],
   unknown: ["p-blk", "?"],
   error: ["p-err", "error"],
 };
-const RANK = { update: 0, new: 1, error: 2, current: 3, held: 4, removed: 5, review: 6, unknown: 7 };
+const RANK = { update: 0, found: 1, new: 2, error: 3, current: 4, held: 5, removed: 6,
+               review: 7, unknown: 8 };
 // Display order by type: the biggest decisions first, plumbing last.
 const KIND_ORDER = ["os", "launcher", "mod", "plugin", "game", "tool", "dev", "guide"];
 const KIND_RANK = Object.fromEntries(KIND_ORDER.map((k, i) => [k, i]));

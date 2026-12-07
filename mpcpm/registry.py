@@ -136,6 +136,16 @@ class Recipe:
     watch_url: str | None = None
     watch_pattern: str | None = None
     known_version: str | None = None
+    # What a launcher's menu can call this package. SampleBoot shows the first
+    # line of a folder's `sampleboot.txt`, which is often not the recipe name
+    # ("SampQOL 0.3.0" for "SampQOL OS"), so recognition matches on these rather
+    # than on a guess at how names are abbreviated.
+    names: list[str] = field(default_factory=list)
+
+    @property
+    def menu_names(self) -> list[str]:
+        """Every name a launcher's menu may show for this package."""
+        return self.names or [self.name]
 
     @property
     def verified(self) -> bool:
@@ -348,6 +358,7 @@ class Recipe:
             watch_url=watch_url,
             watch_pattern=watch_pattern,
             known_version=(str(raw["version"]) if raw.get("version") is not None else None),
+            names=[str(n) for n in raw.get("names") or []],
         )
 
 
