@@ -215,6 +215,7 @@
     <div class="actions">
     <button class="primary" id="update" disabled>Update</button>
     <button id="installall" class="cta" disabled>Install</button>
+    <button id="adoptall" class="cta" hidden>Adopt</button>
     <button id="dry">Dry run</button>
     <button id="rescan" class="quiet" title="Re-read the card and the registry">
       Rescan card</button>
@@ -1283,12 +1284,15 @@ function render() {
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
     left.append(name, el("div", "meta", r.reason || ""));
     if (r.notes) left.lastChild.title = r.notes;
-    if (softBlocked) {
+    if (softBlocked && !r.installed) {
       // The warning belongs to the listing: it is this build's problem, not the
-      // card's, and it survives whatever else the page is doing.
+      // card's, and it survives whatever else the page is doing. Which firmware it
+      // wants is the fact; whether to move to that firmware is not this page's call.
+      // An installed package already says both things in its own reason line.
+      const wants = (r.firmware || []).join(", ") || "another stock firmware";
       left.append(el("div", "meta warnline",
-        `⚠ not compatible - ${r.parkable ? "park it" : "it cannot be parked on this card"}; `
-        + `upgrade the firmware to run it`));
+        `⚠ built for ${wants}; this card is ${state.card.firmware || "unrecorded"}` +
+        (r.parkable ? " (park it to keep the menu honest)" : "")));
     }
     const working = workingLine(r);
     if (working) left.append(working);
@@ -1327,7 +1331,14 @@ function render() {
     }
 
     let [cls, label] = PILL[r.state] || ["p-blk", r.state];
-    if (softBlocked) { cls = "p-up"; label = "not compatible"; }
+    if (softBlocked) {
+      cls = "p-up";
+      // What is refused here is the newest release, not the thing on the card: a
+      // 1.6D that runs does not become "not compatible" because 2.1A wants 1.4.
+      label = r.installed
+        ? `update needs ${(r.firmware || [])[0] || "newer firmware"}`
+        : `not for ${state.card.firmware || "this card"}`;
+    }
     const pill = el("span", "pill " + cls);
     pill.append(el("i"), el("span", "", label));
 
@@ -1409,6 +1420,16 @@ function render() {
   }
 
   document.getElementById("dry").disabled = busy || (ready.length + fresh.length) === 0;
+  // Adopt is a batch for the same reason Park is: a card built by hand arrives with
+  // several packages and clicking them one at a time is the tool making work.
+  const adoptable = rows.filter(r => r.state === "found" && r.adoptable);
+  const adoptBtn = document.getElementById("adoptall");
+  adoptBtn.hidden = adoptable.length < 2;
+  adoptBtn.textContent = `Adopt ${adoptable.length}`;
+  adoptBtn.title = "Records what is already on the card so releases can be tracked. "
+                 + "No file is written, and Forget undoes it";
+  adoptBtn.disabled = busy || adoptable.length < 2;
+  adoptBtn.onclick = () => adoptMany(adoptable.map(r => r.id));
   document.getElementById("dry").title =
     "Shows what the two buttons above would do, without downloading anything";
   document.getElementById("foot").textContent =
@@ -1573,6 +1594,37 @@ async function adoptOne(id, name) {
       ((data.kept || {})[id] || []).forEach(p =>
         log(`   ${p} is not claimed: it is where the package keeps your work, ` +
             `so a remove will not touch it`));
+      (data.refused || []).forEach(t => log("   " + t));
+    } else {
+      log("✗ " + ((data.errors || ["failed"]).join("; ")), true);
+    }
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
+}
+
+async function adoptMany(ids) {
+  if (!ids.length) return;
+  const ok = confirm(
+    `Record ${ids.length} packages as already on this card?\n\n` +
+    `mpcpm writes one record each in .mpcpm/state.json and touches no file. ` +
+    `After it, check and this page track their releases.\n\n` +
+    `Forgot one? Forget drops its record and leaves the files exactly where they are.`);
+  if (!ok) return;
+  try {
+    const res = await fetch("/api/adopt", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: ids }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      (data.adopted || []).forEach(d =>
+        log(`adopted ${d.name}${d.version && d.version !== "unknown" ? " " + d.version : ""}` +
+            ` (${d.files} file${d.files === 1 ? "" : "s"} at ${d.path})`));
+      Object.entries(data.kept || {}).forEach(([id, paths]) =>
+        paths.forEach(p => log(`   ${p} is not claimed: it is where the package keeps ` +
+                               `your work, so a remove will not touch it`)));
       (data.refused || []).forEach(t => log("   " + t));
     } else {
       log("✗ " + ((data.errors || ["failed"]).join("; ")), true);

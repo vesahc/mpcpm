@@ -115,6 +115,11 @@ class Found:
         }
 
 
+def _firmware_list(recipe: Recipe) -> str:
+    """The stock firmwares a recipe claims, for a line that has to name them."""
+    return ", ".join(str(req) for req in recipe.firmware) or "no stock firmware"
+
+
 def _label(folder: Path, label_file: str | None) -> tuple[str, str]:
     """The line the menu shows for this folder, and where it was read."""
     if label_file:
@@ -295,12 +300,21 @@ def mark(rows: list, found: list[Found]) -> list:
             continue
         row.state = resolve.State.FOUND
         row.installed = entry.version
+        # The gate answers "would mpcpm install this here", and the package is
+        # already here. Leaving the warning on turned a working system into
+        # "not compatible" with its own presence, which reads as a contradiction.
+        claim = ""
+        if row.not_compatible:
+            claim = (f"; the recipe claims {_firmware_list(entry.recipe)}, "
+                     f"so this build is outside it")
+            row.not_compatible = False
         seen = entry.version or "version unknown"
         newer = ""
         if entry.version and row.latest and compare_versions(row.latest, entry.version) > 0:
             newer = f", latest {row.latest}"
         if entry.adoptable:
-            row.reason = f"on the card ({seen}{newer}) - 'mpcpm adopt {entry.recipe.id}'"
+            row.reason = (f"on the card ({seen}{newer}) - "
+                          f"'mpcpm adopt {entry.recipe.id}'{claim}")
         else:
-            row.reason = f"on the card ({seen}); {entry.reason}"
+            row.reason = f"on the card ({seen}); {entry.reason}{claim}"
     return rows
