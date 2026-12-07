@@ -1,0 +1,50 @@
+id: arpeggigator
+name: ArpeggiGator
+kind: mod
+status: verified
+catalog_id: arpeggigator
+tags:
+- arpeggiator
+- generative
+- chords
+- pads
+summary: 'A performance mod over 16 Levels: nine musical engines driven from the pads, with one archive
+  for firmware 1.3.0.12 and 1.4.0.8.'
+homepage: https://oscillune.github.io/ArpeggiGator/
+source:
+  type: github
+  repo: OSCILLUNE/ArpeggiGator
+  asset: ^arpeggigator-v[\d.]+\.zip$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.8
+hosted:
+  mpselector:
+    base: firmware/{id}
+  sampleboot:
+    base: autorun/mods/{name}
+    write:
+      sampleboot.txt: '{name} {version}'
+install:
+- mode: tree
+  from: autorun
+  to: autorun
+  claims:
+  - autorun
+- mode: file
+  from: autorun.sh
+  to: autorun.sh
+  claims:
+  - autorun.sh
+notes: 'From the author''s README: v0.1.2.1 is a universal dual-firmware build, tested on
+
+  both 1.3.0.12 and 1.4.0.8 on real hardware, and the README says to extract every
+
+  entry to the card root rather than only `autorun/`, which is why the root
+
+  `autorun.sh` is a step of its own. On 1.4.0.8 the card needs Developer Mode and the
+
+  run-the-script prompt; on 1.3.0.12 it starts by itself. Not booted from SampleBoot
+
+  on this card yet, so there is no `tested:` entry.'
