@@ -1,0 +1,30 @@
+id: mpc-600-s
+name: MPC 600 S
+kind: os
+status: verified
+summary: Sampler and sequencer OS built around the MPC 3000's page layout and timing.
+homepage: https://github.com/LA-2500/MPC-600-S
+source:
+  type: github
+  repo: LA-2500/MPC-600-S
+  asset: ^MPC-600-S-OS-.*\.zip$
+requires:
+  firmware: []
+hosted:
+  mpselector:
+    base: firmware/{id}
+    write:
+      name: MPC 600 S
+      akai: 1.4.0.8
+install:
+- mode: tree
+  from: autorun
+  to: autorun
+  claims:
+  - autorun
+notes: 'Ships a bare `autorun/` holding `autorun.json` and `autorun.sh`, which is the copy-in shape MP
+  Selector documents: firmware/{id}/ gets the release''s own autorun folder and the menu runs the script
+  its autorun.json names. The project states no stock firmware version, so the recipe claims none and
+  the card needs `--force-firmware` to try it; MP Selector 1.3.1 lists this release as opening on 1.4.0.8,
+  which is what the folder''s `akai` line is written from. Nothing here is a claim that the build runs
+  on this firmware.'
