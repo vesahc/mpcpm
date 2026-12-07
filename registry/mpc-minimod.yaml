@@ -16,6 +16,18 @@ source:
 requires:
   firmware:
   - 1.4.0.8
+tested:
+- by: 'vesahc'
+  firmware: '1.4.0.8'
+  note: '0.12.0, installed as firmware/mpc-minimod and opened from Cover Flow under MP Selector 1.3.1:
+    SHIFT + STOP on the trim screen offers AutoTrim, SHIFT and the DATA wheel opens SAMPLE OPTIONS.'
+  url: 'https://github.com/fomoPhil/mpselector/releases/tag/v1.3.1'
+usage: >-
+  Trim screen: SHIFT + STOP trims to the silent edges. Any sample: SHIFT and the DATA
+  wheel opens SAMPLE OPTIONS. 16 Levels: PLUS and MINUS shift the pitch.
+hazards:
+- 'When it restarts the Akai app from a menu, the MPC asks about the card script again; answer No to stay in the mod.'
+- 'On 2026-12-07 a unit froze at the Off option with MINIMOD loaded and only holding POWER recovered it, so save before switching off.'
 hosted:
   mpselector:
     base: firmware/{id}
@@ -41,9 +53,10 @@ install:
 notes: 'The release publishes four archives: 1.3 and 1.4 builds, each in a standard and a dictation variant.
   This recipe pins the 1.4 standard build, because one recipe installs one asset and the 1.3 build is
   a different file that a 1.4 card cannot use. The dictation variant is a separate choice, not made here.
-  Not booted from SampleBoot on this card yet, so there is no `tested:` entry. Hosting needs `sampleboot.inplace`:
-  both packages are root entries that patch the stock app at boot, so from a menu folder they cannot find
-  the card root. SampleBoot then runs them from `autorun/` as if they were alone on the card. First card
-  test: both appeared in the menu and both fell back to stock without the marker. Under MP Selector the
-  folder also carries `name` and `akai`, the two files Cover Flow reads before it will open an entry; a
-  folder without an `akai` line is shown as unverified and does not start.'
+  Hosting needs `sampleboot.inplace`: both packages are root entries that patch the stock app at boot, so
+  from a menu folder they cannot find the card root. SampleBoot then runs them from `autorun/` as if they
+  were alone on the card. Under MP Selector the folder also carries `name` and `akai`, the two files
+  Cover Flow reads before it will open an entry. Confirmed on this card on 2026-12-07 as
+  firmware/mpc-minimod, opened from Cover Flow under MP Selector 1.3.1. An earlier SampleBoot boot was
+  read as a fallback, but it was checked on screens this mod does not draw on, so that boot settled
+  nothing about SampleBoot hosting.'
