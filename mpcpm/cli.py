@@ -379,6 +379,11 @@ def cmd_sync(args) -> int:
                 print(c(f"  nothing for the card: re-run with --force-firmware to install "
                         f"it anyway and record that you did", DIM))
                 continue
+            # A parked build sits behind `_` in the menu folder. An install writes the
+            # claimed paths, so the folder has to come back first or the card keeps
+            # the hidden copy and gains a live one beside it.
+            if row.recipe.id in card.parked and not args.dry_run:
+                park.unpark(card, [row.recipe.id])
             result = install_row(row, card, github, dry_run=args.dry_run, forced=forced)
             if args.dry_run:
                 print(c(f"  would install {result['asset']} "
