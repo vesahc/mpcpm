@@ -38,6 +38,13 @@ class CardError(Exception):
     pass
 
 
+# Bumped by every write. Two Card objects over the same file (the API builds one
+# per request, a caller holds another) cannot see each other's cache, and file
+# timestamps are coarse enough that two writes can share one tick, so the stamp is
+# this counter as well as the file's own.
+_STATE_WRITES = [0]
+
+
 @dataclass
 class Installed:
     version: str
@@ -72,22 +79,32 @@ class Card:
     def state_path(self) -> Path:
         return self.root / STATE_DIR / STATE_FILE
 
-    def state(self) -> dict:
+    def _state_view(self) -> dict:
+        """The parsed state, shared. Read it, never edit it: writers use `state()`."""
         if not self.state_path.is_file():
             return {"firmware": None, "installed": {}, "created": None}
-        stamp = self.state_path.stat().st_mtime_ns
+        info = self.state_path.stat()
+        stamp = (_STATE_WRITES[0], info.st_mtime_ns, info.st_size)
         if self._state_cache is None or self._state_stamp != stamp:
             self._state_cache = json.loads(self.state_path.read_text())
             self._state_stamp = stamp
-        # A copy, because callers edit what they are given and then hand it back to
-        # save_state; handing out the cache itself would edit it behind its stamp.
-        return copy.deepcopy(self._state_cache)
+        return self._state_cache
+
+    def state(self) -> dict:
+        """A copy, for callers that edit what they are given and then save it back.
+
+        The read-only properties go through `_state_view` instead: a page load asks
+        for `installed` a thousand times, and copying the state that often was a
+        third of a warm page load.
+        """
+        return copy.deepcopy(self._state_view())
 
     def save_state(self, state: dict) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.state_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(state, indent=2, sort_keys=True))
         tmp.replace(self.state_path)
+        _STATE_WRITES[0] += 1
         self._state_cache = None
         self._state_stamp = None
 
@@ -133,7 +150,7 @@ class Card:
     @property
     def firmware_recorded(self) -> str | None:
         """What `card init --firmware` declared. None until someone says so."""
-        return self.state().get("firmware")
+        return self._state_view().get("firmware")
 
     def detect_firmware(self) -> tuple[str | None, str | None]:
         """The stock firmware a launcher recorded, and where it was read.
@@ -177,17 +194,17 @@ class Card:
 
     @property
     def installed(self) -> dict[str, dict]:
-        return self.state().get("installed", {})
+        return self._state_view().get("installed", {})
 
     @property
     def removed(self) -> dict[str, dict]:
         """Tombstones: what was taken off this card, and when."""
-        return self.state().get("removed", {})
+        return self._state_view().get("removed", {})
 
     @property
     def parked(self) -> dict[str, dict]:
         """Systems hidden from the menu: id → the folder name to restore."""
-        return self.state().get("parked", {})
+        return self._state_view().get("parked", {})
 
     # ---- probing -----------------------------------------------------
     def detect_launcher(self) -> str | None:

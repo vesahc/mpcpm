@@ -56,12 +56,20 @@ def _alias_pattern(alias: str) -> re.Pattern:
 
 
 def _index(registry: Registry) -> list[tuple[int, re.Pattern, Recipe]]:
-    """Every menu name in the registry, longest first so the best match wins."""
+    """Every menu name in the registry, longest first so the best match wins.
+
+    Built once per registry: a page load scans twice (the rows and the catalogue)
+    and compiling a pattern per menu name per scan was a visible share of it.
+    """
+    cached = getattr(registry, "_menu_index", None)
+    if cached is not None:
+        return cached
     out: list[tuple[int, re.Pattern, Recipe]] = []
     for recipe in registry:
         for alias in recipe.menu_names:
             out.append((len("".join(_words(alias))), _alias_pattern(alias), recipe))
     out.sort(key=lambda item: item[0], reverse=True)
+    registry._menu_index = out
     return out
 
 
