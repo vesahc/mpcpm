@@ -88,12 +88,10 @@ The **Card** tab is this card and nothing else: three subcategories, in order.
    their release, and trash rows carry Restore. Emptying the trash stays on the
    command line, because it is the only irreversible step.
 
-Nothing installable is listed here. A banner at the top says how many packages run
-on this card's firmware and are not on it, with one button into the Catalogue
-carrying `installs to the card` and this firmware already selected, which is where
-installing belongs: two tabs that both answer "what could go on here" is how a
-1.4-only build ends up looking like something that is on a 1.3 card. An empty card
-gets the same banner saying to start with a boot menu.
+Nothing installable is listed here, and asking what could be added is the
+Catalogue's job, where `installable` answers it in one tick. A card with nothing on
+it yet gets one banner saying to start with a boot menu, with a button into that
+filtered view.
 
 The firmware selector filters both tabs, and `all firmware` shows what needs a
 different stock version instead of hiding it. A build the firmware refuses gets a
@@ -105,8 +103,9 @@ The **Catalogue** tab is everything the registry knows, with a per-row action th
 fits the row: **Install** for something verified that is not on the card, **Update**
 when there is a record and a newer release this card can take, **Adopt** for
 something found on the card with no record, and a state badge otherwise. **Carry**
-and **Open** cover the things that do not go on a card. `hide what is on the card`
-narrows it to "what could I add", and the community import runs as a background job
+and **Open** cover the things that do not go on a card. `installable` keeps only what
+could be put on this card right now, `hide installed` drops what mpcpm has a record
+of, and the community import runs as a background job
 with live counts. **Check app updates** sweeps the tool repos in parallel. Beside the
 firmware dropdown, a small picker and **Submit** open the right GitHub form: hardware
 evidence (with the paste-ready block from `mpcpm report`), a package request, or an
