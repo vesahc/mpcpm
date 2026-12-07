@@ -332,17 +332,26 @@ class App:
         release = cached(recipe.repo)
         return release.version if release else ""
 
-    def _newer_version(self, recipe) -> str | None:
-        """The newest release, but only when it really is newer than the card."""
-        installed = (self.card.installed.get(recipe.id) or {}).get("version")
-        if not installed or not recipe.repo:
+    def _newer_version(self, recipe, current: str | None = None) -> str | None:
+        """The newest release, but only when it really is newer than the card.
+
+        Reads the release cache and never requests: this runs for every recipe in
+        the catalogue, and a page load cannot wait on that. `current` is what is on
+        the card, recorded or merely recognised.
+        """
+        current = current or (self.card.installed.get(recipe.id) or {}).get("version")
+        if not current or not recipe.repo:
             return None
+        cached = getattr(self.github, "cached_release", None)
         try:
-            latest = self.github.latest_release(recipe.repo).version
+            release = (cached(recipe.repo) if callable(cached)
+                       else self.github.latest_release(recipe.repo))
         except SourceError:
             return None
+        if release is None:
+            return None
         try:
-            return latest if compare_versions(latest, installed) > 0 else None
+            return release.version if compare_versions(release.version, current) > 0 else None
         except Exception:  # noqa: BLE001 - a version we cannot order is not an update
             return None
 
@@ -365,6 +374,9 @@ class App:
         out = []
         inventory = self._inventoried()
         staged = (self.card.state().get("staged") or {})
+        # What a launcher left on the card without a record. The catalogue has to
+        # know, because "install" over a working copy is the wrong offer.
+        scanned = {e.id: e for e in recognise.scan(self.card, self.registry) if e.id}
         for recipe in self.registry:
             if recipe.is_reference or "mpc-sample" not in recipe.devices:
                 continue
@@ -383,7 +395,9 @@ class App:
                 "target": target,
                 "installed": (self.card.installed.get(recipe.id) or {}).get("version"),
                 "checksum": (self.card.installed.get(recipe.id) or {}).get("checksum_source"),
-                "newer": self._newer_version(recipe),
+                "newer": self._newer_version(
+                    recipe,
+                    (scanned[recipe.id].version if recipe.id in scanned else None)),
                 "latest": self._latest(recipe),
                 "homepage": recipe.homepage or "",
                 "repo_url": f"https://github.com/{recipe.repo}" if recipe.repo else "",
@@ -395,6 +409,11 @@ class App:
                 "layout": recipe.layout or inventory.get(recipe.id, ""),
                 "tested": recipe.tested,
                 "parked": recipe.id in self.card.parked,
+                "recorded": recipe.id in self.card.installed,
+                "adopted": bool((self.card.installed.get(recipe.id) or {}).get("found")),
+                "on_card": bool(recipe.id in self.card.installed or recipe.id in scanned),
+                "adoptable": bool(scanned.get(recipe.id) and scanned[recipe.id].adoptable),
+                "found_version": (scanned[recipe.id].version if recipe.id in scanned else None),
                 "staged": (staged.get(recipe.id) or {}).get("version"),
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
