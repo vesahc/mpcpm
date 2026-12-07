@@ -181,6 +181,85 @@ def test_recipe_carries_how_to_see_it_and_what_to_watch_for(tmp_path):
         extra="usage: '16 Levels, then hold SHIFT'\nhazards:\n  - 'answer No when it asks about the card script'\n")
     assert recipe.usage == "16 Levels, then hold SHIFT"
     assert recipe.hazards == ["answer No when it asks about the card script"]
+def test_purge_takes_an_untracked_install_and_leaves_the_launcher_alone(tmp_path, card):
+    recipe = write_recipe(tmp_path, id="gridzilla", name="GRIDZILLA", steps=[
+        "  - {mode: tree, from: '*/WaveGrid', to: 'WaveGrid', claims: ['WaveGrid']}",
+        "  - {mode: file, from: '*/autorun.sh', to: 'autorun.sh', claims: ['autorun.sh']}",
+    ])
+    # GRIDZILLA's own installer put these here, so there is no record to remove from,
+    # and a launcher now owns the root autorun.sh that GRIDZILLA once wrote.
+    (card.root / "WaveGrid/Startup").mkdir(parents=True)
+    (card.root / "WaveGrid/Startup/install-startup.sh").write_text("#!/bin/sh\n")
+    (card.root / "WaveGrid/STARTUP-INSTALL-RESULT.txt").write_text("SUCCESS\n")
+    (card.root / "autorun.sh").write_text("#!/bin/sh\n# the launcher's\n")
+    state = card.state()
+    state["installed"] = {"mpselector": {"version": "1.3.1", "files": [],
+                                        "claims": ["autorun", "autorun.sh", "firmware"]}}
+    card.save_state(state)
+
+    result = install.purge(recipe, card)
+    assert not (card.root / "WaveGrid").exists()
+    assert (card.root / "autorun.sh").read_text().endswith("launcher's\n")
+    assert sorted(result["moved"]) == ["WaveGrid/STARTUP-INSTALL-RESULT.txt",
+                                       "WaveGrid/Startup/install-startup.sh"]
+    assert any(s["path"] == "autorun.sh" and "mpselector" in s["why"] for s in result["skipped"])
+    assert card.removed["gridzilla"]["purged"] is True
+
+    back = install.restore(card, "gridzilla")
+    assert back["recorded"] is False and back["restored"] == 2
+    assert (card.root / "WaveGrid/Startup/install-startup.sh").is_file()
+    assert "gridzilla" not in card.installed
+
+
+def test_purge_refuses_a_package_that_is_installed(tmp_path, card):
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"a"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    with pytest.raises(install.InstallError):
+        install.purge(recipe, card)
+
+
+def test_purge_reports_the_device_half_of_a_removal(tmp_path, card, capsys):
+    from mpcpm import cli
+
+    write_recipe(tmp_path, id="gridzilla", name="GRIDZILLA",
+                 extra="uninstall:\n  device: 'run the removal installer on the MPC'\n",
+                 steps=["  - {mode: tree, from: '*/WaveGrid', to: 'WaveGrid', claims: ['WaveGrid']}"])
+    (card.root / "WaveGrid").mkdir()
+    (card.root / "WaveGrid/a.bin").write_text("x")
+
+    argv = ["--card", str(card.root), "--registry", str(tmp_path), "purge", "gridzilla"]
+    assert cli.main(argv) == 0
+    assert not (card.root / "WaveGrid").exists()
+    out = capsys.readouterr().out
+    assert "on the MPC: run the removal installer" in out
+
+
+def test_remove_takes_what_the_installer_added_and_keeps_a_shared_file(tmp_path, card):
+    recipe = write_recipe(tmp_path, id="gridzilla", name="GRIDZILLA", steps=[
+        "  - {mode: tree, from: '*/WaveGrid', to: 'WaveGrid', claims: ['WaveGrid']}",
+        "  - {mode: file, from: '*/autorun.sh', to: 'autorun.sh', claims: ['autorun.sh']}",
+    ], extra="uninstall:\n  paths: ['WaveGrid']\n  device: 'remove the startup callback on the MPC'\n")
+    archive = make_zip(tmp_path / "g.zip", {"GRIDZILLA-1.4/WaveGrid/app.bin": b"app",
+                                            "GRIDZILLA-1.4/autorun.sh": b"#!/bin/sh\n"})
+    install.apply(recipe, archive, "deadbeef", card, "1.4.0")
+    # GRIDZILLA's own installer, running on the MPC, added files inside its folder.
+    (card.root / "WaveGrid/Startup").mkdir()
+    (card.root / "WaveGrid/Startup/install-startup.sh").write_text("#!/bin/sh\n")
+    # A launcher was installed afterwards and now owns the root autorun.sh.
+    state = card.state()
+    state["installed"]["mpselector"] = {"version": "1.3.1", "files": ["autorun.sh"],
+                                        "claims": ["autorun", "autorun.sh", "firmware"]}
+    card.save_state(state)
+
+    entry = install.uninstall(recipe, card)
+    assert not (card.root / "WaveGrid").exists(), "the installer's extra files went too"
+    assert (card.root / "autorun.sh").is_file(), "the launcher keeps its boot script"
+    assert entry["kept"] and entry["kept"][0]["by"] == "mpselector"
+    assert sorted(entry["files"]) == ["WaveGrid/Startup/install-startup.sh", "WaveGrid/app.bin"]
+
+    back = install.restore(card, "gridzilla")
+    assert back["restored"] == 2 and (card.root / "WaveGrid/app.bin").is_file()
 
 
 def test_empty_trash_deletes_only_when_asked(tmp_path, card):
