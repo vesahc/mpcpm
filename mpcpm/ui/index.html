@@ -89,7 +89,7 @@
   /* Sorting stays at the right edge even when the bar wraps. */
   label.sortbox { display:inline-flex; gap:7px; align-items:center; margin-left:auto; }
 
-  .row { display:grid; grid-template-columns: 1fr 118px 88px 92px; gap:12px;
+  .row { display:grid; grid-template-columns: 1fr 118px 104px 108px; gap:12px;
          align-items:center; padding:12px 2px; border-bottom:1px solid var(--line); }
   .row:last-of-type { border-bottom:none; }
   .row.blocked { opacity:.55; }
@@ -133,11 +133,14 @@
   .ver b { color:var(--fg); font-weight:600; }
 
   .pill { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
-          padding:3px 8px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
+          padding:3px 8px; border-radius:999px; border:1px solid var(--line);
+          /* Two short lines beat one that overflows: "needs 1.4.0.8" is the longest
+             a pill gets, and the column is 104px. */
+          white-space:normal; line-height:1.25; text-align:left; }
   .pill i { width:6px; height:6px; border-radius:50%; background:currentColor; }
   .p-ok { color:var(--ok); } .p-up { color:var(--warn); } .p-new { color:var(--accent); }
   .p-blk { color:var(--dim); } .p-err { color:var(--err); }
-  .act { text-align:right; }
+  .act { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; text-align:right; }
   button.ghost { border-color:transparent; color:var(--dim); padding:6px 8px; }
   button.ghost:hover:not(:disabled) { color:var(--err); border-color:var(--err); }
   .stars { color:var(--dim); font-size:11.5px; margin-left:6px; }
@@ -1456,7 +1459,7 @@ function render() {
       // What is refused here is the newest release, not the thing on the card: a
       // 1.6D that runs does not become "not compatible" because 2.1A wants 1.4.
       label = r.installed
-        ? `update needs ${(r.firmware || [])[0] || "newer firmware"}`
+        ? `needs ${(r.firmware || [])[0] || "newer firmware"}`
         : `not for ${state.card.firmware || "this card"}`;
     }
     const pill = el("span", "pill " + cls);
@@ -1499,6 +1502,12 @@ function render() {
       b.title = "Drop the record and leave the files exactly where they are";
       b.onclick = () => forgetOne(r.id, r.name);
       act.append(b);
+    }
+    // Park and Forget are different scopes: the menu versus the record. A tooltip
+    // is not enough when both are on one row, so the row says it in a line.
+    if (r.parkable && r.adopted) {
+      left.append(el("div", "meta why",
+        "Park hides it from the boot menu; Forget drops the record and keeps the files"));
     }
     row.append(left, ver, pill, act);
     box.append(row);

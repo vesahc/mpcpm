@@ -45,6 +45,9 @@ and the terminal one place each to work in, and takes the network off the paint 
   one control that made a card managed and refused on exactly those cards.
 - `Row.hint` carries a command for the terminal; `/api/state` does not send it, so a
   row no longer tells you to run what its button does.
+- A row's status pill fits its column: `needs 1.4.0.8` rather than `update needs
+  1.4.0.8`, and the action cell wraps instead of crowding. Where **Park** and
+  **Forget** meet on one row, the row says which is which.
 - Sorting: `recently pushed` is gone. Of 42 card rows with both dates, 26 have release
   and push on the same day and `newest release` already falls back to the push.
 - The page uses the window: a 900 px column became 1560 px with side padding.
