@@ -858,6 +858,10 @@ def cmd_empty_trash(args) -> int:
         print(f"  deleted {', '.join(result['purged'])} - freed {result['bytes'] / 1e6:.1f} MB")
     else:
         print("  nothing matched")
+    for miss in result.get("failed") or []:
+        print(c(f"  {miss['left']} files under {miss['trash']} would not delete; the record "
+                f"stays, so the row is still in the trash - something on the card may be "
+                f"holding them open", YELLOW))
     if result["kept"]:
         print(c(f"  kept: {', '.join(result['kept'])}", DIM))
     return 0
