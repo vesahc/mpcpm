@@ -3,6 +3,26 @@
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`; this tool is
 pre-1.0, so minor versions may change behaviour.
 
+## [Unreleased]
+
+### Added
+
+- **Delete on a trash row.** The one thing the trash could not do from the page was
+  lose an entry: an old copy left by an update had no action at all and a removal had
+  only Restore, so the only way to clear anything was `mpcpm empty-trash`. Each row
+  now carries a Delete that removes that row and names the megabytes first. The route
+  takes one folder, never a list: `empty-trash --all` stays the only bulk irreversible
+  step, and `/api/empty-trash` still does not exist.
+- **`mpcpm empty-trash <folder>`** deletes one row from the terminal, by the path
+  `mpcpm trash` prints. A package can sit in the trash twice, as a removal and as the
+  copy an update retired, so an id that names both is answered with both rather than
+  guessed at.
+
+### Changed
+
+- `install.trashed()` gives a removal row `kind: removed`, the same field the retired
+  folders already carried, instead of leaving it to every reader to invent.
+
 ## [0.4.0] - 2026-12-07
 
 A card built by hand was invisible: `mpcpm` read its own records and nothing else, so
