@@ -2304,11 +2304,11 @@ document.getElementById("cardpick").onclick = async () => {
       (c.mounted === false ? " · not mounted any more" : "");
     if (c.current) {
       // The card being shown is not a choice, so it is not a button: a button that
-      // does nothing when pressed reads as broken.
+      // does nothing when pressed reads as broken. No caption either: the panel is
+      // opened from this card's own path, so saying "being shown" is repetition.
       const here = el("span", "here", `${c.name} ${c.firmware || ""}`.trim());
-      const note = el("span", "sub hint", "the card being shown");
-      note.title = why;
-      box.append(here, note);
+      here.title = why;
+      box.append(here);
       return;
     }
     const b = el("button", "", c.name + (c.mounted === false ? " (not mounted)" : ""));
