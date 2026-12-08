@@ -24,6 +24,11 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   build its author tested, and a firmware entry's `min:` still applies.
 - **Rows name firmware by line** (`targets 1.3.x`, `needs 1.4.x`), so a row and the
   selector no longer describe the same requirement two ways.
+- **The two record verbs say what they do.** `Park` is now **Hide in menu** and
+  `Forget` is **Stop tracking**, which is what each one actually touches: the boot
+  menu, and mpcpm's own record. The commands behind them are unchanged (`park`,
+  `unpark`, `forget`), so nothing breaks, and the page says which of the two keeps
+  files and which one does not.
 
 ## [0.4.1] - 2026-12-08
 
