@@ -169,11 +169,15 @@ class App:
         rows = recognise.mark(rows, found)
         rows = resolve.annotate_reinstalls(rows, self.card)
         for row in rows:
-            if row.actionable:
-                clash = resolve.conflicts(rows, self.card, {row.recipe.id})
-                if clash:
-                    row.clash = True
-                    row.reason = clash[0].replace(" - only one can own it", "")
+            if not row.actionable:
+                continue
+            # Only the row's own clashes: conflicts audits the whole card, and the
+            # same pre-existing fight was being printed on every installable row.
+            mine = [pair for pair in resolve.conflict_pairs(rows, self.card, {row.recipe.id})
+                    if row.recipe.id in (pair[0], pair[1])]
+            if mine:
+                row.clash = True
+                row.reason += " (blocks install: " + resolve._clash_line(*mine[0]) + ")"
         # The card view answers "what can this card run"; a watched shop page with
         # no install steps is a catalogue entry, not a card item. It stays visible
         # there (and in search) without pretending it belongs on the card. A package
