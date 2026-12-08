@@ -1,27 +1,52 @@
 # Changelog
 
-All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`; this tool is
-pre-1.0, so minor versions may change behaviour.
+All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`. This tool is
+pre-1.0: everything ships in the current minor line until a stock firmware lands,
+which is when the claims, the gate and the recipes move at once. So 0.4.x carries the
+work, and a firmware is the reason for 0.5.0 rather than a feature being the reason.
 
-## [Unreleased]
+## [0.4.1] - 2026-12-08
+
+The trash could be filled from the page but not emptied. An old copy left by an update
+had no action at all, and a removal had only Restore, so clearing anything meant the
+terminal. Each row now deletes itself and says what it is about to lose. Behind that,
+two things that made a failed delete look like a page bug: a handler's exception became
+a 500 with the reason discarded, and a folder that refused to go was cleared from the
+record anyway, leaving files on the card that no view listed.
 
 ### Added
 
-- **Delete on a trash row.** The one thing the trash could not do from the page was
-  lose an entry: an old copy left by an update had no action at all and a removal had
-  only Restore, so the only way to clear anything was `mpcpm empty-trash`. Each row
-  now carries a Delete that removes that row and names the megabytes first. The route
-  takes one folder, never a list: `empty-trash --all` stays the only bulk irreversible
-  step, and `/api/empty-trash` still does not exist.
+- **Delete on a trash row**, on both kinds. It names the size first and acts on that row
+  alone. The route takes one folder, never a list, so `empty-trash --all` stays the only
+  bulk irreversible step and `/api/empty-trash` still does not exist.
 - **`mpcpm empty-trash <folder>`** deletes one row from the terminal, by the path
   `mpcpm trash` prints. A package can sit in the trash twice, as a removal and as the
   copy an update retired, so an id that names both is answered with both rather than
   guessed at.
 
+### Fixed
+
+- **A folder the card will not give up keeps its row.** `rmtree(ignore_errors=True)`
+  reports nothing, and an exFAT card on a Mac can refuse one file while every other one
+  goes. The delete now counts what survived, keeps the record and the row, and says how
+  many files are still there; `empty-trash` reports the same instead of calling it
+  purged.
+- **A handler that throws prints its traceback.** It used to become a 500 body with the
+  reason discarded; the terminal is the only place a traceback can land.
+- **A deleted old copy stops being listed on the install record**, which carried its own
+  copy of the retired entry and kept pointing at a folder nobody could see.
+- **A click that never reaches the server says so.** `TypeError: Failed to fetch` was
+  logged bare; it now reads as a dead server, says nothing was deleted, and the row's
+  button reads `Deleting…` while the request is in flight.
+
 ### Changed
 
 - `install.trashed()` gives a removal row `kind: removed`, the same field the retired
   folders already carried, instead of leaving it to every reader to invent.
+- Trash sizes on the page read in kB and B: a launcher's entry file is 2 kB, and
+  `0.0 MB` on a delete confirmation reads as nothing at all.
+- The README says what the four row verbs do, Remove, Park, Forget and Delete, and which
+  one of them is the destructive one.
 
 ## [0.4.0] - 2026-12-07
 
