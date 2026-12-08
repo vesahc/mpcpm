@@ -7,6 +7,21 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ## [Unreleased]
 
+### Added
+
+- **The page can point at another card.** A `change` button next to the card's path opens a
+  panel: the card being shown, the cards that look mounted, and the cards used before, each
+  with the firmware recorded on it. **Browse** asks the Finder for a folder, the path field
+  behind `or type a path` covers anything the scan does not find, and picking one switches
+  the page to it without restarting the server, which used to be the only way to manage a
+  second card. Remembered cards live in `~/.config/mpcpm/cards.json` and are named by an id
+  in the card's own state file, so a volume that remounts as `/Volumes/MPC4GB-1` is the same
+  card at a new path rather than a second entry. Only cards that are on disk are listed: an
+  unplugged card stays in the list of memories but is not offered as a choice, a folder that
+  has been formatted drops out on sight, and any remembered row can be removed with its `×`
+  without touching the card. No record changes when switching; the next request scans the
+  new card, and it refuses while an install is running.
+
 ## [0.4.3] - 2026-12-08
 
 Load time was the theme, and the answer turned out not to be a faster walk but not

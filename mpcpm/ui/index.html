@@ -77,6 +77,22 @@
   .banner p { margin:0; color:var(--dim); font-size:12.5px; }
   .banner .actions { display:flex; gap:8px; margin-left:auto; align-items:center; }
   .banner button.quiet { border-color:transparent; color:var(--dim); }
+  /* The card picker is a choice, not a warning: the page's own line, not the amber. */
+  .banner.pick { border-color:var(--line);
+                 background:color-mix(in srgb, var(--fg) 4%, transparent); }
+  /* The banner's paragraphs sit flush by default, which is fine for one line and
+     cramped for a panel: give the picker's lines room to breathe. */
+  #cardpanel > div > * + * { margin-top:10px; }
+  #cardlist { display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; }
+  #cardlist .here { color:var(--fg); font-size:13px; }
+  #cardlist .forget { padding:1px 7px; color:var(--dim); border-color:transparent; }
+  #cardlist .forget:hover { color:var(--fg); }
+  #cardpanel .hint { margin-left:8px; }
+  #cardpathrow { display:flex; gap:8px; align-items:center; }
+  /* Sized to what is in it by script, so the box is never a wall of empty space. */
+  #cardpath { font:inherit; font-size:12.5px; padding:5px 8px; border-radius:7px;
+              border:1px solid var(--line); background:var(--card); color:var(--fg);
+              width:12em; }
 
   /* Actions write to the card; the checks and the sort only narrow the list. Two
      rows normally, because they are different kinds of control. With the checks
@@ -204,6 +220,8 @@
     </span>
     <h1 id="cardname">card</h1>
     <span class="sub" id="cardpath"></span>
+    <button id="cardpick" class="quiet"
+            title="Point the page at another card, without restarting the server">change</button>
     <span class="spacer"></span>
     <span class="switch" id="viewswitch">
       <button data-view="card" class="on">Card</button>
@@ -240,6 +258,21 @@
       <a id="sublink" target="_blank" rel="noreferrer">or open the form yourself ↗</a>
       <button id="subclose" class="quiet">Close</button>
     </div>
+  </div>
+
+  <div class="banner pick" id="cardpanel" hidden>
+    <div>
+      <h2>Which card?</h2>
+      <p class="sub">Switching only changes what the page reads. Nothing is written
+        to either card, and an install in progress stops it.</p>
+      <p id="cardlist"></p>
+      <p class="sub"><button id="cardbrowse" class="primary">Browse…</button>
+        <button id="cardtype" class="quiet">or type a path</button></p>
+      <p class="sub" id="cardpathrow" hidden>
+        <input id="cardpath" placeholder="/Volumes/NAME" aria-label="Path to the card">
+        <button id="carduse">Use this path</button></p>
+    </div>
+    <div class="actions"><button id="cardclose" class="quiet">Close</button></div>
   </div>
 
   <div class="modes" id="modes"></div>
@@ -1902,7 +1935,14 @@ async function refresh(retry = true, fresh = false) {
         "reload the page; if it is not, start it again", true);
     return;
   }
-  state = await res.json();
+  const next = await res.json();
+  if (next.error) {
+    // The card was unplugged, or the server lost it. Keep the last good reading on
+    // screen and say what happened, instead of painting half a page from an error.
+    log("✗ " + next.error, true);
+    return;
+  }
+  state = next;
   const took = Date.now() - started;
   const first = !loggedBuild;
   if (state.build && first) {
@@ -2241,6 +2281,127 @@ document.getElementById("cardonly").onchange = e => {
 window.onerror = (msg, src, line, col, err) => {
   try { log("✗ page error: " + ((err && err.message) || msg), true); } catch (_) {}
 };
+
+// Which card. The server keeps acting on one card at a time, so this only swaps
+// which one: nothing is written, and the next state request walks the new one.
+document.getElementById("cardpick").onclick = () => openCardPanel();
+
+async function openCardPanel() {
+  document.getElementById("cardpanel").hidden = false;
+  const row = document.getElementById("cardpathrow");
+  row.hidden = true;                                   // the path box is the fallback
+  document.getElementById("cardpath").value = "";
+  const box = document.getElementById("cardlist");
+  box.textContent = "";
+  let data;
+  try {
+    data = await (await fetch("/api/cards")).json();
+  } catch (e) {
+    log("✗ could not list the cards (" + e + ")", true);
+    return;
+  }
+  const cards = data.cards || [];
+  if (!cards.length) box.append(el("span", "sub", "nothing mounted that looks like a card"));
+  cards.forEach(c => {
+    const why = c.path + (c.firmware ? ` · ${c.firmware}` : " · no firmware recorded") +
+      (c.initialised ? "" : " · nothing recorded on it yet") +
+      (c.mounted === false ? " · not mounted any more" : "");
+    if (c.current) {
+      // The card being shown is not a choice, so it is not a button: a button that
+      // does nothing when pressed reads as broken. No caption either: the panel is
+      // opened from this card's own path, so saying "being shown" is repetition.
+      const here = el("span", "here", `${c.name} ${c.firmware || ""}`.trim());
+      here.title = why;
+      box.append(here);
+      return;
+    }
+    // Only cards that are on disk are listed, so every row here is a real choice.
+    const b = el("button", "", c.name);
+    b.title = why;
+    b.onclick = () => useCard(c.path);
+    box.append(b);
+    if (c.remembered) {
+      // The row is a memory, not a mount, so it can be dropped. Nothing on the card
+      // is touched; forgetting only stops the page offering it.
+      const x = el("button", "forget", "×");
+      x.title = "forget this card (nothing on it changes)";
+      x.onclick = () => forgetCard(c.path);
+      box.append(x);
+    }
+  });
+}
+
+async function forgetCard(path) {
+  const res = await fetch("/api/card/forget", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    log("✗ " + ((data.errors || ["could not forget that card"])[0]), true);
+    return;
+  }
+  log(`forgot ${path}`);
+  await openCardPanel();
+}
+document.getElementById("cardclose").onclick = () =>
+  document.getElementById("cardpanel").hidden = true;
+document.getElementById("carduse").onclick = () => {
+  const typed = document.getElementById("cardpath").value.trim();
+  if (typed) useCard(typed);
+};
+// A typed path is the fallback, so it stays folded away until asked for.
+document.getElementById("cardtype").onclick = () => {
+  const row = document.getElementById("cardpathrow");
+  row.hidden = !row.hidden;
+  if (!row.hidden) document.getElementById("cardpath").focus();
+};
+document.getElementById("cardpath").oninput = (e) => {
+  // Fit the box to the path being typed instead of a fixed wall of empty space.
+  const n = Math.max(12, Math.min(34, e.target.value.length + 2));
+  e.target.style.width = n + "ch";
+};
+// The Finder dialog is the way in: a card has a volume name, not a path you
+// remember. The request stays open while the dialog does, so the button says so.
+document.getElementById("cardbrowse").onclick = async () => {
+  const b = document.getElementById("cardbrowse");
+  b.disabled = true;
+  b.textContent = "Waiting for Finder…";
+  try {
+    const res = await fetch("/api/card/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    const data = await res.json();
+    if (data.cancelled) { log("no card chosen"); return; }
+    if (!data.ok) {
+      log("✗ " + ((data.errors || ["could not use that folder"])[0]), true);
+      return;
+    }
+    document.getElementById("cardpanel").hidden = true;
+    log(`now reading ${data.card.path}` +
+        (data.card.firmware ? ` on ${data.card.firmware}` : ""));
+    await refresh(true, true);
+  } finally {
+    b.disabled = false;
+    b.textContent = "Browse…";
+  }
+};
+
+async function useCard(path) {
+  const res = await fetch("/api/card", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    log("✗ " + ((data.errors || ["could not switch cards"])[0]), true);
+    return;
+  }
+  document.getElementById("cardpanel").hidden = true;
+  log(`now reading ${data.card.path}` +
+      (data.card.firmware ? ` on ${data.card.firmware}` : ""));
+  await refresh(true, true);
+}
 
 document.getElementById("rescan").onclick = async () => {
   // Walk the card now: this is the one request that is allowed to wait for it.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import time
 import zipfile
 
 import yaml
@@ -13,6 +15,14 @@ from mpcpm import install, park, resolve
 from mpcpm.card import Card
 from mpcpm.registry import Recipe, Registry, RegistryError, tree_entries
 from mpcpm.source import Release, compare_versions
+
+
+@pytest.fixture(autouse=True)
+def _remembered_cards_stay_in_tmp(tmp_path, monkeypatch):
+    """The suite must never write the user's real remembered-card list."""
+    from mpcpm import card as card_module
+
+    monkeypatch.setattr(card_module, "CARDS_FILE", tmp_path / "cards.json")
 
 RECIPE = """
 id: {id}
@@ -2396,3 +2406,263 @@ def test_picking_a_line_records_the_build_this_card_is_on(tmp_path, card):
     assert card.firmware == "1.3.0.13"
     # A point build is still accepted as itself - the CLI and old links do that.
     assert app.set_firmware("1.4.0.8")["firmware"] == "1.4.0.8"
+
+
+# ------------------------------------------------------ which card is the page on
+def test_the_page_lists_the_mounted_cards_and_marks_the_current_one(tmp_path, card,
+                                                                  monkeypatch):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    # The helper is what decides "looks like a card"; the endpoint adds the card
+    # being served and removes the duplicate when it is mounted too.
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [other, card.root])
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    data = app.cards()
+    assert data["current"] == str(card.root)
+    assert [c["path"] for c in data["cards"]] == [str(card.root), str(other.resolve())]
+    assert [c["current"] for c in data["cards"]] == [True, False]
+    assert data["cards"][1]["firmware"] == "1.3.0.12"
+    assert data["cards"][1]["initialised"] is True
+
+
+def test_switching_cards_reads_the_other_one_without_a_restart(tmp_path, card):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    (other / "autorun" / "mods").mkdir(parents=True)
+    write_recipe(tmp_path, id="thing")
+    github = FakeGitHub({})
+    app = server.App(Registry.load(tmp_path), card, github=github)
+
+    answer = app.choose_card(str(other))
+    assert answer["ok"] is True
+    assert app.card.root == other.resolve()
+    # The next state request is about the new card, not the old reading.
+    assert app.state()["card"]["path"] == str(other.resolve())
+    assert app.state()["card"]["firmware"] == "1.3.0.12"
+
+
+def test_switching_cards_refuses_what_is_not_a_card(tmp_path, card):
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    empty = tmp_path / "Downloads"
+    empty.mkdir()
+
+    assert app.choose_card(str(tmp_path / "nope"))["ok"] is False
+    answer = app.choose_card(str(empty))
+    assert answer["ok"] is False
+    assert "does not look like a card" in answer["errors"][0]
+    # Still on the card it started with.
+    assert app.card.root == card.root
+
+
+def test_switching_cards_waits_for_an_install_to_finish(tmp_path, card):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    app.sync_job["running"] = True
+
+    answer = app.choose_card(str(other))
+    assert answer["ok"] is False
+    assert "install is running" in answer["errors"][0]
+    assert app.card.root == card.root
+
+
+def test_the_folder_dialog_is_unavailable_without_a_desktop_session(tmp_path, card):
+    """A server over SSH cannot open a window on the machine looking at the page."""
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    monkeypatch_platform = None  # noqa: F841 - the check is the answer below
+    if __import__("sys").platform != "darwin":
+        answer = app.ask_for_card()
+        assert answer["ok"] is False
+        assert "no desktop session" in answer["errors"][0]
+
+
+def test_a_folder_chosen_in_the_dialog_becomes_the_card(tmp_path, card):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    app._ask_for_folder = lambda: (str(other), "picked")
+
+    answer = app.ask_for_card()
+    assert answer["ok"] is True
+    assert app.card.root == other.resolve()
+    assert answer["card"]["firmware"] == "1.3.0.12"
+
+
+def test_a_cancelled_dialog_switches_nothing(tmp_path, card):
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    app._ask_for_folder = lambda: (None, "cancelled")
+
+    assert app.ask_for_card() == {"ok": False, "cancelled": True}
+    assert app.card.root == card.root
+
+
+def test_a_card_that_is_unplugged_is_reported_not_crashed(tmp_path, card):
+    """One card at a time: swapping volumes leaves the page pointed at a gone path."""
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    assert app.choose_card(str(other))["ok"] is True
+
+    import shutil
+
+    shutil.rmtree(other)
+    with pytest.raises(card_module.CardError) as exc:
+        app.state()
+    assert "is not mounted any more" in str(exc.value)
+    # ...and the panel offers nothing, rather than a row that cannot work.
+    assert app.cards()["cards"] == []
+
+
+# ------------------------------------------------- remembered cards, not just mounted
+def test_remembered_cards_are_newest_first_and_unique(tmp_path):
+    from mpcpm import card as card_module
+
+    a, b = tmp_path / "A", tmp_path / "B"
+    for path in (a, b, a):
+        card_module.remember_card(path)
+    assert [e["path"] for e in card_module.remembered_cards()] == [a.resolve(), b.resolve()]
+
+
+def test_a_broken_cards_file_is_no_cards(tmp_path):
+    from mpcpm import card as card_module
+
+    card_module.CARDS_FILE.write_text("{not json")
+    assert card_module.remembered_cards() == []
+    # The first version of this file held plain paths, and still reads.
+    card_module.CARDS_FILE.write_text('{"cards": [1, "/x/y"]}')
+    assert [str(e["path"]) for e in card_module.remembered_cards()] == ["/x/y"]
+
+
+def test_choosing_a_card_remembers_it_for_next_time(tmp_path, card):
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    assert app.choose_card(str(other))["ok"] is True
+    assert card_module.remembered_cards()[0]["path"] == other.resolve()
+
+
+def test_a_card_that_is_not_plugged_in_is_remembered_but_not_offered(tmp_path, card,
+                                                                    monkeypatch):
+    """One card at a time: an unplugged card is not a choice, only a memory for later."""
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    gone = tmp_path / "OLD"
+    gone.mkdir()
+    Card(gone).init("1.3.0.12")
+    card_module.remember_card(gone)
+    shutil.rmtree(gone)
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [])
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    # Not a row, because pressing it could not work...
+    assert [e["path"] for e in app.cards()["cards"]] == [str(card.root)]
+    # ...but the memory survives, so plugging it back in offers it again.
+    gone.mkdir()
+    Card(gone).init("1.3.0.12")
+    assert [e["path"] for e in app.cards()["cards"]] == [str(card.root), str(gone.resolve())]
+
+
+def test_a_remounted_card_is_the_same_card_at_a_new_path(tmp_path, card, monkeypatch):
+    """macOS mounts the same volume as /Volumes/X and later /Volumes/X-1."""
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    first = tmp_path / "MPC4GB"
+    first.mkdir()
+    Card(first).init("1.4.0.8")
+    write_recipe(tmp_path, id="thing")
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [first])
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    assert app.choose_card(str(first))["ok"] is True
+
+    # The volume comes back under another name: same card, same id, new path.
+    moved = tmp_path / "MPC4GB-1"
+    first.rename(moved)
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [moved])
+    paths = [c["path"] for c in app.cards()["cards"]]
+    assert paths.count(str(moved.resolve())) == 1
+    assert str(first.resolve()) not in paths
+    # ...and the memory was re-pointed, not duplicated.
+    assert [e["path"] for e in card_module.remembered_cards()] == [moved.resolve()]
+
+
+def test_a_formatted_card_drops_out_of_the_remembered_list(tmp_path, card, monkeypatch):
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    old = tmp_path / "OLD"
+    old.mkdir()
+    Card(old).init("1.3.0.12")
+    card_module.remember_card(old, "abc123")
+    shutil.rmtree(old)                        # formatted: the volume is there, empty
+    old.mkdir()
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [])
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    paths = [c["path"] for c in app.cards()["cards"]]
+    assert str(old.resolve()) not in paths
+    assert card_module.remembered_cards() == []
+
+
+def test_forgetting_a_card_touches_only_the_list(tmp_path, card):
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    card_module.remember_card(card.root)          # what `serve` does for its own card
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    assert app.choose_card(str(other))["ok"] is True
+
+    # The card being shown is not something to forget, and neither is a stranger.
+    assert app.forget_card(str(other))["ok"] is False
+    assert app.forget_card(str(tmp_path / "nowhere"))["ok"] is False
+    assert app.forget_card(str(card.root))["ok"] is True
+    assert path_of(card_module.remembered_cards())[0] == other.resolve()
+    # Nothing on the card changed: its state still names the same firmware.
+    assert Card(other).firmware == "1.3.0.12"
+
+
+def path_of(entries):
+    return [e["path"] for e in entries]

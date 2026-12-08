@@ -12,6 +12,7 @@ import os
 import platform
 import urllib.parse
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -23,7 +24,8 @@ from concurrent.futures import ThreadPoolExecutor, wait
 
 from . import catalog, install, park, recognise, resolve, stock
 from . import __version__
-from .card import Card
+from .card import (STATE_DIR, Card, CardError, find_mounted_cards, forget_card,
+                   remember_card, remembered_cards)
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
@@ -289,6 +291,9 @@ class App:
                        "ms": self.last_scan["ms"]}
 
     def state(self, fresh_scan: bool = False) -> dict:
+        if not self.card.root.is_dir():
+            raise CardError(f"the card at {self.card.root} is not mounted any more; "
+                            f"choose another one with 'change'")
         # Everything below reads the cache. A cold cache shows "not read yet" in the
         # spots it has nothing for, and the next fetch fills them in.
         started = time.perf_counter()
@@ -974,6 +979,153 @@ class App:
         return {"ok": True, "id": rid, "how": _reveal(target),
                 "file": entry.get("file"), "version": entry.get("version")}
 
+    # ---- which card ---------------------------------------------------
+    # A folder is offered as a card when it carries one of these. The same test
+    # `find_mounted_cards` uses, so the list and a typed path agree.
+    CARD_MARKERS = ("autorun", "firmware", STATE_DIR)
+
+    def _ask_for_folder(self) -> tuple[str | None, str]:
+        """Ask the desktop for a folder, the way the Finder does. macOS only.
+
+        Returns (path, reason). A dismissed dialog is (None, "cancelled"); no
+        desktop session is (None, "no desktop session"), because a server started
+        over SSH cannot open a window on the machine that is looking at the page.
+        """
+        if sys.platform != "darwin":
+            return None, "no desktop session"
+        if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
+            return None, "no desktop session"
+        script = ('POSIX path of (choose folder with prompt '
+                  '"Choose the MPC Sample card")')
+        try:
+            done = subprocess.run(["osascript", "-e", script], capture_output=True,
+                                  text=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired):
+            return None, "the folder dialog did not answer"
+        if done.returncode != 0:
+            # osascript exits non-zero when the dialog is cancelled; that is a
+            # choice, not an error, and the page should say so quietly.
+            return None, "cancelled"
+        return (done.stdout.strip() or None), "cancelled"
+
+    def ask_for_card(self) -> dict:
+        """Switch to whatever the user picks in the Finder's folder dialog."""
+        path, reason = self._ask_for_folder()
+        if not path:
+            if reason == "cancelled":
+                return {"ok": False, "cancelled": True}
+            return {"ok": False, "errors": [f"{reason}: type the path instead"]}
+        return {"ok": True, **self.choose_card(path)}
+
+    def cards(self) -> dict:
+        """The cards this server can act on, and which one it is showing.
+
+        The card being served, then whatever is mounted, then the cards used before.
+        The last group is the point: a volume has a name while it is mounted and none
+        while it is not, so yesterday's card cannot be found by scanning, and the page
+        is where you go to pick it without walking the Finder again.
+        """
+        current = self.card.root
+        mounted = [Path(p).resolve() for p in find_mounted_cards()]
+        # The same card under another volume name: the id in its state file says so,
+        # so the memory is re-pointed at the new path instead of growing a dead row
+        # every time macOS mounts it as MPC4GB-1.
+        for root in mounted:
+            try:
+                cid = Card(root).card_id
+            except CardError:
+                continue
+            if not cid:
+                continue
+            for entry in remembered_cards():
+                if entry["id"] == cid and entry["path"] != root:
+                    remember_card(root, cid)
+
+        out: list[dict] = []
+
+        def add(root: Path, remembered: bool) -> None:
+            if any(entry["path"] == str(root) for entry in out):
+                return
+            out.append({**self._card_entry(root, current), "remembered": remembered})
+
+        # Only cards that are actually there are offered. A remembered card that is
+        # unplugged is not a dead row: it simply is not a choice right now, and it
+        # comes back the moment its volume is mounted again.
+        if current.is_dir():
+            add(current, False)
+        for root in mounted:
+            add(root, False)
+        for entry in remembered_cards():
+            path = entry["path"]
+            if not path.is_dir():
+                continue
+            if not any((path / marker).exists() for marker in self.CARD_MARKERS):
+                # The folder is there and holds no autorun/, firmware/ or .mpcpm/:
+                # formatted or emptied, so it is not a card any more.
+                forget_card(path)
+                continue
+            add(path, True)
+        return {"cards": out, "current": str(current)}
+
+    def forget_card(self, path: str) -> dict:
+        """Drop one card from the remembered list. Nothing on the card changes."""
+        target = Path(path).expanduser().resolve()
+        if target == self.card.root:
+            return {"ok": False, "errors": ["that is the card being shown"]}
+        if not forget_card(target):
+            return {"ok": False, "errors": [f"{target} is not in the remembered list"]}
+        return {"ok": True, "forgot": str(target)}
+
+    def _card_entry(self, root: Path, current: Path) -> dict:
+        if not root.is_dir():
+            # A card that was unplugged: list it as gone rather than failing the
+            # whole listing, so the page can offer the ones that are still there.
+            return {"path": str(root), "name": root.name, "current": root == current,
+                    "mounted": False, "firmware": "", "launcher": "", "id": None,
+                    "initialised": False}
+        card = Card(root)
+        return {"path": str(root), "name": root.name,
+                "current": root == current,
+                # The name the card carries in its own state file, when it has one.
+                "id": card.card_id,
+                # A card that was unmounted while the page was open still lists,
+                # so the page can say so instead of failing on a dead path.
+                "mounted": root.is_dir(),
+                "firmware": card.firmware or "",
+                "launcher": card.detect_launcher() or "",
+                "initialised": card.state_path.is_file()}
+
+    def choose_card(self, path: str) -> dict:
+        """Point the page at another card, without restarting the server.
+
+        Swapping the slot and restarting was the only way to manage a second card,
+        which reads as a crash to anyone who has not memorised the command line.
+        No record is touched here. The next state request scans the card it finds,
+        and that scan writes the card's own `.mpcpm/scan.json` the way every scan
+        does, so switching costs one write on the card being switched to.
+        """
+        if self.sync_job.get("running"):
+            return {"ok": False, "errors": ["an install is running; wait for it to finish"]}
+        target = Path(path).expanduser()
+        if not target.is_dir():
+            return {"ok": False, "errors": [f"no folder at {target}"]}
+        if not any((target / marker).exists() for marker in self.CARD_MARKERS):
+            return {"ok": False, "errors": [
+                f"{target} holds no autorun/, firmware/ or {STATE_DIR}/, so it does not "
+                f"look like a card"]}
+        with self._lock:
+            self.card = Card(target)
+            # so the page can offer it next time, and by id so a remount is the
+            # same card rather than a second entry
+            remember_card(self.card.root, self.card.ensure_card_id())
+            # A different card is a different reading: drop what was cached about
+            # the old one so the next request walks it instead of painting it.
+            self._scan_at = None
+            self._scan_fresh = True
+            self._scanned_at_write = None
+            self.last_scan = {"ms": None, "at": None}
+        return {"ok": True, "card": self._card_entry(self.card.root, self.card.root)}
+
     def set_firmware(self, firmware: str) -> dict:
         value = self.resolve_firmware(firmware.strip())
         # The selector is the control that starts a card being managed, so it has to
@@ -1069,6 +1221,11 @@ def make_handler(app: App):
                     self._json({"id": rid, "block": block, "url": url})
                 except RegistryError as exc:
                     self._json({"error": str(exc)}, 404)
+            elif self.path.split("?")[0] == "/api/cards":
+                try:
+                    self._json(app.cards())
+                except Exception as exc:  # noqa: BLE001
+                    self._json({"error": str(exc)}, 500)
             elif self.path.startswith("/api/tools"):
                 # ?scope=carried checks only what is already on this card: the
                 # full sweep is ~33 repos, which is not what you want every time.
@@ -1094,6 +1251,12 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no ids"]}, 400)
                         return
                     self._json(app.start_sync(ids, bool(body.get("dry_run"))))
+                elif self.path == "/api/card":
+                    self._json(app.choose_card(str(body.get("path") or "")))
+                elif self.path == "/api/card/forget":
+                    self._json(app.forget_card(str(body.get("path") or "")))
+                elif self.path == "/api/card/ask":
+                    self._json(app.ask_for_card())
                 elif self.path == "/api/firmware":
                     value = str(body.get("firmware") or "")
                     if not value:
@@ -1212,6 +1375,9 @@ def _warm_caches(app: "App") -> None:
 def serve(registry: Registry, card: Card, port: int = 8765,
           open_browser: bool = True, github=None) -> None:
     app = App(registry, card, github=github)
+    # The card the server started on is one to remember too, so the page can offer it
+    # after a restart onto a different volume.
+    remember_card(card.root, card.ensure_card_id())
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     url = f"http://127.0.0.1:{port}/"
     print(f"  {url}  - {card.root}")
