@@ -22,6 +22,15 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   without touching the card. No record changes when switching; the next request scans the
   new card, and it refuses while an install is running.
 
+### Changed
+
+- **The catalogue is grouped by where a thing runs**, because that is the first question a
+  row answers: it runs in the stock app, it installs to the card, or it runs on the
+  computer. The chosen sort applies inside each group, and a type heading now appears only
+  under `by type` instead of repeating itself every few rows. The three host filters were
+  already there; an empty list now names the filter that emptied it (`nothing here matches
+  runs in stock app`) rather than reading as a fault.
+
 ## [0.4.3] - 2026-12-08
 
 Load time was the theme, and the answer turned out not to be a faster walk but not

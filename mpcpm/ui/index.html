@@ -191,6 +191,10 @@
   .switch button.on { background:var(--fg); color:var(--bg); font-weight:600; }
   .group { color:var(--dim); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em;
            padding:16px 2px 6px; border-bottom:1px solid var(--line); }
+  /* A type heading under a host grouping: quieter than the group, and no rule of
+     its own, so the two do not read as sibling sections. */
+  .groupkind { text-transform:none; letter-spacing:0; font-size:11.5px;
+               padding:8px 2px 2px; border:0; }
   .row.cat { grid-template-columns: 1fr 190px; }
   .badge { border:1px solid var(--line); border-radius:999px; padding:2px 8px;
            font-size:11px; color:var(--dim); white-space:nowrap; }
@@ -428,6 +432,25 @@ const KIND_LABEL = { os: "OS", plugin: "Plug-in", mod: "Mod", game: "Game",
                      launcher: "Menu", tool: "Tool", dev: "Dev", guide: "Guide" };
 const WHERE = { desktop: "runs on this computer", browser: "runs in a browser",
                 docs: "documentation", other: "elsewhere" };
+// Where a thing runs is the catalogue's first question, because it decides what the
+// row can even do: a stock-app mod patches the app, a system installs to the card, a
+// tool is carried for the computer. It is the grouping, and the chosen sort applies
+// inside each group.
+const WHERE_RANK = { stock: 0, card: 1, desktop: 2, browser: 3, docs: 4, other: 5 };
+const WHERE_GROUP = { stock: "runs in the stock app", card: "installs to the card",
+                      desktop: "runs on this computer", browser: "opens in a browser",
+                      docs: "documentation", other: "elsewhere" };
+
+function whereOf(r) {
+  if (r.stock) return "stock";
+  if (r.target === "card") return "card";
+  return WHERE_RANK[r.target] !== undefined ? r.target : "other";
+}
+
+// Sort is stable, so the chosen order survives inside each host group.
+function byWhere(rows) {
+  return rows.slice().sort((a, b) => (WHERE_RANK[whereOf(a)] ?? 9) - (WHERE_RANK[whereOf(b)] ?? 9));
+}
 
 function hideBanner(banner, textId) {
   banner.hidden = true;
@@ -703,7 +726,8 @@ function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
   else rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
                           a.name.localeCompare(b.name));
-  return rows;
+  // Sorting by where it runs comes first, with the chosen sort inside each group.
+  return byWhere(rows);
 }
 
 // `searching` renders the whole catalogue with the tab's filters off, and it is the
@@ -717,8 +741,15 @@ function renderCatalogue(searching = false) {
   const rows = limitRows(catalogueRows({ ignoreFilters: searching }));
   shownRows = rows;
   if (!rows.length) {
+    // Name what emptied it. A filter that leaves an empty list looked like a fault
+    // ("nothing in this view") rather than like the answer to a question.
+    const on = [ui.stockOnly ? "runs in stock app" : "",
+                ui.cardOnly ? "runs on the SD card" : "",
+                ui.deskOnly ? "runs on a computer" : "",
+                ui.hideOnCard ? "not installed" : ""].filter(Boolean);
     box.append(el("div", "empty", searching
-      ? `nothing matches “${ui.q}”` : "nothing in this view"));
+      ? `nothing matches “${ui.q}”`
+      : on.length ? `nothing here matches ${on.join(" + ")}` : "nothing in this view"));
   }
   if (searching) {
     document.getElementById("legend").textContent =
@@ -727,12 +758,21 @@ function renderCatalogue(searching = false) {
   }
 
   let last = null;
+  let lastKind = null;
   const hiddenByFirmware = ui.showAllFirmware || searching ? 0
     : (state.catalogue || []).filter(r => !fitsFirmware(r)).length;
   rows.forEach(r => {
-    if (r.kind !== last) {
-      box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
-      last = r.kind;
+    const host = whereOf(r);
+    if (host !== last) {
+      box.append(el("div", "group", WHERE_GROUP[host] || host));
+      last = host;
+      lastKind = null;
+    }
+    // A type heading only means something when type is the chosen order; under any
+    // other sort it would repeat the same heading every few rows.
+    if (ui.sort === "kind" && r.kind !== lastKind) {
+      box.append(el("div", "meta groupkind", KIND_LABEL[r.kind] || r.kind));
+      lastKind = r.kind;
     }
     const row = el("div", "row cat");
     const left = el("div");
