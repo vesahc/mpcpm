@@ -14,8 +14,8 @@ from . import (__version__, catalog, compat, emulate, inspect, install, park, re
                resolve, shapes, stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
-from .source import (CACHE, GitHub, SourceError, download, peek_namelist, sha256_file,
-                     watch_token)
+from .source import (CACHE, GitHub, SourceError, compare_versions, download,
+                     peek_namelist, sha256_file, watch_token)
 
 TTY = sys.stdout.isatty()
 
@@ -143,11 +143,30 @@ def suggest_firmware(registry, card) -> tuple[str | None, str]:
     return None, ""
 
 
+def self_update(github=None) -> str:
+    """The newest published mpcpm when it is newer than this one, else "".
+
+    A tool that says your card's packages are out of date should say the same about
+    itself, and it already knows how to ask: this is the same release lookup, cached,
+    for the one repo it is allowed to know by name.
+    """
+    github = github or GitHub()
+    try:
+        release = github.latest_release(catalog.SELF_REPO)
+    except SourceError:
+        return ""
+    try:
+        return release.version if compare_versions(release.version, __version__) > 0 else ""
+    except Exception:  # noqa: BLE001 - an unorderable tag is not an update
+        return ""
+
+
 def cmd_check(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     card = pick_card(args)
     target = getattr(args, "firmware", None)
-    rows = resolve.evaluate_all(registry, card, GitHub(), target)
+    github = GitHub()
+    rows = resolve.evaluate_all(registry, card, github, target)
     # What a launcher left on the card that mpcpm has no record of. Done after
     # resolving so a package that is already there stops reading as installable.
     found = recognise.scan(card, registry)
@@ -198,6 +217,10 @@ def cmd_check(args) -> int:
                 f"lists them", DIM))
     for problem in resolve.conflicts(rows, card):
         print(c(f"  clash: {problem}", RED))
+    newest = self_update(github)
+    if newest:
+        print(c(f"  mpcpm {__version__} is installed, {newest} is out: "
+                f"'pip install -U mpcpm' (or the wheel on the releases page)", YELLOW))
     if any(r.state == resolve.ERROR for r in rows):
         return 2
     return 0

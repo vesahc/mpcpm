@@ -5,6 +5,25 @@ pre-1.0: everything ships in the current minor line until a stock firmware lands
 which is when the claims, the gate and the recipes move at once. So 0.4.x carries the
 work, and a firmware is the reason for 0.5.0 rather than a feature being the reason.
 
+## [Unreleased]
+
+### Added
+
+- **mpcpm says when a newer mpcpm exists.** `check` ends with a line naming the newer
+  release, and the page's header says `0.5.0 is out` next to the version it is
+  running, linking to the releases page. The page reads that from the release cache,
+  so it never waits on the network for it.
+
+### Changed
+
+- **The catalogue credits Sample Mods.** `mpcpm import` clones their catalogue, which
+  is CC BY 4.0: every imported draft carries `catalog: ... CC BY 4.0` in its file, and
+  the README, the licence section, `docs/recipes.md` and the page's import hint say
+  where the data comes from.
+- **Importing skips this tool itself.** samplemods.com lists mpcpm now, and an import
+  would otherwise write a draft recipe for it whose asset pattern matches nothing the
+  repo publishes.
+
 ## [0.4.2] - 2026-12-08
 
 A card records the point build it is on (`1.4.0.8`), but the thing that decides what

@@ -153,6 +153,19 @@ class App:
     # themselves have their own TTLs, so re-sweeping sooner buys nothing.
     PREFETCH_EVERY = 60.0
 
+    def _self_update(self) -> str:
+        """The newest published mpcpm from the cache, when it beats this build."""
+        cached = getattr(self.github, "cached_release", None)
+        if cached is None:          # a test double has no cache to read
+            return ""
+        release = cached(catalog.SELF_REPO)
+        if not release:
+            return ""
+        try:
+            return release.version if compare_versions(release.version, __version__) > 0 else ""
+        except Exception:           # noqa: BLE001 - an unorderable tag is not an update
+            return ""
+
     def _prefetch(self) -> None:
         """Warm the disk caches in parallel, and never wait past the budget.
 
@@ -251,6 +264,10 @@ class App:
                 # Which mpcpm this page is being served by. The page draws it in the
                 # header, because a checkout and a wheel look identical otherwise.
                 "version": __version__,
+                # The newest published mpcpm, when it is newer than this one. Read
+                # from the cache only: the page must never wait on the network, and
+                # a tool that reports stale packages should report itself stale.
+                "update": self._self_update(),
                 # Python and the page change under a running server constantly
                 # while this is being built; saying so beats "nothing happens".
                 "restart_needed": UI_PATH.exists()

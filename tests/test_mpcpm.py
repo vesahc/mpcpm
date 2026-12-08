@@ -306,6 +306,43 @@ def test_the_gate_refuses_only_another_family(tmp_path):
     assert recipe.check_firmware("1.5.0.1")[0] is False
 
 
+def test_the_tool_knows_when_it_is_old():
+    """A tool that reports stale packages should report itself stale too."""
+    from mpcpm import __version__
+    from mpcpm.cli import self_update
+
+    assert self_update(FakeGitHub({"vesahc/mpcpm": "9.9.9"})) == "9.9.9"
+    assert self_update(FakeGitHub({"vesahc/mpcpm": __version__})) == ""
+    assert self_update(FakeGitHub({"vesahc/mpcpm": "0.0.1"})) == ""
+    # No release, no network answer, no line: silence beats a wrong claim.
+    assert self_update(FakeGitHub({})) == ""
+
+
+def test_the_page_reads_a_newer_mpcpm_from_the_cache_only(tmp_path, card):
+    """The header notice comes from the cache: no request, no waiting."""
+    from pathlib import Path
+
+    from mpcpm import server as web
+    from mpcpm.source import Release
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    app = web.App(registry, card, github=FakeGitHub({}))
+
+    class Cached:
+        def cached_release(self, repo):
+            return Release(repo=repo, tag="v9.9.9", version="9.9.9", assets=[])
+
+    app.github = Cached()
+    assert app._self_update() == "9.9.9"
+
+    class Older:
+        def cached_release(self, repo):
+            return Release(repo=repo, tag="v0.0.1", version="0.0.1", assets=[])
+
+    app.github = Older()
+    assert app._self_update() == ""
+
+
 def test_the_import_does_not_list_this_tool_itself(tmp_path):
     """samplemods lists mpcpm; importing it as a draft package is noise, not a recipe."""
     from mpcpm import catalog
