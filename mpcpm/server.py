@@ -203,6 +203,12 @@ class App:
                 if recipe.verified and recipe.repo:
                     jobs.append(pool.submit(_quiet, self.github.latest_release,
                                             recipe.repo))
+                    # A pinned build (one release per firmware line) is a cache
+                    # entry of its own, and the page reads only what is cached.
+                    pinned = getattr(self.github, "release_at", None)
+                    if callable(pinned):
+                        for tag in recipe.pinned_tags:
+                            jobs.append(pool.submit(_quiet, pinned, recipe.repo, tag))
                 if recipe.watch_url:
                     jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
                                             recipe.watch_pattern))
@@ -425,7 +431,8 @@ class App:
                 "not_compatible": r.not_compatible,
                 # What the recipe claims, so the row can name the firmware it wants
                 # instead of saying "not compatible" and leaving the reader to guess.
-                "firmware": [str(req) for req in r.recipe.firmware],
+                "firmware": [str(req) for req in r.recipe.firmware_claims],
+                "variant": r.variant,
                 # A tombstone whose build this card refuses has nothing to offer.
                 "reinstallable": r.reinstallable,
                 # Adopted records were read off the card, not installed by us: the
@@ -502,22 +509,35 @@ class App:
         self._inventory_cache = (mtime, data)
         return data
 
+    def _release_cached(self, recipe):
+        """The release this card would install, from cache only.
+
+        `variants:` can pin a build per firmware line, so for those the answer is
+        the pinned tag when it is cached and the newest release otherwise; a
+        cache miss on the pin is not worth a request per catalogue row.
+        """
+        cached = getattr(self.github, "cached_release", None)
+        if not callable(cached):        # test doubles do not implement the cache read
+            return None
+        pin = recipe.release_pin_for(self.card.firmware)
+        if pin:
+            cached_at = getattr(self.github, "cached_release_at", None)
+            if callable(cached_at):
+                pinned = cached_at(recipe.repo, pin)
+                if pinned is not None:
+                    return pinned
+        return cached(recipe.repo)
+
     def _latest_read_at(self, recipe) -> float | None:
         """When the release `_latest` names was read from the network, from cache only."""
-        if not recipe.repo:
-            return None
-        cached = getattr(self.github, "cached_release", None)
-        release = cached(recipe.repo) if callable(cached) else None
+        release = self._release_cached(recipe)
         return release.cached_at if release is not None else None
 
     def _latest(self, recipe) -> str:
         """Newest known release version, from cache only - no request per row."""
         if not recipe.repo:
             return ""
-        cached = getattr(self.github, "cached_release", None)
-        if cached is None:      # test doubles do not implement the cache read
-            return ""
-        release = cached(recipe.repo)
+        release = self._release_cached(recipe)
         return release.version if release else ""
 
     def _newer_version(self, recipe, current: str | None = None) -> str | None:
@@ -532,8 +552,8 @@ class App:
             return None
         cached = getattr(self.github, "cached_release", None)
         try:
-            release = (cached(recipe.repo) if callable(cached)
-                       else self.github.latest_release(recipe.repo))
+            release = self._release_cached(recipe) if callable(cached) \
+                else self.github.latest_release(recipe.repo)
         except SourceError:
             return None
         if release is None:
@@ -582,7 +602,7 @@ class App:
                 "stock": "stock" in {h.lower() for h in recipe.hosts},
                 "hosts": recipe.hosts,
                 "tags": recipe.tags,
-                "firmware": [str(f) for f in recipe.firmware],
+                "firmware": [str(f) for f in recipe.firmware_claims],
                 "target": target,
                 "installed": (self.card.installed.get(recipe.id) or {}).get("version"),
                 "checksum": (self.card.installed.get(recipe.id) or {}).get("checksum_source"),
@@ -661,7 +681,7 @@ class App:
         """
         seen: set[str] = set()
         for recipe in self.registry:
-            for req in recipe.firmware:
+            for req in recipe.firmware_claims:
                 if req.version.count(".") >= 2:
                     seen.add(req.version)
         if stock_info and stock_info.get("version"):

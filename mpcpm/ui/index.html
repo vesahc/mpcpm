@@ -1906,7 +1906,13 @@ function render() {
       ver.title = ver.title ? `${ver.title} · ${read}` : read;
       if (age > 24 * 3600) ver.append(el("div", "meta", read));
     }
-
+    if (r.variant) {
+      // A package with a build per firmware line: why the row names this release
+      // and not the newest one. The version column already carries the version.
+      const which = el("div", "meta", r.variant);
+      which.title = "the build this card's firmware line gets";
+      ver.append(which);
+    }
 
     let [cls, label] = PILL[r.state] || ["p-blk", r.state];
     if (softBlocked) {

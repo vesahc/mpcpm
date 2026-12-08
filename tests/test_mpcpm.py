@@ -1111,7 +1111,7 @@ def test_every_reported_firmware_is_one_the_recipe_claims():
     registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
     offenders = []
     for recipe in registry:
-        claimed = {f.version for f in recipe.firmware}
+        claimed = {f.version for f in recipe.firmware_claims}
         for entry in recipe.tested:
             if entry.get("firmware") not in claimed:
                 offenders.append(f"{recipe.id}: tested on {entry.get('firmware')!r}, not claimed")
@@ -2802,3 +2802,165 @@ def test_the_seeded_copy_is_the_verified_set_and_no_drafts(tmp_path):
     assert not (target / "drafts").exists()
     # Never overwrites: the second call is a no-op.
     assert reg.seed_registry(source, target) is False
+# ------------------------------------------ one package, a build per firmware line
+VARIANT_RECIPE = """
+id: {id}
+name: {name}
+kind: mod
+status: verified
+summary: test
+source:
+  type: github
+  repo: i/m
+  asset: ^minimod-1\\.4-standard\\.zip$
+requires:
+  firmware: ["1.4.0.8"]
+variants:
+{variants}
+install:
+- {{mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}}
+"""
+
+MINIMOD_VARIANTS = """- firmware: ["1.4.0.8"]
+  asset: ^minimod-1\\.4-standard\\.zip$
+  label: 1.4 build
+- firmware: ["1.3.0.12"]
+  asset: ^minimod-1\\.3-standard\\.zip$
+  label: 1.3 build"""
+
+PINNED_VARIANTS = """- firmware: ["1.4.0.8"]
+  asset: ^OS-.*\\.zip$
+  label: 1.4 build
+- firmware: ["1.3.0.12"]
+  release: v1.6D
+  asset: ^OS-.*\\.zip$
+  label: 1.3 build"""
+
+
+def write_variant_recipe(tmp_path, id="thing", variants=MINIMOD_VARIANTS):
+    path = tmp_path / f"{id}.yaml"
+    path.write_text(VARIANT_RECIPE.format(id=id, name="Thing", variants=variants))
+    return Recipe.load(path)
+
+
+class VariantGitHub:
+    """Releases keyed by tag, so a pin and the newest release can differ."""
+
+    def __init__(self, repo, releases, latest):
+        self.repo = repo
+        self.releases = releases
+        self.latest = latest
+        self.asked = []
+
+    def latest_release(self, repo):
+        return self.releases[self.latest]
+
+    def release_at(self, repo, tag):
+        self.asked.append(tag)
+        return self.releases[tag]
+
+    def cached_release(self, repo):
+        return self.releases.get(self.latest)
+
+    def cached_release_at(self, repo, tag):
+        return self.releases.get(tag)
+
+    def repo_stats(self, repo):
+        return {}
+
+    from mpcpm.source import GitHub as _GitHub
+
+    pick_asset = _GitHub.pick_asset      # pure: pattern against the release's assets
+
+    def published_sha256(self, release, pattern, asset):
+        return None
+
+
+def _release(version, *assets):
+    from mpcpm.source import Asset
+
+    return Release(repo="i/m", tag="v" + version, version=version,
+                   assets=[Asset(name=a, url="https://example/" + a, size=1) for a in assets])
+
+
+def test_variants_pick_the_build_for_the_cards_own_line(tmp_path):
+    recipe = write_variant_recipe(tmp_path)
+    assert recipe.asset_for("1.4.0.8") == r"^minimod-1\.4-standard\.zip$"
+    assert recipe.asset_for("1.3.0.12") == r"^minimod-1\.3-standard\.zip$"
+    # A point build inside a line still resolves to that line's build.
+    assert recipe.asset_for("1.3.0.11") == r"^minimod-1\.3-standard\.zip$"
+    assert recipe.variant_label_for("1.3.0.12") == "1.3 build"
+    # The union of the variants is what the gate reads.
+    assert {r.version for r in recipe.firmware_claims} == {"1.4.0.8", "1.3.0.12"}
+
+
+def test_a_line_with_no_variant_is_held_and_the_reason_names_the_lines(tmp_path, card):
+    recipe = write_variant_recipe(tmp_path)
+    card.record_firmware("1.5.0.2")
+    github = VariantGitHub("i/m", {"latest": _release("0.12.0", "minimod-1.4-standard.zip")},
+                           "latest")
+    row = resolve.evaluate(recipe, card, github)
+    assert row.state == resolve.State.HELD
+    assert "1.4.0.8" in row.reason and "1.3.0.12" in row.reason
+
+
+def test_a_1_3_card_is_judged_by_its_own_build_not_the_newest_one(tmp_path, card):
+    """MINIMOD's shape: one release, one asset per line."""
+    recipe = write_variant_recipe(tmp_path)
+    card.record_firmware("1.3.0.12")
+    github = VariantGitHub("i/m", {"latest": _release(
+        "0.12.0", "minimod-1.3-standard.zip", "minimod-1.4-standard.zip")}, "latest")
+
+    row = resolve.evaluate(recipe, card, github)
+    assert row.state == resolve.State.NEW
+    assert row.asset == r"^minimod-1\.3-standard\.zip$"
+    assert "1.3 build" in row.reason
+    asset = github.pick_asset(github.latest_release("i/m"), row.asset)
+    assert asset.name == "minimod-1.3-standard.zip"
+
+
+def test_a_pinned_variant_is_compared_against_its_own_release(tmp_path, card):
+    """MPC 600 S's shape: 1.6D for 1.3, 2.1A for 1.4, as different releases."""
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    assert recipe.release_pin_for("1.4.0.8") is None
+    assert recipe.release_pin_for("1.3.0.12") == "v1.6D"
+    assert recipe.pinned_tags == ["v1.6D"]
+
+    releases = {"v1.6D": _release("1.6D", "OS-1.6D.zip"),
+                "v2.1A": _release("2.1A", "OS-2.1A.zip")}
+    github = VariantGitHub("i/m", releases, "v2.1A")
+
+    card.record_firmware("1.3.0.12")
+    row = resolve.evaluate(recipe, card, github)
+    # 1.6D is the newest release this card can run: nothing is "available".
+    assert row.latest == "1.6D"
+    assert row.state == resolve.State.NEW
+    assert github.asked == ["v1.6D"]
+
+    card.record_firmware("1.4.0.8")
+    github.asked.clear()
+    row = resolve.evaluate(recipe, card, github)
+    assert row.latest == "2.1A"
+    assert row.release_tag is None
+
+
+def test_install_fetches_the_build_the_row_was_judged_on(tmp_path, card):
+    """The install has to use the pinned release and asset, not the newest release."""
+    from mpcpm import cli
+
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    releases = {"v1.6D": _release("1.6D", "OS-1.6D.zip"),
+                "v2.1A": _release("2.1A", "OS-2.1A.zip")}
+    github = VariantGitHub("i/m", releases, "v2.1A")
+    card.record_firmware("1.3.0.12")
+    row = resolve.evaluate(recipe, card, github)
+
+    result = cli.install_row(row, card, github, dry_run=True)
+    assert result["version"] == "1.6D"
+    assert result["asset"] == "OS-1.6D.zip"
+
+
+def test_a_variant_without_firmware_is_refused(tmp_path):
+    bad = """- asset: ^x\\.zip$"""
+    with pytest.raises(RegistryError):
+        write_variant_recipe(tmp_path, variants=bad)

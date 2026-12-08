@@ -299,8 +299,8 @@ def cmd_plan(args) -> int:
         print("  nothing to do")
         return 0
     for row in selected:
-        release = github.latest_release(row.recipe.repo)
-        asset = github.pick_asset(release, row.recipe.asset)
+        release = resolve.release_for(row, github)
+        asset = github.pick_asset(release, row.asset or row.recipe.asset)
         expect = github.published_sha256(release, row.recipe.sha256_asset, asset)
         print(f"\n  {c(row.recipe.name, BOLD)} {row.recipe.id} {release.version}"
               f"  ({asset.name}, {asset.size / 1e6:.1f} MB)"
@@ -331,8 +331,8 @@ def install_row(row, card, github, dry_run: bool = False,
     this build went on outside its claim rather than looking like a normal install.
     """
     recipe = row.recipe
-    release = github.latest_release(recipe.repo)
-    asset = github.pick_asset(release, recipe.asset)
+    release = resolve.release_for(row, github)
+    asset = github.pick_asset(release, row.asset or recipe.asset)
     expect = github.published_sha256(release, recipe.sha256_asset, asset)
     result = {
         "id": recipe.id,
@@ -497,8 +497,8 @@ def cmd_lock(args) -> int:
             "version": entry["version"],
             "sha256": entry["sha256"],
             "repo": recipe.repo if recipe else None,
-            "asset": recipe.asset if recipe else None,
-            "firmware": [str(f) for f in recipe.firmware] if recipe else [],
+            "asset": recipe.asset_for(card.firmware) if recipe else None,
+            "firmware": [str(f) for f in recipe.firmware_claims] if recipe else [],
             "claims": sorted(recipe.claims_for(card.detect_launcher())) if recipe else [],
             "installed_at": datetime.fromtimestamp(entry["installed_at"]).isoformat(timespec="seconds"),
         }
@@ -1113,7 +1113,7 @@ def report_block(recipe, github: GitHub) -> str:
         except (SourceError, RegistryError) as exc:
             lookup_note = f"release lookup failed: {exc}"
 
-    firmware = ", ".join(f.version for f in recipe.firmware) or "any"
+    firmware = ", ".join(f.version for f in recipe.firmware_claims) or "any"
     claims = ", ".join(sorted(recipe.claims_for(None))) or "none declared"
 
     out = [

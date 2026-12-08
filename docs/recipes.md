@@ -116,6 +116,42 @@ used first, so a per-build minimum keeps working; everything else resolves to th
 newest entry of its line. The page's fit check mirrors this rule exactly, so a row
 and `mpcpm check` never disagree.
 
+**A build per firmware line.** Some packages ship a different build for each line,
+and `variants:` states which build belongs to which line. Two shapes exist, and one
+block covers both:
+
+```yaml
+# one release, one asset per line (MINIMOD v0.12.0)
+variants:
+  - firmware: ["1.4.0.8"]
+    asset: ^minimod-1\.4-standard\.zip$
+    label: 1.4 build
+  - firmware: ["1.3.0.12"]
+    asset: ^minimod-1\.3-standard\.zip$
+
+# one release per line (MPC 600 S: 2.1A is the 1.4 build, 1.6D the 1.3 one)
+variants:
+  - firmware: ["1.4.0.8"]
+    asset: ^MPC-600-S-OS-.*\.zip$
+  - firmware: ["1.3.0.12"]
+    release: v1.6D
+    asset: ^MPC-600-S-OS-.*\.zip$
+```
+
+- The variant whose firmware matches the card supplies the asset pattern, and its
+  `release` when it names one. `latest` becomes that release's version, so a 1.3
+  card is compared against 1.6D rather than being told the newest release is a 1.4
+  build it cannot run.
+- `firmware_claims` is the union of the variants, and it is what the gate and every
+  reason line read. A line with no variant is refused, and the reason names the lines
+  the package does cover.
+- `asset` falls back to `source.asset` when a variant only pins a release, and
+  `label` is what a row shows ("1.3 build") when it is set.
+- A host file template may use `{firmware}`, which renders the card's own build. MP
+  Selector's `akai` entry is exactly that: the file has to name the firmware the
+  entry is for, so a 1.3 card must not get a 1.4 claim in its menu.
+- Recipes without `variants:` behave exactly as before.
+
 Three more fields answer "will this even run here":
 
 ```yaml
