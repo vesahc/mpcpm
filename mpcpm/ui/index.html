@@ -160,10 +160,7 @@
   .pill i { width:6px; height:6px; border-radius:50%; background:currentColor; }
   .p-ok { color:var(--ok); } .p-up { color:var(--warn); } .p-new { color:var(--accent); }
   .p-blk { color:var(--dim); } .p-err { color:var(--err); }
-  /* Two verbs on one row used to fit side by side in 152px; "Hide in menu" and
-     "Stop tracking" do not, so the cell wraps rather than pushing into the pill. */
-  .act { display:flex; gap:8px; row-gap:6px; justify-content:flex-end;
-         flex-wrap:wrap; text-align:right; }
+  .act { display:flex; gap:8px; justify-content:flex-end; flex-wrap:nowrap; text-align:right; }
   button.ghost { border-color:transparent; color:var(--dim); padding:6px 8px; }
   button.ghost:hover:not(:disabled) { color:var(--err); border-color:var(--err); }
   .stars { color:var(--dim); font-size:11.5px; margin-left:6px; }
@@ -635,7 +632,7 @@ function renderTabs() {
       + "push otherwise."
     : "Card view: what is on this card, and what it says about itself. "
       + "Packages that could be installed here are in the Catalogue, filtered to "
-      + "this firmware. Hidden systems, carried installers and the trash are "
+      + "this firmware. Parked systems, carried installers and the trash are "
       + "listed underneath. "
       + "“Most starred” and “newest update” come from GitHub; stars are a rough "
       + "popularity signal, not a quality one.";
@@ -786,7 +783,7 @@ function renderCatalogue() {
     }
     // Hidden from the boot menu, still installed: a state, not an action.
     if (r.parked) {
-      const p = el("span", "tag", "hidden");
+      const p = el("span", "tag", "parked");
       p.title = "hidden from the boot menu; SampleBoot skips folders starting with _";
       name.append(p);
     }
@@ -1136,13 +1133,13 @@ function renderParkBanner() {
     text.textContent = `${launcherStuck.name} ${launcherStuck.installed || ""} is installed `
       + `and built for another firmware; the MPC will boot the stock app instead. `
       + `Install a menu that runs on ${fw} (its row above), or update the MPC. `
-      + `Hiding cannot hide the menu: the menu is the thing doing the hiding.`;
+      + `Parking cannot hide a menu: it is the thing doing the hiding.`;
   } else {
     title.textContent = "Systems this firmware cannot run";
     text.textContent = `${names(ready)} will not start on ${fw}` +
       (parked ? `, and ${hidden} is already hidden from the menu` : "") +
-      `. Hiding renames the folder with a leading _, which SampleBoot skips: nothing `
-      + `is deleted, and Unhide puts it back under its old name.`;
+      `. Parking renames the folder with a leading _, which SampleBoot skips: nothing `
+      + `is deleted, and Unpark puts it back under its old name.`;
   }
 
   const post = async (url, body, btn, label) => {
@@ -1168,10 +1165,9 @@ function renderParkBanner() {
   };
 
   if (!launcherStuck && ready.length >= 2) {
-    const parkBtn = el("button", "primary",
-      ready.length === 1 ? "Hide it in menu" : `Hide ${ready.length} in menu`);
+    const parkBtn = el("button", "primary", `Park ${ready.length}`);
     parkBtn.title = ready.map(c => `${c.name}: ${c.reason}`).join("\n");
-    parkBtn.onclick = () => post("/api/park", {}, parkBtn, "Hiding…");
+    parkBtn.onclick = () => post("/api/park", {}, parkBtn, "Parking…");
     actions.append(parkBtn);
   }
 }
@@ -1190,7 +1186,7 @@ function renderParked(box) {
   const waiting = all.filter(r => !ui.showAllFirmware && r.not_compatible).length;
 
   box.append(el("div", "group",
-    `Hidden from the menu · ${all.length} installed, still tracked`));
+    `Parked · ${all.length} installed, hidden from the menu`));
   shown.forEach(r => {
     const row = el("div", "row parked");
     const left = el("div");
@@ -1204,7 +1200,7 @@ function renderParked(box) {
     } else {
       name.append(document.createTextNode(r.name));
     }
-    name.append(el("span", "tag", "hidden"));
+    name.append(el("span", "tag", "parked"));
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     left.append(name, el("div", "meta", r.reason || ""));
     if (r.state === "update") {
@@ -1220,18 +1216,18 @@ function renderParked(box) {
     const ver = el("div", "ver");
     ver.textContent = r.installed || "";
 
-    const [cls, label] = r.state === "update" ? ["p-up", "update"] : ["p-blk", "hidden"];
+    const [cls, label] = r.state === "update" ? ["p-up", "update"] : ["p-blk", "parked"];
     const pill = el("span", "pill " + cls);
     pill.append(el("i"), el("span", "", label));
 
     const act = el("div", "act");
     if (r.state === "update") {
-      const b = el("button", "primary", "Update & unhide");
-      b.title = "Puts the folder back under its old name, then installs the release that runs on this firmware";
+      const b = el("button", "primary", "Update & unpark");
+      b.title = "Unparks the folder, then installs the release that runs on this firmware";
       b.onclick = () => sync([r.id], false);
       act.append(b);
     } else if (!r.not_compatible) {
-      const b = el("button", "", "Unhide");
+      const b = el("button", "", "Unpark");
       b.title = "Put it back on the menu under the name it had";
       b.onclick = () => unparkOne(r.id, r.name);
       act.append(b);
@@ -1616,7 +1612,7 @@ function render() {
     }
     // Hidden from the boot menu, still installed: a state, not an action.
     if (r.parked) {
-      const p = el("span", "tag", "hidden");
+      const p = el("span", "tag", "parked");
       p.title = "hidden from the boot menu; SampleBoot skips folders starting with _";
       name.append(p);
     }
@@ -1698,9 +1694,9 @@ function render() {
 
     const act = el("div", "act");
     if (r.parkable) {
-      const b = el("button", "ghost", "Hide in menu");
+      const b = el("button", "ghost", "Park");
       b.title = "Renames its folder with a leading _ so SampleBoot skips it. "
-              + "Nothing is deleted, and Unhide puts the name back";
+              + "Nothing is deleted, and Unpark puts the name back";
       b.onclick = () => parkOne(r.id, r.name);
       act.append(b);
     } else if (r.state === "found" && r.adoptable) {
@@ -1730,14 +1726,14 @@ function render() {
     // both are on one row, say which is which beneath it.
     if (r.parkable && r.adopted) {
       left.append(el("div", "meta why",
-        "Hide in menu keeps it off SampleBoot's menu (nothing deleted) · "
-        + "Stop tracking drops mpcpm's record (files stay)"));
+        "Park hides it from SampleBoot's menu (nothing deleted) · " +
+        "Forget stops tracking it (files stay)"));
     }
     // An adopted package was not put there by this tool, so "Remove" would be
-    // claiming files we never wrote. Stop tracking is the honest way out, and it
-    // takes nothing with it.
+    // claiming files we never wrote. Forget is the honest way out, and it takes
+    // nothing with it.
     if (r.adopted && r.state !== "found") {
-      const b = el("button", "ghost", "Stop tracking");
+      const b = el("button", "ghost", "Forget");
       b.title = "Drops mpcpm's record of it and leaves every file where it is. "
               + "It becomes a found package again, and can be adopted again";
       b.onclick = () => forgetOne(r.id, r.name);
@@ -1796,7 +1792,7 @@ function render() {
   adoptBtn.hidden = adoptable.length < 2;
   adoptBtn.textContent = `Adopt ${adoptable.length}`;
   adoptBtn.title = "Records what is already on the card so releases can be tracked. "
-                 + "No file is written, and Stop tracking undoes it";
+                 + "No file is written, and Forget undoes it";
   adoptBtn.disabled = busy || adoptable.length < 2;
   adoptBtn.onclick = () => adoptMany(adoptable.map(r => r.id));
   // Nothing on this page installs: a package that is not on the card belongs to the
@@ -1971,7 +1967,7 @@ async function adoptOne(id, name) {
     `Record ${name}${seen} as already on this card?\n\n` +
     `This writes a record in .mpcpm/state.json and touches no file. After it, ` +
     `check and this page can tell you when a newer release lands.\n\n` +
-    `Stopped tracking by mistake? Stop tracking drops mpcpm's record and leaves everything where it is.`);
+    `Forgot by mistake? Forget drops the record and leaves everything where it is.`);
   if (!ok) return;
   try {
     const res = await fetch("/api/adopt", {
@@ -2002,7 +1998,7 @@ async function adoptMany(ids) {
     `Record ${ids.length} packages as already on this card?\n\n` +
     `mpcpm writes one record each in .mpcpm/state.json and touches no file. ` +
     `After it, check and this page track their releases.\n\n` +
-    `Stopped one by mistake? Stop tracking drops its record and leaves the files exactly where they are.`);
+    `Forgot one? Forget drops its record and leaves the files exactly where they are.`);
   if (!ok) return;
   try {
     const res = await fetch("/api/adopt", {
@@ -2028,7 +2024,7 @@ async function adoptMany(ids) {
 
 async function forgetOne(id, name) {
   const ok = confirm(
-    `Stop tracking ${name}?\n\n` +
+    `Forget the record for ${name}?\n\n` +
     `The files stay exactly where they are; mpcpm only stops tracking it, and you ` +
     `can adopt it again at any time.`);
   if (!ok) return;
