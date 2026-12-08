@@ -1716,6 +1716,49 @@ def test_the_page_deletes_one_trash_row_and_never_the_whole_trash(tmp_path, card
         httpd.shutdown()
 
 
+def test_a_handler_that_throws_answers_json_and_prints_the_traceback(tmp_path, card,
+                                                                   monkeypatch, capsys):
+    """The page has nowhere to put a traceback; the terminal is where the reason lives."""
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from mpcpm import resolve as resolve_module
+    from mpcpm import server as server_module
+    from mpcpm import stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    monkeypatch.setattr(resolve_module, "watch_token",
+                        lambda url, pattern=None, ttl=None: ("tok", "v1"))
+    write_recipe(tmp_path)
+    registry = Registry.load(tmp_path)
+
+    app = server_module.App(registry, card, github=FakeGitHub({}))
+
+    def boom(key):
+        raise RuntimeError("the card went away mid-delete")
+
+    monkeypatch.setattr(app, "trash_delete", boom)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.make_handler(app))
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(
+            base + "/api/trash-delete", method="POST",
+            data=json.dumps({"trash": ".mpcpm/trash/x"}).encode(),
+            headers={"Content-Type": "application/json"})
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(req, timeout=10)
+        assert err.value.code == 500
+        body = json.loads(err.value.read())
+        assert body["ok"] is False and "went away" in body["errors"][0]
+        # Swallowing it into a 500 without printing is how a crash becomes a mystery.
+        assert "Traceback" in capsys.readouterr().err
+    finally:
+        httpd.shutdown()
+
+
 # --------------------------------------------------------------- parking
 def _installed_system(card, rid="thing", folder="autorun/mods/Thing", root_files=False):
     """A card with SampleBoot on it and one OS installed in the menu."""
