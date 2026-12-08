@@ -78,15 +78,15 @@ The **Card** tab is this card and nothing else: three subcategories, in order.
    that explains it, plus Update or Remove. A package that was already there
    before mpcpm ever saw the card shows as **found** with **Adopt**, which records
    it without touching a file; once adopted, the row tracks releases like any other
-   and offers **Forget** instead of Remove. A build whose *newest release* wants
+   and offers **Stop tracking** instead of Remove. A build whose *newest release* wants
    another stock firmware keeps its row and names the firmware, because the copy on
    the card is not the thing being refused.
 2. **Taken off this card**: the removal records, one row each with Reinstall, and
    no Reinstall at all where the claim it needs is taken (the boot slot, the card
    root), because a button that cannot work is worse than no button.
-3. **Parked** and **Trash** are listed underneath: parked builds keep tracking
-   their release, and trash rows carry Restore, plus a Delete that removes that one
-   row for good. Clearing the whole trash stays on the command line, because that is
+3. **Hidden from the menu** and **Trash** are listed underneath: a hidden build keeps
+   tracking its release, and trash rows carry Restore, plus a Delete that removes that
+   one row for good. Clearing the whole trash stays on the command line, because that is
    the only bulk irreversible step.
 
 Nothing installable is listed here, and asking what could be added is the
@@ -100,17 +100,19 @@ move files, one renames a folder, one only edits a record, and one destroys.
 | Verb | On which row | What it does to the card | Way back |
 |---|---|---|---|
 | **Remove** | an installed one, whose files mpcpm wrote | moves them into `.mpcpm/trash/<stamp>-<id>/` and keeps the record that puts them back, so the row becomes a trash row | `restore <id>` |
-| **Park** | a system this firmware refuses, SampleBoot only | renames `autorun/mods/<Name>` to `_<Name>`, so the menu skips it. Nothing is deleted and no file is moved | `unpark` |
-| **Forget** | an adopted one, whose files mpcpm never wrote | drops mpcpm's record of it. The files stay exactly where they are | `adopt` again |
+| **Hide in menu** | a system this firmware refuses, SampleBoot only | renames `autorun/mods/<Name>` to `_<Name>`, so the menu skips it. Nothing is deleted and no file is moved | `unpark` |
+| **Stop tracking** | an adopted one, whose files mpcpm never wrote | drops mpcpm's record of it. The files stay exactly where they are | `adopt` again |
 | **Delete** | a trash row, either kind | deletes that one trash folder for good. A removal keeps its record, so the package still reads as removed rather than becoming installable again | none; `empty-trash --all` is the bulk form |
 
-Park is about the boot menu rather than the files, and Forget is about the record;
-Delete is the only one of the four that destroys anything. `remove --forget` drops a
-removal record without restoring it, which is Forget's half for a tombstone.
+Hiding is about the boot menu rather than the files, and stopping tracking is about
+the record; Delete is the only one of the four that destroys anything. The page says
+what each does, and the commands behind them are `park` and `forget`.
+`remove --forget` drops a removal record without restoring it, which is the record
+half for a tombstone.
 
-The firmware selector filters both tabs, and `all firmware` shows what needs a
-different stock version instead of hiding it. A build the firmware refuses gets a
-warning on its own row and its own **Park** button. Only a boot *menu* that cannot
+The firmware selector filters both tabs, and `all fw` shows what needs a different
+stock version instead of hiding it. A build the firmware refuses gets a
+warning on its own row and its own **Hide in menu** button. Only a boot *menu* that cannot
 start is treated as critical, because that is the one thing that leaves the card
 with nothing to boot.
 
@@ -324,7 +326,7 @@ mpcpm unpark                        # put them back under the names they had
 for a hidden entry, and records the original name in `.mpcpm` so `unpark` is exact.
 It refuses on any other launcher (that convention is SampleBoot's alone), on a
 launcher or a root-installed system (there is no menu folder to rename), and on a
-card with no menu, saying so rather than guessing. Parking is direction-agnostic:
+card with no menu, saying so rather than guessing. Hiding is direction-agnostic:
 `--for` is the target, so 1.4-only builds park on a 1.3 card too.
 
 The page does the same thing per row, plus **Update & unpark** when a parked build
