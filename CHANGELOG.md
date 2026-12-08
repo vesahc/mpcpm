@@ -43,6 +43,11 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   a value changes, and their values sit against the right edge. The launcher is called
   `boot menu` there, matching the rest of the page, and it shows the recipe's name
   (`SampleBoot`) instead of the id.
+- **A cached release says when it was read.** The release cache outlives the request
+  that filled it, so a row used to show a version it had not confirmed for hours and
+  read as current. Every release lookup now records the time it was read, the rows
+  carry it, and the page says `release read 3 h ago` on hover and prints the age in
+  the row once the reading is a day old. `check` says the same in the row's note.
 
 ## [0.4.3] - 2026-12-08
 

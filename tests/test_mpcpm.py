@@ -2694,3 +2694,51 @@ def test_the_header_has_no_name_for_a_menu_no_recipe_covers(tmp_path, card):
     state = app.state()["card"]
     assert state["launcher"] == "sampleboot"
     assert state["launcher_name"] == ""
+# ------------------------------------------- a cached release says how old it is
+def test_a_release_from_the_disk_cache_carries_its_read_time(tmp_path, monkeypatch):
+    """The page has to say when a value was read, or it reads as current forever."""
+    from mpcpm import source as src
+
+    monkeypatch.setattr(src, "CACHE", tmp_path)
+    read_at = time.time() - 3600
+    (tmp_path / "releases.json").write_text(json.dumps({
+        "a/b": {"at": read_at, "tag": "v1.2.0", "version": "1.2.0",
+                "published": "2026-12-01T00:00:00Z", "assets": []},
+    }))
+    release = src.GitHub().cached_release("a/b")
+    assert release is not None and release.version == "1.2.0"
+    assert release.cached_at == read_at
+
+
+def test_a_row_carries_when_its_release_was_read(tmp_path, card):
+    read_at = time.time() - 7200
+
+    class CachedGitHub:
+        def cached_release(self, repo):
+            return Release(repo=repo, tag="v1.0", version="1.0", assets=[],
+                           cached_at=read_at)
+
+        def cached_stats(self, repo):
+            return {}
+
+    recipe = write_recipe(tmp_path)
+    row = resolve.evaluate(recipe, card, CachedGitHub(), cached_only=True)
+    assert row.cached_at == read_at
+
+
+def test_a_stale_version_is_marked_in_the_cli(tmp_path, card, capsys):
+    """Past a day the row says when the release was read instead of implying live."""
+    from mpcpm import cli
+
+    class CachedGitHub:
+        def cached_release(self, repo):
+            return Release(repo=repo, tag="v1.0", version="1.0", assets=[],
+                           cached_at=time.time() - 3 * 86400)
+
+        def cached_stats(self, repo):
+            return {}
+
+    recipe = write_recipe(tmp_path)
+    row = resolve.evaluate(recipe, card, CachedGitHub(), cached_only=True)
+    cli.render([row], card, Registry.load(tmp_path))
+    assert "release read 3 days ago" in capsys.readouterr().out

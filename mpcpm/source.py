@@ -70,10 +70,16 @@ class Release:
     assets: list[Asset]
     published: str | None = None
     degraded: bool = False  # version known from the Atom feed, assets unknown
+    # When this value was read from the network, not when it was published. The
+    # cache outlives the request that filled it, so a row that shows a version has
+    # to be able to say how old the reading is; otherwise a cached release reads as
+    # current however long ago it was read.
+    cached_at: float | None = None
 
     def as_cache(self) -> dict:
+        self.cached_at = time.time()
         return {
-            "at": time.time(),
+            "at": self.cached_at,
             "tag": self.tag,
             "version": self.version,
             "published": self.published,
@@ -90,6 +96,7 @@ class Release:
             published=hit.get("published"),
             degraded=hit.get("degraded", False),
             assets=[Asset(a["name"], a["url"], a["size"]) for a in hit.get("assets", [])],
+            cached_at=hit.get("at"),
         )
 
 

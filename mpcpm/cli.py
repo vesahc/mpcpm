@@ -58,6 +58,15 @@ def pick_card(args) -> Card:
 
 
 # ---------------------------------------------------------------- rendering
+def _age(seconds: float) -> str:
+    """How long ago a value was read, in the units a person would use."""
+    if seconds < 5400:
+        return f"{round(seconds / 60)} min ago"
+    if seconds < 48 * 3600:
+        return f"{round(seconds / 3600)} h ago"
+    return f"{round(seconds / 86400)} days ago"
+
+
 def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
     width = max([len(r.recipe.name) for r in rows] + [20])
     print()
@@ -102,6 +111,10 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
             note = c("  · checksum unrecorded", DIM)
         if row.hint:
             note += c(f"  · {row.hint}", DIM)
+        # A version is only as fresh as the last read: the release cache outlives the
+        # request that filled it, so past a day say when it was read.
+        if row.cached_at and time.time() - row.cached_at > 24 * 3600:
+            note += c(f"  · release read {_age(time.time() - row.cached_at)}", DIM)
         reason = row.reason if len(row.reason) <= 96 else row.reason[:93].rstrip() + "…"
         print(f"  {name}{paid}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}{note}")
     print()

@@ -411,6 +411,9 @@ class App:
                 # A parked build still tracks its release: 0.2.0 being out is
                 # information even when 0.2.0 will not run here either.
                 "newer": r.latest if (r.installed and r.latest and _is_newer(r.latest, r.installed)) else None,
+                # Unix time the release was last read from the network, so the page
+                # can say "read 40 minutes ago" instead of implying it is live.
+                "release_read_at": r.cached_at,
                 "parked": r.recipe.id in self.card.parked,
                 # Is this thing on this card at all? The Card view answers that
                 # question and nothing else; what could be installed here is the
@@ -499,6 +502,14 @@ class App:
         self._inventory_cache = (mtime, data)
         return data
 
+    def _latest_read_at(self, recipe) -> float | None:
+        """When the release `_latest` names was read from the network, from cache only."""
+        if not recipe.repo:
+            return None
+        cached = getattr(self.github, "cached_release", None)
+        release = cached(recipe.repo) if callable(cached) else None
+        return release.cached_at if release is not None else None
+
     def _latest(self, recipe) -> str:
         """Newest known release version, from cache only - no request per row."""
         if not recipe.repo:
@@ -579,6 +590,7 @@ class App:
                     recipe,
                     (scanned[recipe.id].version if recipe.id in scanned else None)),
                 "latest": self._latest(recipe),
+                "latest_read_at": self._latest_read_at(recipe),
                 "homepage": recipe.homepage or "",
                 "repo_url": f"https://github.com/{recipe.repo}" if recipe.repo else "",
                 "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),
