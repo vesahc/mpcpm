@@ -488,7 +488,11 @@ function workingLine(r) {
 function trashedIds() {
   // A removed package with files in the trash is listed under Trash, not twice:
   // there it carries Restore, which is the action the tombstone row was offering.
-  return new Set(((state.trash && state.trash.entries) || []).map(t => t.id));
+  // An old copy left by an update is not that: the package is installed, so it stays
+  // in the list and the retired folder is only a trash row.
+  return new Set(((state.trash && state.trash.entries) || [])
+    .filter(t => t.kind !== "superseded")
+    .map(t => t.id));
 }
 
 function visibleRows() {
@@ -1178,22 +1182,29 @@ function renderTrash(box) {
   if (!entries.length) return;
   const mib = n => (n / 1e6).toFixed(1) + " MB";
   box.append(el("div", "group",
-    `Trash · ${entries.length} removed, ${mib((state.trash && state.trash.bytes) || 0)}`));
+    `Trash · ${entries.length} in it, ${mib((state.trash && state.trash.bytes) || 0)}`));
 
   entries.forEach(t => {
     const row = el("div", "row parked");
     const left = el("div");
     const name = el("div", "name", t.name);
-    name.append(el("span", "tag", "in trash"));
+    // Two kinds of thing end up here: what Remove took off, which Restore puts back,
+    // and the folder an update retired, which is the old copy of something installed.
+    const superseded = t.kind === "superseded";
+    name.append(el("span", "tag", superseded ? "old copy" : "in trash"));
     left.append(name,
-      el("div", "meta", `removed ${fmtDate(t.removed_at)}` +
-        (t.version ? ` · was ${t.version}` : "") + ` · ${mib(t.bytes)}`));
+      el("div", "meta", superseded
+        ? `the ${t.version || "older"} folder, replaced by the update · ${mib(t.bytes)}`
+        : `removed ${fmtDate(t.removed_at)}` +
+          (t.version ? ` · was ${t.version}` : "") + ` · ${mib(t.bytes)}`));
 
     const act = el("div", "act");
-    const b = el("button", "", "Restore");
-    b.title = "Move its files back where they were and put it on the menu again";
-    b.onclick = () => restoreOne(t.id, t.name);
-    act.append(b);
+    if (!superseded) {
+      const b = el("button", "", "Restore");
+      b.title = "Move its files back where they were and put it on the menu again";
+      b.onclick = () => restoreOne(t.id, t.name);
+      act.append(b);
+    }
 
     row.append(left, el("div", "ver"), el("div"), act);
     box.append(row);
