@@ -1175,14 +1175,23 @@ async function unparkOne(id, name) {
   await refresh();
 }
 
+// A trash row can be a launcher's entry file or hundreds of megabytes, and "0.0 MB"
+// for the small one reads as nothing at all.
+function size(n) {
+  n = n || 0;
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + " MB";
+  if (n >= 1e3) return (n / 1e3).toFixed(0) + " kB";
+  return n + " B";
+}
+
 // Taken off the card, still on it in .mpcpm/trash: an undo, not a state to hide.
-// Emptying the trash stays on the command line - it is the one irreversible step.
+// Clearing the whole thing stays on the command line - it is the one bulk
+// irreversible step. One named row at a time is a button here.
 function renderTrash(box) {
   const entries = (state.trash && state.trash.entries) || [];
   if (!entries.length) return;
-  const mib = n => (n / 1e6).toFixed(1) + " MB";
   box.append(el("div", "group",
-    `Trash · ${entries.length} in it, ${mib((state.trash && state.trash.bytes) || 0)}`));
+    `Trash · ${entries.length} in it, ${size((state.trash && state.trash.bytes) || 0)}`));
 
   entries.forEach(t => {
     const row = el("div", "row parked");
@@ -1194,9 +1203,9 @@ function renderTrash(box) {
     name.append(el("span", "tag", superseded ? "old copy" : "in trash"));
     left.append(name,
       el("div", "meta", superseded
-        ? `the ${t.version || "older"} folder, replaced by the update · ${mib(t.bytes)}`
+        ? `the ${t.version || "older"} folder, replaced by the update · ${size(t.bytes)}`
         : `removed ${fmtDate(t.removed_at)}` +
-          (t.version ? ` · was ${t.version}` : "") + ` · ${mib(t.bytes)}`));
+          (t.version ? ` · was ${t.version}` : "") + ` · ${size(t.bytes)}`));
 
     const act = el("div", "act");
     if (!superseded) {
@@ -1205,6 +1214,14 @@ function renderTrash(box) {
       b.onclick = () => restoreOne(t.id, t.name);
       act.append(b);
     }
+    // The old copy has nothing to restore to, so Delete is its only action. On a
+    // removal the pair reads as the choice it is: back where it was, or gone.
+    const del = el("button", "ghost", "Delete");
+    del.title = superseded
+      ? "Delete the old folder and the files in it, for good"
+      : "Delete its files from the trash, for good. Restore will not be possible after this";
+    del.onclick = () => deleteTrashOne(t);
+    act.append(del);
 
     row.append(left, el("div", "ver"), el("div"), act);
     box.append(row);
@@ -1215,6 +1232,29 @@ function fmtDate(epoch) {
   if (!epoch) return "unknown";
   const d = new Date(epoch * 1000);
   return d.toISOString().slice(0, 10);
+}
+
+async function deleteTrashOne(t) {
+  const what = t.kind === "superseded"
+    ? `the old copy of ${t.name}`
+    : t.name;
+  const ok = confirm(
+    `Delete ${what} for good?\n\n` +
+    `${size(t.bytes)} leaves the card and cannot be restored. ` +
+    `The rest of the trash stays as it is.`);
+  if (!ok) return;
+  try {
+    const res = await fetch("/api/trash-delete", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trash: t.trash }),
+    });
+    const data = await res.json();
+    if (data.ok) log(`deleted ${what} - ${size(data.bytes)} freed`);
+    else log("✗ " + ((data.errors || ["could not delete it"]).join("; ")), true);
+  } catch (e) {
+    log("✗ " + e, true);
+  }
+  await refresh();
 }
 
 async function restoreOne(id, name) {
@@ -1604,8 +1644,8 @@ function render() {
     ((ui.q ? `${rows.length} of ${state.rows.length} match “${ui.q}”. ` : "") +
      (s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
      (s.trash && s.trash.items
-       ? `Trash: ${(s.trash.bytes / 1e6).toFixed(1)} MB - restore from the list, ` +
-         `empty it with mpcpm empty-trash --all. `
+       ? `Trash: ${size(s.trash.bytes)} - restore or delete one row, ` +
+         `clear the lot with mpcpm empty-trash --all. `
        : "") +
      "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
 }
