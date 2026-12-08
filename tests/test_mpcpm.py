@@ -326,6 +326,88 @@ def test_empty_trash_deletes_only_when_asked(tmp_path, card):
     assert card.removed["thing"]["trash"] is None
 
 
+def test_deleting_one_trash_row_leaves_the_others(tmp_path, card):
+    """Two kinds share one folder: a removal, and the copy an update retired."""
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    removal = card.removed["thing"]["trash"]
+
+    old = card.root / ".mpcpm/trash/20260101-000000-thing-old/autorun"
+    old.mkdir(parents=True)
+    (old / "a.bin").write_bytes(b"12345")
+    state = card.state()
+    state.setdefault("retired", []).append(
+        {"id": "thing", "trash": ".mpcpm/trash/20260101-000000-thing-old",
+         "path": "autorun/mods/Thing-0.9", "files": 1, "bytes": 5, "at": 1.5,
+         "version": "0.9"})
+    card.save_state(state)
+
+    # An id names both rows, so the answer is which of the two, not a guess.
+    with pytest.raises(install.InstallError) as clash:
+        install.delete_trashed(card, "thing")
+    assert "more than one" in str(clash.value)
+    assert (card.root / removal).is_dir() and old.is_dir()
+
+    out = install.delete_trashed(card, ".mpcpm/trash/20260101-000000-thing-old")
+    assert out["kind"] == "superseded" and out["bytes"] == 5
+    assert not old.parent.exists()
+    # The removal it sat beside is untouched, and the package no longer lists an
+    # old folder, because there is nothing left to list.
+    assert (card.root / removal).is_dir()
+    assert [r["kind"] for r in install.trashed(card)] == ["removed"]
+    assert card.state().get("retired") == []
+
+
+def test_deleting_a_removal_keeps_the_record_that_it_was_removed(tmp_path, card):
+    """Clearing what is in the trash is not a way to make a package installable."""
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    trash_rel = card.removed["thing"]["trash"]
+
+    out = install.delete_trashed(card, trash_rel)
+    assert out["deleted"] == "thing" and out["bytes"] == 10
+    assert not (card.root / trash_rel).exists()
+    assert card.removed["thing"]["trash"] is None
+    assert install.trashed(card) == []
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "1.0"}))
+    assert row.state == resolve.REMOVED
+
+
+def test_deleting_something_that_is_not_in_the_trash_is_refused(tmp_path, card):
+    with pytest.raises(install.InstallError) as nothing:
+        install.delete_trashed(card, ".mpcpm/trash/nothing-here")
+    assert "nothing in the trash" in str(nothing.value)
+    # The key is a row, not a path: a folder of the card's own is refused, never
+    # handed to rmtree.
+    with pytest.raises(install.InstallError):
+        install.delete_trashed(card, "autorun")
+
+
+def test_empty_trash_takes_one_folder_from_the_terminal(tmp_path, card, capsys):
+    """The terminal names one row the way `mpcpm trash` prints it."""
+    from mpcpm import cli
+
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    trash_rel = card.removed["thing"]["trash"]
+
+    # Bare, or a key that names nothing: nothing is removed either way.
+    assert cli.main(["empty-trash", "--card", str(card.root)]) == 2
+    assert cli.main(["empty-trash", ".mpcpm/trash/nope", "--card", str(card.root)]) == 2
+    assert (card.root / trash_rel).is_dir()
+
+    assert cli.main(["empty-trash", trash_rel, "--card", str(card.root)]) == 0
+    assert "deleted thing" in capsys.readouterr().out
+    assert not (card.root / trash_rel).exists()
+    assert install.trashed(card) == []
+
+
 def test_removed_package_reports_as_removed_not_new(tmp_path, card):
     recipe = write_recipe(tmp_path)
     state = card.state()
@@ -1502,7 +1584,8 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         assert all("repo_url" in r and "homepage" in r for r in state["rows"])
         assert any(r["repo_url"] for r in state["rows"])
 
-        # Emptying the trash stays a deliberate CLI act: no page endpoint for it.
+        # Clearing the trash stays a deliberate CLI act: one named row can go from the
+        # page, a list or a wildcard cannot.
         import urllib.error
 
         req = urllib.request.Request(base + "/api/empty-trash", method="POST",
@@ -1512,6 +1595,14 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
             raise AssertionError("empty-trash must not be reachable from the page")
         except urllib.error.HTTPError as exc:
             assert exc.code == 404
+        # The per-row delete exists, and refuses a call that names nothing.
+        req = urllib.request.Request(base + "/api/trash-delete", method="POST",
+                                     data=b"{}", headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=10)
+            raise AssertionError("a trash delete must name the row it deletes")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 400
         # Non-card software is listed but marked as not installed here.
         assert any(r["target"] != "card" for r in state["catalogue"])
         assert all(r["target"] in ("card", "desktop", "browser", "docs", "other")
@@ -1574,6 +1665,55 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
 
 
 
+def test_the_page_deletes_one_trash_row_and_never_the_whole_trash(tmp_path, card, monkeypatch):
+    """The button works over HTTP, and it only ever removes the row it was given."""
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from mpcpm import resolve as resolve_module
+    from mpcpm import server as server_module
+    from mpcpm import stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    monkeypatch.setattr(resolve_module, "watch_token",
+                        lambda url, pattern=None, ttl=None: ("tok", "v1"))
+
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    registry = Registry.load(tmp_path)
+
+    app = server_module.App(registry, card, github=FakeGitHub({}))
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.make_handler(app))
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def post(path, body):
+        req = urllib.request.Request(base + path, method="POST",
+                                     data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        return json.loads(urllib.request.urlopen(req, timeout=10).read())
+
+    try:
+        entries = json.load(urllib.request.urlopen(
+            base + "/api/state", timeout=10))["trash"]["entries"]
+        # The page sends this back, so it has to be on the row.
+        assert len(entries) == 1 and entries[0]["trash"].startswith(".mpcpm/trash/")
+
+        out = post("/api/trash-delete", {"trash": entries[0]["trash"]})
+        assert out["ok"] and out["deleted"] == "thing"
+        after = json.load(urllib.request.urlopen(base + "/api/state", timeout=10))["trash"]
+        assert after["items"] == 0 and after["bytes"] == 0 and after["entries"] == []
+        assert card.removed["thing"]["trash"] is None
+
+        # A key that names nothing is answered, not raised at the page.
+        missed = post("/api/trash-delete", {"trash": ".mpcpm/trash/nope"})
+        assert missed["ok"] is False and "nothing in the trash" in missed["errors"][0]
+    finally:
+        httpd.shutdown()
 
 
 # --------------------------------------------------------------- parking

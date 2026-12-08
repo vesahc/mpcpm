@@ -824,7 +824,8 @@ def cmd_trash(args) -> int:
         print(c(f"  {item['trash']}", DIM))
     total = sum(i["bytes"] for i in items)
     print(c(f"\n  {len(items)} in trash, {total / 1e6:.1f} MB - 'mpcpm restore <id>' to "
-            f"put one back, 'mpcpm empty-trash --all' to delete for good", DIM))
+            f"put one back, 'mpcpm empty-trash <folder>' to delete one, '--all' to "
+            f"clear it", DIM))
     return 0
 
 
@@ -842,8 +843,15 @@ def cmd_restore(args) -> int:
 
 def cmd_empty_trash(args) -> int:
     card = pick_card(args)
+    if getattr(args, "key", None):
+        # One row, named. It is the button on a trash row; --all is still the only
+        # way to clear the whole thing, so nothing here takes a list.
+        result = install.delete_trashed(card, args.key)
+        print(f"  deleted {result['deleted']} from {result['trash']} - "
+              f"freed {result['bytes'] / 1e6:.1f} MB")
+        return 0
     if not args.all and args.older_than is None:
-        print("  say which: --all, or --older-than DAYS")
+        print("  say which: --all, --older-than DAYS, or one folder 'mpcpm trash' lists")
         return 2
     result = install.empty_trash(card, args.older_than, args.all)
     if result["purged"]:
@@ -1408,6 +1416,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_restore)
 
     s = sub.add_parser("empty-trash", help="delete what is in the trash")
+    s.add_argument("key", nargs="?",
+                   help="one folder 'mpcpm trash' lists, to delete on its own")
     s.add_argument("--all", action="store_true")
     s.add_argument("--older-than", type=float, metavar="DAYS")
     s.set_defaults(func=cmd_empty_trash)
