@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import shutil
 import time
+
+
 import zipfile
 
 import yaml
@@ -2742,3 +2744,61 @@ def test_a_stale_version_is_marked_in_the_cli(tmp_path, card, capsys):
     row = resolve.evaluate(recipe, card, CachedGitHub(), cached_only=True)
     cli.render([row], card, Registry.load(tmp_path))
     assert "release read 3 days ago" in capsys.readouterr().out
+# --------------------------------------------- the recipes the wheel ships with
+def test_a_installed_copy_seeds_its_recipes_once(tmp_path, monkeypatch):
+    """The wheel carries the recipes; a first run copies them somewhere writable."""
+    from mpcpm import registry as reg
+
+    shipped = tmp_path / "share" / "mpcpm" / "registry"
+    (shipped / "compat").mkdir(parents=True)
+    (shipped / "thing.yaml").write_text("id: thing\n")
+    (shipped / "compat" / "compat.yaml").write_text("readers: []\n")
+    home = tmp_path / "home"
+
+    monkeypatch.setattr(reg, "checkout_registry_dir", lambda: None)
+    monkeypatch.setattr(reg, "shipped_registry_dir", lambda: shipped)
+    monkeypatch.setattr(reg.Path, "home", staticmethod(lambda: home))
+
+    target = reg.default_registry_dir()
+    assert target == home / ".config" / "mpcpm" / "registry"
+    assert (target / "thing.yaml").read_text() == "id: thing\n"
+    assert (target / "compat" / "compat.yaml").is_file()
+
+    # Second run: the user's directory is authoritative and is never rewritten,
+    # because `import` and hand-written recipes live there too.
+    (target / "thing.yaml").write_text("id: thing\nedited: true\n")
+    assert reg.default_registry_dir() == target
+    assert "edited" in (target / "thing.yaml").read_text()
+
+
+def test_with_no_checkout_and_no_shipped_copy_nothing_is_created(tmp_path, monkeypatch):
+    from mpcpm import registry as reg
+
+    monkeypatch.setattr(reg, "checkout_registry_dir", lambda: None)
+    monkeypatch.setattr(reg, "shipped_registry_dir", lambda: None)
+    monkeypatch.setattr(reg.Path, "home", staticmethod(lambda: tmp_path))
+    assert reg.default_registry_dir() == tmp_path / ".config" / "mpcpm" / "registry"
+
+
+def test_the_seeded_copy_is_the_verified_set_and_no_drafts(tmp_path):
+    """What a fresh install gets: the verified recipes, not a generated draft tree."""
+    from mpcpm import registry as reg
+
+    checkout = reg.checkout_registry_dir()
+    assert checkout is not None, "this test reads the checkout's registry"
+    # What the wheel actually carries: the committed recipes and the compat
+    # tables, never the generated drafts directories.
+    source = tmp_path / "shipped"
+    source.mkdir()
+    for path in checkout.glob("*.yaml"):
+        shutil.copy2(path, source / path.name)
+    shutil.copytree(checkout / "compat", source / "compat")
+    target = tmp_path / "registry"
+
+    assert reg.seed_registry(source, target) is True
+    seeded = Registry.load(target)
+    assert len([r for r in seeded if r.verified]) == 13
+    assert not [r for r in seeded if not r.verified]
+    assert not (target / "drafts").exists()
+    # Never overwrites: the second call is a no-op.
+    assert reg.seed_registry(source, target) is False

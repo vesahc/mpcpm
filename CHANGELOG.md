@@ -48,6 +48,29 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   read as current. Every release lookup now records the time it was read, the rows
   carry it, and the page says `release read 3 h ago` on hover and prints the age in
   the row once the reading is a day old. `check` says the same in the row's note.
+- **A package can ship a build per firmware line.** `variants:` names the build that
+  belongs to each stock line, with an optional `release:` pin for packages that
+  publish a whole release per line. MINIMOD uses it to pick `-1.3-standard` or
+  `-1.4-standard` out of one release by the card's line; MPC 600 S uses it to pin
+  `v1.6D` for 1.3 cards and the newest release for 1.4 ones. A 1.3 card is now
+  compared against its own build instead of being told the newest release is a 1.4
+  build it cannot run, and a line with no build is refused with the lines that do
+  exist named in the reason. Recipes without the block behave exactly as before.
+  The `tested:` entry for MPC 600 S 1.6D on 1.3.0.12 comes from the card, not from
+  the release order.
+
+### Fixed
+
+- **The wheel ships its recipes.** Every release up to 0.4.3 installed with no
+  recipes at all: `pyproject.toml` pointed package data at `../registry/*.yaml`,
+  which setuptools drops for pointing outside the package, so a fresh machine got
+  zero packages and `mpcpm import` only ever added drafts. The verified recipes and
+  the compat tables now ship as data files under `share/mpcpm/`, and the first run
+  of an installed copy seeds them into `~/.config/mpcpm/registry`, which stays the
+  writable registry `import` uses. A checkout is unchanged: it reads `registry/` in
+  the tree. CI now builds the wheel, checks the recipes are inside it, installs it
+  into a venv with an empty `HOME` and asserts `mpcpm recipes` answers with the
+  verified set.
 
 ## [0.4.3] - 2026-12-08
 

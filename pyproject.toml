@@ -27,5 +27,15 @@ dev = ["pytest>=8"]
 packages = ["mpcpm", "mpcpm.ui"]
 
 [tool.setuptools.package-data]
-mpcpm = ["../registry/*.yaml", "ui/*.html"]
+mpcpm = ["ui/*.html"]
 "mpcpm.ui" = ["*.html"]
+
+# The verified recipes travel with the wheel. They live outside the package (in
+# `registry/`, which is also what a checkout reads), and setuptools drops a
+# package-data path that points outside the package, so the old
+# `../registry/*.yaml` entry shipped nothing. Data files under `share/` do
+# install, and the registry loader seeds them into the user's registry directory
+# on a first run.
+[tool.setuptools.data-files]
+"share/mpcpm/registry" = ["registry/*.yaml", "registry/layouts.json"]
+"share/mpcpm/registry/compat" = ["registry/compat/*"]
