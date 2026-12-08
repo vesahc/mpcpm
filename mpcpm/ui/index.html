@@ -1220,7 +1220,7 @@ function renderTrash(box) {
     del.title = superseded
       ? "Delete the old folder and the files in it, for good"
       : "Delete its files from the trash, for good. Restore will not be possible after this";
-    del.onclick = () => deleteTrashOne(t);
+    del.onclick = () => deleteTrashOne(t, del);
     act.append(del);
 
     row.append(left, el("div", "ver"), el("div"), act);
@@ -1234,7 +1234,7 @@ function fmtDate(epoch) {
   return d.toISOString().slice(0, 10);
 }
 
-async function deleteTrashOne(t) {
+async function deleteTrashOne(t, btn) {
   const what = t.kind === "superseded"
     ? `the old copy of ${t.name}`
     : t.name;
@@ -1243,6 +1243,11 @@ async function deleteTrashOne(t) {
     `${size(t.bytes)} leaves the card and cannot be restored. ` +
     `The rest of the trash stays as it is.`);
   if (!ok) return;
+  // Deleting a folder off a card takes real time, and a click with no movement reads
+  // as a dead button. The label is also how a stalled request shows itself.
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Deleting…";
   try {
     const res = await fetch("/api/trash-delete", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -1252,7 +1257,13 @@ async function deleteTrashOne(t) {
     if (data.ok) log(`deleted ${what} - ${size(data.bytes)} freed`);
     else log("✗ " + ((data.errors || ["could not delete it"]).join("; ")), true);
   } catch (e) {
-    log("✗ " + e, true);
+    // A thrown fetch means no answer at all, which is a dead server rather than a
+    // refusal, and the one case the page used to report as a bare TypeError.
+    log(`✗ the delete never reached the server (${(e && e.message) || e}). ` +
+        `Nothing was deleted; check the terminal running mpcpm serve`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
   }
   await refresh();
 }
@@ -1657,7 +1668,8 @@ async function refresh(retry = true) {
     res = await fetch("/api/state");
   } catch (e) {
     if (retry) { setTimeout(() => refresh(false), 1200); return; }
-    log("✗ could not read state: " + e, true);
+    log("✗ could not read state (" + e + "). If 'mpcpm serve' is still running, " +
+        "reload the page; if it is not, start it again", true);
     return;
   }
   state = await res.json();
