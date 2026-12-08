@@ -22,6 +22,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, wait
 
 from . import catalog, install, park, recognise, resolve, stock
+from . import __version__
 from .card import Card
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
@@ -222,6 +223,9 @@ class App:
             "park": park_info,
             "build": {
                 "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started_at)),
+                # Which mpcpm this page is being served by. The page draws it in the
+                # header, because a checkout and a wheel look identical otherwise.
+                "version": __version__,
                 # Python and the page change under a running server constantly
                 # while this is being built; saying so beats "nothing happens".
                 "restart_needed": UI_PATH.exists()

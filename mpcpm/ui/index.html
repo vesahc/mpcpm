@@ -26,6 +26,13 @@
   #checks { display: contents; }
   #checks[hidden] { display: none; }
 
+  /* Who is serving the page, and which build. A checkout and a wheel look identical
+     otherwise, and a bug report needs the version more than it needs a logo. */
+  .brand { display:inline-flex; align-items:baseline; gap:6px; font-size:11px;
+           text-transform:uppercase; letter-spacing:.07em; color:var(--dim); }
+  .brand a { color:var(--fg); font-weight:700; text-decoration:none; }
+  .brand a:hover { color:var(--accent); }
+  .brand b { font-weight:400; letter-spacing:0; text-transform:none; opacity:.8; }
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
   h1 { font-size:17px; margin:0; letter-spacing:-0.01em; }
   .sub { color:var(--dim); font-size:12.5px; }
@@ -176,6 +183,9 @@
 <body>
 <div class="wrap">
   <header>
+    <span class="brand" title="mpcpm, the MPC Sample package manager">
+      <a id="brandlink" href="https://github.com/vesahc/mpcpm" target="_blank" rel="noreferrer">mpcpm</a><b id="appver"></b>
+    </span>
     <h1 id="cardname">card</h1>
     <span class="sub" id="cardpath"></span>
     <span class="spacer"></span>
@@ -1340,6 +1350,11 @@ function render() {
   }
   document.getElementById("cardname").textContent = s.card.name;
   document.getElementById("cardpath").textContent = s.card.path;
+  const ver = document.getElementById("appver");
+  // Written once per value: the poll runs every few seconds and this is static.
+  if (s.build && s.build.version && ver.textContent !== "v" + s.build.version) {
+    ver.textContent = "v" + s.build.version;
+  }
   document.getElementById("launcher").textContent = s.card.launcher || "none";
 
   const sel = document.getElementById("fwselect");
@@ -1375,17 +1390,25 @@ function render() {
   st.textContent = "";
   st.title = "";
   if (s.stock && s.stock.version) {
-    // Akai publishes a line ("1.4.0"), not point builds, so it is named the same way
-    // the selector names it and the card's own 1.4.0.8 is stated next to it - once,
-    // not explained twice per load.
+    // Akai names a line ("1.4.0") and publishes no point builds, so say both: the
+    // line it publishes, the build this card reports, and how the two relate. This
+    // is the one place a reader learns that "1.4.0.8" was never an Akai release
+    // name, so it stays spelled out instead of collapsed into the selector's label.
     const line = seriesOf(s.stock.version);
-    st.append("Akai's newest line ", el("b", "", line));
+    st.append("Akai publishes ", el("b", "", s.stock.version),
+              " for the MPC Sample, which is the ", el("b", "", line),
+              " line; Akai names the line, not the point builds inside it.");
     if (s.card.firmware) {
-      st.append(" · your card ", el("b", "", s.card.firmware),
-                " · " + (s.stock.relation || ""));
-      if (seriesOf(s.card.firmware) !== line) {
-        st.title = `Akai publishes the line ${line}, not point builds - `
-          + `a ${s.card.firmware} card sits inside it.`;
+      const rel = s.stock.relation || "";
+      const tail = rel === "current" ? ", which is current within that line."
+        : rel === "newer available" ? ", which is behind Akai's newest line."
+        : rel === "card is newer than the published list"
+          ? ", which is newer than anything Akai has published."
+          : ".";
+      st.append(" Your card reports ", el("b", "", s.card.firmware), tail);
+      if (rel !== "current") {
+        st.title = `Akai publishes the line ${line}; a card is compared with it by line, `
+          + `not by point build.`;
       }
     }
   } else if (s.stock && s.stock.pending) {
