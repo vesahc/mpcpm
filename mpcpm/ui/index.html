@@ -95,6 +95,7 @@
   .row.blocked { opacity:.55; }
   /* The install in progress, on the row it is happening to. */
   .meta.working { color: var(--accent); }
+  .meta.done { color: var(--ok); font-size:11.5px; margin-top:2px; }
   .name { font-weight:600; }
   .name a { color: inherit; text-decoration: none; }
   .name a:hover { text-decoration: underline; }
@@ -321,6 +322,9 @@ let loggedBuild = false;   // the build paragraph is worth printing once, not pe
 // Why an install failed, per package id. Kept out of `state` so the row keeps
 // saying it after the poll that produced it has been replaced by a fresh read.
 const lastError = {};
+// What the last job did to this row. The bottom log is a transcript, and a row that
+// goes back to looking idle after an install reads as "nothing happened".
+const lastDone = {};
 const picked = new Set();   // provisioning mode: what is ticked
 let shownRows = [];         // what is actually on screen, after filters and the limit
 // How many times a cold page has asked again, so a host that never answers does
@@ -1422,6 +1426,9 @@ function render() {
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
     }
+    if (lastDone[r.id] && !lastError[r.id]) {
+      left.append(el("div", "meta done", "✓ " + lastDone[r.id]));
+    }
     // Hardware evidence for the firmware this card is on - who saw it, where they
     // said so. A report is not our verification, so it stays quieter than the row
     // and names its source.
@@ -1447,6 +1454,11 @@ function render() {
     const ver = el("div", "ver");
     if (r.state === "update" && r.installed && r.latest) {
       ver.append(r.installed + " → ", el("b", "", r.latest));
+    } else if (r.not_compatible && r.installed && r.latest) {
+      // There is an update; this card cannot take it. Saying only "1.6D" reads as
+      // "nothing newer exists".
+      ver.append(r.installed + " → ", el("b", "", r.latest));
+      ver.title = `${r.latest} needs ${(r.firmware || []).join(", ") || "another firmware"}`;
     } else if (r.state === "new") {
       ver.append(el("b", "", r.latest || ""));
     } else {
@@ -1467,7 +1479,7 @@ function render() {
 
     const act = el("div", "act");
     if (r.parkable) {
-      const b = el("button", "ghost", "Hide in menu");
+      const b = el("button", "ghost", "Park");
       b.title = "Renames its folder with a leading _ so SampleBoot skips it. "
               + "Nothing is deleted, and Unpark puts the name back";
       b.onclick = () => parkOne(r.id, r.name);
@@ -1495,11 +1507,18 @@ function render() {
       b.onclick = () => remove(r.id, r.name);
       act.append(b);
     }
+    // Park and Forget are different objects: the boot menu, and mpcpm's record. When
+    // both are on one row, say which is which beneath it.
+    if (r.parkable && r.adopted) {
+      left.append(el("div", "meta why",
+        "Park hides it from SampleBoot's menu (nothing deleted) · " +
+        "Forget stops tracking it (files stay)"));
+    }
     // An adopted package was not put there by this tool, so "Remove" would be
     // claiming files we never wrote. Forget is the honest way out, and it takes
     // nothing with it.
     if (r.adopted && r.state !== "found") {
-      const b = el("button", "ghost", "Stop tracking");
+      const b = el("button", "ghost", "Forget");
       b.title = "Drops mpcpm's record of it and leaves every file where it is. "
               + "It becomes a found package again, and can be adopted again";
       b.onclick = () => forgetOne(r.id, r.name);
@@ -1646,8 +1665,16 @@ async function sync(ids, dryRun) {
       }
       if (!j.running) {
         (j.results || []).forEach(r => {
-          if (!r.ok) lastError[r.id] = r.message || "failed";
-          else delete lastError[r.id];
+          if (!r.ok) {
+            lastError[r.id] = r.message || "failed";
+            delete lastDone[r.id];
+          } else {
+            delete lastError[r.id];
+            lastDone[r.id] = dryRun
+              ? `would install ${r.version || ""}`
+              : `${r.version || "installed"} - ${r.files || 0} files` +
+                (r.retired ? ` · old folder to the trash` : "");
+          }
           if (r.ok) {
             log(`${dryRun ? "would install" : "installed"} ${r.name || r.id} ` +
                 `${r.version || ""} - ${r.files || 0} files` +
