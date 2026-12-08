@@ -650,14 +650,33 @@ function fwLabel(list) {
   return (near.length ? claims : [...new Set(claims.map(seriesOf))]).join(", ");
 }
 
+// Build order inside a line, for the one comparison the gate makes: is the card's
+// build newer than the one the author tested.
+function buildNum(v) {
+  const m = String(v || "").match(/\d+(\.\d+)*/);
+  return m ? m[0].split(".").map(Number) : [];
+}
+function buildCmp(a, b) {
+  const x = buildNum(a), y = buildNum(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
 function fitsFirmware(r) {
   const fw = state.card && state.card.firmware;
   const claims = r.firmware || [];
   if (!fw || !claims.length) return true;
-  // A series is only recorded when nothing states which build it is; then the line
-  // is all there is to compare against. A point build is compared point by point.
-  return claims.includes(fw)
-      || (isSeries(fw) && claims.some(v => seriesOf(v) === fw));
+  if (claims.includes(fw)) return true;
+  // A line is one API: a card newer than the build an author tested is covered, and
+  // a card older than every claim in that line is not - nothing says that build
+  // works. A card that records only a line has no build to order, so the line is
+  // all there is to compare.
+  if (isSeries(fw)) return claims.some(v => seriesOf(v) === fw);
+  const line = seriesOf(fw);
+  return claims.some(v => seriesOf(v) === line && buildCmp(fw, v) >= 0);
 }
 
 // Verified, built for this card's firmware, and not already on it: the rows that

@@ -278,11 +278,26 @@ def test_the_gate_answers_for_a_stock_line_and_stays_strict_about_point_builds(t
     assert recipe.check_firmware("1.3.x", "0.1.5")[0] is True
     assert recipe.check_firmware("1.3.x", "0.1.1")[0] is False
     assert recipe.requirement_for("1.3.x").version == "1.3.0.12"
-    # A point build is answered by its own entry and nothing else: 1.3.0.9 was
-    # never tested, and a line is not a licence to assume it runs.
-    assert recipe.check_firmware("1.3.0.9")[0] is False
+    # A card older than every build the recipe states is not covered: nothing says
+    # an older build of the line runs it, and the refusal says which direction.
+    ok, why = recipe.check_firmware("1.3.0.9")
+    assert ok is False and "and newer on the 1.3.x line" in why and "1.3.0.9" in why
     ok, why = recipe.check_firmware("2.1.x")
     assert ok is False and "built for 1.3.0.12" in why and "2.1.x" in why
+
+
+def test_a_card_newer_than_the_tested_build_is_covered_by_its_line(tmp_path):
+    """Akai ships patches inside a line and the API does not move, so a card ahead of
+    the build an author tested is covered; only being behind is a refusal."""
+    recipe = write_recipe(tmp_path, firmware='"1.4.0.8"')
+    assert recipe.check_firmware("1.4.0.9")[0] is True
+    assert recipe.check_firmware("1.4.1")[0] is True
+    # One line up is a different question and still refused.
+    assert recipe.check_firmware("1.5.0.1")[0] is False
+
+    ahead = write_recipe(tmp_path, id="ahead", firmware='"1.4.0.9"')
+    ok, why = ahead.check_firmware("1.4.0.8")
+    assert ok is False and "and newer" in why
 
 
 def test_the_gate_picks_the_newest_stated_build_of_a_line(tmp_path):

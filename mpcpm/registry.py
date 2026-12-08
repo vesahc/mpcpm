@@ -226,13 +226,20 @@ class Recipe:
     # ---- firmware gate ------------------------------------------------
     def requirement_for(self, firmware: str) -> FirmwareReq | None:
         exact = next((r for r in self.firmware if r.version == firmware), None)
-        if exact is not None or not is_series(firmware):
-            # A point build is answered by its own entry and nothing else: a card on
-            # 1.3.0.9 is not a card on 1.3.0.12, and guessing otherwise would widen
-            # a claim the recipe never made.
+        if exact is not None:
             return exact
-        same = [r for r in self.firmware if series_of(r.version) == firmware]
-        return max(same, key=lambda r: version_key(r.version)) if same else None
+        if is_series(firmware):
+            same = [r for r in self.firmware if series_of(r.version) == firmware]
+            return max(same, key=lambda r: version_key(r.version)) if same else None
+        # A point build is answered by its own line: MP Selector's API does not move
+        # inside one, Akai ships patches, and a card newer than the build an author
+        # tested is the normal case rather than a risk. What is not covered is the
+        # other direction - a card older than every build the recipe states - because
+        # that is the one nobody tried.
+        line = series_of(firmware)
+        same = [r for r in self.firmware if series_of(r.version) == line]
+        covered = [r for r in same if version_key(r.version) <= version_key(firmware)]
+        return max(covered, key=lambda r: version_key(r.version)) if covered else None
 
     def check_firmware(self, firmware: str | None,
                        release_version: str | None = None,
@@ -253,6 +260,14 @@ class Recipe:
                 # version we dislike, and "built for nothing" read like a bug.
                 return False, f"no stock firmware stated for this release; {where}"
             allowed = ", ".join(str(r) for r in self.firmware)
+            same_line = sorted((r for r in self.firmware
+                                if series_of(r.version) == series_of(firmware)),
+                               key=lambda r: version_key(r.version))
+            if same_line:
+                # The only refusal left inside a line: the card is older than every
+                # build the recipe states, so nothing says the older one works.
+                return False, (f"built for {same_line[0]} and newer on the "
+                               f"{series_of(firmware)} line; {where}")
             return False, f"built for {allowed}; {where}"
         if req.min_release and release_version and compare_versions(
                 release_version, req.min_release) < 0:

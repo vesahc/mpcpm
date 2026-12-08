@@ -87,11 +87,12 @@ conflict.
 
 A recipe states **point builds** (`1.3.0.12`, `1.4.0.8`), because that is what an
 author tested against. The page and the selector talk about **lines** (`1.3.x`,
-`1.4.x`) because MP Selector's API only changes between them. The gate accepts a
-line where a firmware is asked for (`check --firmware 1.3.x`, the selector), and it
-answers with the newest build the recipe states inside that line - but a line never
-covers a build the recipe does not name, so a card on an untested `1.4.0.7` is
-refused rather than assumed.
+`1.4.x`) because MP Selector's API only changes between them, and the gate answers
+with the line: a card **newer** than the build a recipe states is covered (Akai
+ships patches inside a line and the API does not move), while a card **older** than
+every build a recipe states is refused with `built for 1.4.0.9 and newer on the
+1.4.x line`. Stating a build in a recipe is still a claim about that build, not
+about the line: the line is how the gate reads it, not something the recipe says.
 
 Three more fields answer "will this even run here":
 
