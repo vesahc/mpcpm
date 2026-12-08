@@ -338,8 +338,8 @@ class App:
             return None
         count = sum(1 for _ in self.registry)
         return (f"{count} hand-verified packages are here. Run `mpcpm import` to add "
-                f"the community catalogue (about 130 more, unverified, install steps "
-                f"still missing).")
+                f"the community catalogue from samplemods.com (about 130 more, "
+                f"unverified, install steps still missing).")
 
     def _inventoried(self) -> dict:
         """`registry/layouts.json` - shapes checked in CI, not in this file.
