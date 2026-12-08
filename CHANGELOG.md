@@ -7,6 +7,14 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ## [Unreleased]
 
+### Changed
+
+- **The Catalogue stops explaining itself above the list.** The paragraph under the tabs
+  glossed every label the page now carries in place (where a thing runs, what `stock app`
+  means, how `newest release` is decided), and it was read once and skipped after. The
+  legend is hidden when it has nothing to say, and the search line stays because it changes
+  what the list means.
+
 ### Added
 
 - **The page can point at another card.** A `change` button next to the card's path opens a
