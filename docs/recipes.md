@@ -4,7 +4,10 @@ How a recipe is written, what `mpcpm classify` can name, and what a report is wo
 The README covers using the tool; this is the reference for its data.
 
 The catalogue knows the repo, the firmware matrix, what each item runs inside, and
-whether it is free, for every MPC Sample project it lists. It does not know what an
+whether it is free, for every MPC Sample project it lists. That data comes from
+[Sample Mods](https://samplemods.com/) and is licensed
+[CC BY 4.0](https://samplemods.com/license); every imported draft records it in its
+`catalog:` field. It does not know what an
 archive looks like inside, which is why imported entries land as drafts and why
 `mpcpm recipes --drafts` is the work queue.
 

@@ -269,6 +269,11 @@ Thirteen recipes are verified by hand and committed. The rest is generated:
 adds the runmpc listing, writing about 130 drafts into gitignored directories, so a
 fresh clone has thirteen packages rather than a catalogue, and the page says so.
 
+That catalogue data belongs to [Sample Mods](https://samplemods.com/), is licensed
+[CC BY 4.0](https://samplemods.com/license), and every draft carries its source in a
+`catalog:` field. The tool itself is [listed there](https://samplemods.com/tool/mpcpm/),
+which is a nice mirror: the catalogue it reads lists it.
+
 Drafts are listed for reference and cannot be installed until someone inspects a
 release and writes the steps:
 
@@ -451,6 +456,11 @@ That covers this code only. The launchers, OSes and plugins the recipes point at
 are other people's work under their own terms: mpcpm references their releases and
 checks published hashes, it does not bundle or relicense them. Installing something
 through it is a download from the author's own page, on the author's terms.
+
+The imported catalogue is [Sample Mods](https://samplemods.com/) data, CC BY 4.0.
+It is cloned at runtime into a gitignored directory and never bundled in a release,
+but the drafts it produces are derived from it, and the credit stays where the data
+came from.
 
 Not affiliated with, or endorsed by, Akai Professional or inMusic Brands. MPC and
 Akai are trademarks of their respective owners; the name describes what this tool

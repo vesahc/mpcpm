@@ -674,6 +674,8 @@ def cmd_import(args) -> int:
         )
     print(f"  catalogue {result['source']} - {result['total']} entries "
           f"({result['with_repo']} with a GitHub repo)")
+    print(c("  that data is Sample Mods', licensed CC BY 4.0 - credit samplemods.com",
+            DIM))
     print(f"  {len(result['written'])} draft(s) written to {result['out']}")
     if result.get("skipped_local"):
         shown = ", ".join(result["skipped_local"][:4])
