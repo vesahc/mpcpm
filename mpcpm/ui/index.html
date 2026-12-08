@@ -136,7 +136,8 @@
           padding:3px 8px; border-radius:999px; border:1px solid var(--line);
           /* Two short lines beat one that overflows: "needs 1.4.0.8" is the longest
              a pill gets, and the column is 104px. */
-          white-space:normal; line-height:1.25; text-align:left; }
+          white-space:normal; line-height:1.25; text-align:right;
+          justify-self:end; max-width:104px; }
   .pill i { width:6px; height:6px; border-radius:50%; background:currentColor; }
   .p-ok { color:var(--ok); } .p-up { color:var(--warn); } .p-new { color:var(--accent); }
   .p-blk { color:var(--dim); } .p-err { color:var(--err); }
