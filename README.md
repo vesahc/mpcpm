@@ -85,8 +85,9 @@ The **Card** tab is this card and nothing else: three subcategories, in order.
    no Reinstall at all where the claim it needs is taken (the boot slot, the card
    root), because a button that cannot work is worse than no button.
 3. **Parked** and **Trash** are listed underneath: parked builds keep tracking
-   their release, and trash rows carry Restore. Emptying the trash stays on the
-   command line, because it is the only irreversible step.
+   their release, and trash rows carry Restore, plus a Delete that removes that one
+   row for good. Clearing the whole trash stays on the command line, because that is
+   the only bulk irreversible step.
 
 Nothing installable is listed here, and asking what could be added is the
 Catalogue's job, where `installable` answers it in one tick. A card with nothing on
@@ -143,7 +144,8 @@ mpcpm adopt sampqol,melodee                                    # record what a m
 mpcpm forget sampqol                                           # drop that record, leave the files
 mpcpm trash                                                    # what is sitting in the trash
 mpcpm restore mpctracker                                       # put it back
-mpcpm empty-trash --older-than 30                              # or --all, to delete for good
+mpcpm empty-trash .mpcpm/trash/20261208-101500-thing           # delete one row for good
+mpcpm empty-trash --older-than 30                              # or --all, to clear it
 mpcpm park --for 1.3.0.12                                      # hide systems that firmware cannot run
 mpcpm unpark                                                   # put them back on the menu
 mpcpm lock                                                     # mpcpm.lock.json
@@ -165,8 +167,8 @@ Nothing is deleted. Replaced files are copied to
 
 **Removing is reversible, and it needs a record.** `remove` moves the package's
 files into a dated trash folder and keeps the record that puts them back, so
-`restore <id>` is the undo and `empty-trash --older-than 30` is the only permanent
-step. A record can go out of date: GRIDZILLA's 1.4 build keeps writing inside
+`restore <id>` is the undo, `empty-trash <folder>` deletes one row for good, and
+`empty-trash --all` is the only bulk permanent step. A record can go out of date: GRIDZILLA's 1.4 build keeps writing inside
 `WaveGrid/` after the install, and a launcher installed later takes the `autorun.sh`
 that record still names. So `remove` takes the recorded files plus a recipe's
 `uninstall: paths:`, refuses any file another installed package lists, and prints
@@ -369,7 +371,7 @@ collide.
 python -m pytest tests -q
 ```
 
-125 tests, no network: archive layout parsing (including archives with no directory
+130 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,
