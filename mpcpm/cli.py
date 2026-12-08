@@ -681,6 +681,9 @@ def cmd_import(args) -> int:
         print(c(f"  {len(result['skipped_local'])} kept because they carry local work "
                 f"(install steps, a classified layout or a proposal): {shown}{more}", YELLOW))
         print(c("  re-import never overwrites them; delete the draft file to reset it", DIM))
+    if result.get("skipped_self"):
+        print(c(f"  {len(result['skipped_self'])} skipped because it is this tool: "
+                f"{', '.join(result['skipped_self'])}", DIM))
     if result["skipped_existing"]:
         print(c(f"  {len(result['skipped_existing'])} already have a recipe "
                 f"(kept; --force overwrites)", DIM))

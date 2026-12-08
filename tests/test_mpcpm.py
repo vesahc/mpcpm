@@ -306,6 +306,24 @@ def test_the_gate_refuses_only_another_family(tmp_path):
     assert recipe.check_firmware("1.5.0.1")[0] is False
 
 
+def test_the_import_does_not_list_this_tool_itself(tmp_path):
+    """samplemods lists mpcpm; importing it as a draft package is noise, not a recipe."""
+    from mpcpm import catalog
+
+    entries = [
+        catalog.Entry(id="mpcpm", name="mpcpm", kind="tool", repo="vesahc/mpcpm",
+                      runs_on=["desktop"], price="free"),
+        catalog.Entry(id="some-tool", name="Some Tool", kind="tool", repo="someone/else",
+                      runs_on=["desktop"], price="free"),
+    ]
+    result = catalog.write_drafts(entries, tmp_path, existing_ids=set(),
+                                  existing_repos=set())
+    assert result["skipped_self"] == ["mpcpm"]
+    assert result["written"] == ["some-tool"], "the other entry still lands"
+    assert not (tmp_path / "mpcpm.yaml").exists()
+    assert (tmp_path / "some-tool.yaml").is_file()
+
+
 def test_the_gate_picks_the_newest_stated_build_of_a_line(tmp_path):
     recipe = write_recipe(tmp_path, firmware='{version: "1.3.0.12", min: "0.2"}, '
                                           '"1.3.0.13"')
