@@ -21,7 +21,11 @@ mpcpm = "mpcpm.cli:main"
 dev = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["mpcpm"]
+# mpcpm.ui holds no Python, but it is the package's only asset: naming it here is
+# what keeps `index.html` in the wheel and stops setuptools warning that it found
+# an importable package it was told nothing about.
+packages = ["mpcpm", "mpcpm.ui"]
 
 [tool.setuptools.package-data]
 mpcpm = ["../registry/*.yaml", "ui/*.html"]
+"mpcpm.ui" = ["*.html"]
