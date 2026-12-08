@@ -516,6 +516,35 @@ def test_a_page_load_never_waits_on_the_network(tmp_path, monkeypatch):
     assert state["stock"] == {"pending": True}
 
 
+def test_the_stock_strip_carries_where_to_get_the_firmware(tmp_path, monkeypatch):
+    """The relation is the link, and it points at Akai, not at the tracker read here."""
+    from mpcpm import server, stock
+
+    card = build_card(tmp_path)
+    registry = _cold_page_registry(tmp_path)
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    monkeypatch.setattr(server.stock, "cached", lambda *a, **k: {
+        "mpc-sample": stock.StockFirmware(slug="mpc-sample", name="MPC Sample",
+                                          version="1.4.0.8")})
+
+    class Cold:
+        def cached_release(self, repo):
+            return None
+
+        def cached_stats(self, repo):
+            return {}
+
+        def latest_release(self, repo):
+            raise AssertionError("a page load asked GitHub for a release")
+
+    state = server.App(registry, card, Cold()).state()
+    assert state["stock"]["version"] == "1.4.0.8"
+    assert state["stock"]["update_page"] == stock.UPDATE_PAGE
+    # Akai's own page, not the tracker this version is read from.
+    assert "akaipro.com" in state["stock"]["update_page"]
+    assert stock.UPDATE_PAGE != stock.DEFAULT_URL
+
+
 def test_a_page_load_serves_what_is_already_cached(tmp_path, monkeypatch):
     from mpcpm import server
 
