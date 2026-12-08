@@ -8,7 +8,7 @@ catalogue in one list where every row carries the state it has on *your* card:
 installed, current, update available, held because your stock firmware refuses
 it, parked. Installing is how it acts on what it finds.
 
-Version **0.3.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
+Version **0.4.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 > **Back up your card before any operation in this app.** mpcpm writes files to the
 > card, and some packages it installs add a boot script the MPC runs at power-on, so
@@ -24,7 +24,7 @@ Version **0.3.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install mpcpm-0.3.0-py3-none-any.whl      # from the releases page
+pip install mpcpm-0.4.0-py3-none-any.whl      # from the releases page
 ```
 
 From a clone of this repo, `pip install -e .` does the same.
@@ -56,7 +56,7 @@ mpcpm sync     # do it
 ```
 $ mpcpm check
   /Volumes/SAMPLER64
-  firmware 1.4.0.8   launcher sampleboot   registry 141 recipes
+  firmware 1.4.0.8   launcher sampleboot   registry 146 recipes
 
   Melodee               update   0.9.2 → 0.13.1     newer release available
   SampleBoot            current  1.0.6               up to date
@@ -163,62 +163,45 @@ Nothing is deleted. Replaced files are copied to
 `.mpcpm/backup/<package>/<version>/` first, and the installed set is recorded in
 `.mpcpm/state.json` on the card.
 
-**Removing is reversible.** `remove` moves the package's files into a dated folder
-(`.mpcpm/trash/<YYYYMMDD-HHMMSS>-<id>/`) and keeps the record needed to put them
-back, so `mpcpm restore <id>` is an undo. `mpcpm trash` lists what is there with
-dates and sizes, `mpcpm empty-trash --older-than 30` or `--all` deletes for good,
-and `--purge` on `remove` skips the trash when you mean it. The page's Remove
-button says the same thing in its confirm.
+**Removing is reversible, and it needs a record.** `remove` moves the package's
+files into a dated trash folder and keeps the record that puts them back, so
+`restore <id>` is the undo and `empty-trash --older-than 30` is the only permanent
+step. A record can go out of date: GRIDZILLA's 1.4 build keeps writing inside
+`WaveGrid/` after the install, and a launcher installed later takes the `autorun.sh`
+that record still names. So `remove` takes the recorded files plus a recipe's
+`uninstall: paths:`, refuses any file another installed package lists, and prints
+what it kept; `uninstall: device:` covers the half that lives on the MPC.
 
-**`remove` needs a record, and a record can go out of date.** A package whose own
-installer keeps writing into its folder after mpcpm put it there is the case that
-matters: GRIDZILLA's 1.4 build adds startup results and uploaded releases inside
-`WaveGrid/`, and a launcher installed later takes the root `autorun.sh` that
-GRIDZILLA's record still names. So `remove` takes the recorded files plus whatever a
-recipe lists under `uninstall: paths:`, and it will not take a file another installed
-package also lists, because the later install owns those bytes. What it kept is
-printed by name. A recipe that leaves something on the MPC carries `uninstall:
-device:`, and `remove` ends with the same `on the MPC:` line that install prints.
+**`purge <id>` is for a card with no record**: copied by hand, installed by its own
+installer, or left after the record was dropped. It reads the recipe's destinations,
+moves what it finds into the same trash, keeps any path an installed package claims,
+and comes back without a record.
 
-**`mpcpm purge <id>` is for the card that never had a record.** A system copied on
-by hand, installed by its own installer, or left behind after its record was dropped
-has no entry in `.mpcpm/state.json`, so `remove` cannot know its files. `purge` reads
-the recipe's destinations instead, moves what it finds into the same trash so
-`restore` still undoes it, and keeps any path an installed package claims, so a
-launcher keeps its `autorun.sh` even though GRIDZILLA once wrote it. It comes back
-without a record, because none of it was verified by this tool.
+**A card made by hand is not empty.** Recognition reads what the launcher wrote and
+nothing else: its own folder, `autorun/sampleboot/firmware.txt` for the firmware the
+device reported, and each entry's `sampleboot.txt`, whose first line is
+`<name> <version>`. Where that line has no version the folder name usually does
+(`Melodee-0.5.1`); where neither does, the version is unknown rather than guessed.
+Names match a recipe's `names:` (or its `name:`); a folder matching none is reported
+unrecognised instead of attached to the closest id, because half a match would make
+`remove` act on the wrong package.
 
-**A card made by hand is not empty.** Recognition reads three files the launcher
-writes and nothing else: its own folder (which launcher and where its menu lives),
-`autorun/sampleboot/firmware.txt` for the stock firmware the device reported, and
-each entry's `sampleboot.txt`, whose first line is `<name> <version>`. Where that
-line carries no version the folder name often does (`Melodee-0.5.1`,
-`SampQOL-0.3.0`), and where neither does, the version is reported as unknown rather
-than guessed.
-
-Names are matched against `names:` in a recipe, falling back to its `name:`. A
-folder that matches no recipe is reported as unrecognised, not attached to the
-closest id, because half a match would make `remove` act on the wrong package.
-
-`mpcpm card status` lists all of it as JSON. `check` puts what it recognised in the
-list as `found`, keeps it out of every install path, and names the command that
-records it:
+`card status` prints all of it as JSON. `check` lists what it found, keeps it out of
+every install path, and carries `mpcpm adopt <ids>` as a hint for the terminal:
 
 ```sh
-mpcpm adopt sampqol,melodee      # ids as 'card status' reports them
+mpcpm adopt sampqol,melodee      # record what a menu already put there
 mpcpm adopt sampqol --dry-run    # say what would be recorded, write nothing
+mpcpm forget sampqol             # drop that record, leave the files
 ```
 
-An adopted record covers the package's folder, claims the paths its recipe claims
-for this launcher, and stores what the menu said (`found: {path, label, evidence}`).
-It is marked differently from an installed one on purpose: the archive was never
-seen, so there is no hash to record and `check` prints `checksum unrecorded`. Data
-folders at the card root are left out of the record and named, because
-`tracker/` holds songs rather than the package.
-
-`mpcpm forget <id>` is the undo: it drops an adopted record and touches nothing
-else, so the files stay exactly where they are. It refuses a record mpcpm wrote
-itself, because that record is the only thing `remove` has to go on.
+An adopted record covers the package's folder, the claims its recipe makes for this
+launcher, and what the menu said (`found: {path, label, evidence}`). It is marked
+apart from an installed one on purpose: no archive was seen, so there is no hash and
+`check` prints `checksum unrecorded`. Card-root folders that hold your work are left
+out and named, because `tracker/` is songs rather than the package. `forget` is the
+undo and touches no file; it refuses a record mpcpm wrote itself, since that is what
+`remove` works from.
 
 Releases are cached on disk for 15 minutes (`MPCPM_CACHE_TTL`). When the GitHub
 REST API is rate limited, the tool falls back to the releases Atom feed plus the
@@ -228,178 +211,64 @@ ceiling anyway.
 
 ## Why this exists
 
-There are hundreds of mods for the MPC Sample. The tracking sites that catalogue
-them are good at discovery: finding what exists. None of them know what is on your
-card, so none of them can tell you that the plugin you installed in October has a
-new build, that the new build wants a stock firmware you are not on, or that
-installing it would take the boot slot the menu is using. The boot menus have the
-mirror problem: SampleBoot and MP Selector are very good at *running* what is on
-the card, and have nothing to say about managing it.
+The tracking sites are good at discovery: finding what exists. None of them know
+what is on your card, so none can tell you that the plugin you installed in October
+has a new build, that the build wants a firmware you are not on, or that installing
+it would take the boot slot the menu is using. The menus have the mirror problem:
+SampleBoot and MP Selector are very good at *running* what is on the card and have
+nothing to say about managing it.
 
-Keeping a card current is the problem this tool takes on. The install is the
+Keeping a card current is the problem this tool takes on. Installing is the
 consequence.
 
 ## How it decides what you can install
 
-Every state on the page is a dependency question underneath:
+Every state on the page is a dependency question underneath.
 
-- **Firmware gate, with a floor.** Not just "does this support 1.4.0.8" but "does
-  *this release* support 1.4.0.8". Melodee runs on 1.4.0.8 from 0.8.0, SampQOL
-  from 0.5.0, SampleBoot needs its own 1.0.5. A recipe declares
-  `1.4.0.8 (v0.8.0+)`, the card declares what it is, and anything short of that is
-  held with the reason on one line.
+- **Firmware gate, with a floor.** Not "does this support 1.4.0.8" but "does *this
+  release*". Melodee runs on 1.4.0.8 from its own 0.8.0, SampQOL from 0.5.0,
+  SampleBoot from 1.0.5. A recipe declares `1.4.0.8 (v0.8.0+)`, the card says what
+  it is, and anything short of that is held with the reason on one line.
 - **A held build needs an explicit override, and the override is recorded.** Naming
-  an id with `--only` is not consent to install something the gate refused: it stays
-  refused until you add `--force-firmware`, and then the gate's own words are stored
-  on the install entry (`forced:`), ride in `/api/state`, and stay attached to the
-  package afterwards. That is how a 1.3 build gets tried on a 1.4 card as an
-  experiment: the claim is untouched, the card says which ones were installed
-  outside theirs.
-- **Path claims.** `autorun/`, `autorun.sh` and `firmware/` can only have one
-  owner. Two launchers, or a launcher plus a root-level OS, is an impossible card
-  and is refused before a byte is written.
+  an id with `--only` is not consent: it stays refused until `--force-firmware`, and
+  then the gate's own words are stored on the install entry as `forced:`, ride in
+  `/api/state`, and stay attached. That is how a 1.3 build gets tried on a 1.4 card
+  as an experiment, with the claim untouched.
+- **Path claims.** `autorun/`, `autorun.sh` and `firmware/` have one owner. Two
+  launchers, or a launcher plus a root-level OS, is an impossible card and is
+  refused before a byte is written.
 - **Hosted installs.** The same archive lands somewhere different depending on what
-  is on the card: under MP Selector a system becomes `firmware/<id>/`, under
-  SampleBoot it becomes `autorun/mods/<Name>/` *plus* a `sampleboot.txt` naming the
-  menu entry. With no launcher, the same archive takes the card root.
-- **Host gate.** A plug-in runs *inside* something, and that something has to be on
-  the card: a CLAP plug-in that needs Melodee is held with "runs inside
-  melodee-sample, not on this card" until Melodee is there, however it got there.
+  is on the card: `firmware/<id>/` under MP Selector, `autorun/mods/<Name>/` plus a
+  `sampleboot.txt` under SampleBoot, the card root with no menu.
+- **Host gate.** A plug-in runs *inside* something, so that something has to be on
+  the card, however it got there.
 - **User data.** MPCTRACKER keeps songs in `tracker/`. Created once, never
-  overwritten.
+  overwritten, and never part of an adopted record.
 
 ## Tracking the catalogue
 
-Six recipes are verified by hand and committed. The rest is generated:
-`mpcpm import` clones the [samplemods.com](https://samplemods.com/) catalogue
-([`2wenty2wo/samplemods`](https://github.com/2wenty2wo/samplemods)) and adds the
-runmpc listing, writing about 130 draft recipes into gitignored directories. So a
-fresh clone has six packages, not a catalogue, and the page says so until the
-import has run.
+Thirteen recipes are verified by hand and committed. The rest is generated:
+`mpcpm import` clones the [samplemods.com](https://samplemods.com/) catalogue and
+adds the runmpc listing, writing about 130 drafts into gitignored directories, so a
+fresh clone has thirteen packages rather than a catalogue, and the page says so.
 
 Drafts are listed for reference and cannot be installed until someone inspects a
-release and writes the install steps:
+release and writes the steps:
 
 ```sh
 mpcpm recipes --drafts      # the work queue
 mpcpm check --all           # include drafts in the card view
 ```
 
-The catalogue knows the repo, the firmware matrix, what each item runs inside, and
-whether it is free, for every MPC Sample project it lists. It does not know what
-each archive looks like inside, which is why imports land as drafts.
+`verified` means the install steps were checked against the real release: archive
+layout, checksum, firmware gate. It does not mean anyone watched it boot, and that
+is the gap a report closes. `mpcpm report <id>` prints the paste-ready block and the
+blanks only someone holding the machine can fill; **Submit** on the page runs the
+same function. Someone else's hardware evidence lives in the recipe's `tested:`
+list, attributed and linked, and shows only on the firmware it is about.
 
-**What `verified` means, and what it does not.** A verified recipe has install
-steps a maintainer checked against the real release: the archive's internal layout,
-the checksum, and the firmware gate. It does **not** mean the package has been seen
-booting on hardware. That gap is worth naming, because it is the gap other people
-can close:
-
-```sh
-mpcpm report melodee
-```
-
-prints a paste-ready block (id, release, asset, published checksum, firmware gate,
-path claims) followed by the blanks only someone holding the machine can fill in.
-Paste it into the [verification issue
-form](.github/ISSUE_TEMPLATE/verification.yml) with what actually happened on the
-device. A report is evidence, not a merge: a maintainer still writes or corrects
-the recipe, and the report is credited in the commit that lands it. The page has
-the same thing behind **Submit**, so the two cannot produce different text.
-
-Evidence from someone else's hardware lives in the recipe's `tested:` list, with
-who reported it and a link to where they said so, and it shows on the row only for
-the firmware it is about. A report about 1.3 says nothing about a 1.4 card.
-
-**Layouts, not verification.** `mpcpm classify` reads each draft's archive listing
-over range requests and names its shape: `autorun-fragment`, `autorun-root`,
-`app-dir`, `mpselector-firmware`, `stock-plugin`, `melodee-plugin`,
-`plugin-installer` or `card-folder`. With `--json registry/layouts.json` it writes a
-tracked inventory instead of touching the recipe, which is what [the scheduled
-workflow](.github/workflows/classify.yml) opens a PR with. A recognised layout
-means "the files go here", never "this build runs": promotion to `verified` still
-needs an install on hardware.
-
-The plug-in shapes exist to keep that class honest. `stock-plugin` claims each
-`.clap` file on its own, so two plug-ins share `Plugins/` instead of clashing over
-the folder. `melodee-plugin` copies the vendor folder for the app it belongs to.
-`plugin-installer` is a package that ships its own `install.sh` and expects to run
-as root: it gets a shape and **no steps**, because copying its files leaves a
-plug-in the app never registered. `card-folder` is data with nothing that runs,
-proposed at the card root with the destination still to be confirmed.
-
-Recipe shape (`verified` installs; `draft` is shown and refused):
-
-```yaml
-id: melodee
-name: Melodee
-kind: os                     # launcher | os | mod | tool
-status: verified
-source:
-  type: github
-  repo: keremimo/melodee-sample
-  asset: '^Melodee-MPC-Sample-.*\.zip$'
-  sha256_asset: '\.sha256$'  # use the author's own checksum file when published
-requires:
-  firmware:
-    - "1.3.0.12"
-    - version: "1.4.0.8"
-      min: "0.8.0"           # needs Melodee 0.8.0+ on this stock firmware
-hosted:                      # where it goes when a launcher owns the card root
-  mpselector:
-    base: 'firmware/{id}'
-  sampleboot:
-    base: 'autorun/mods/{name}'
-    write:
-      sampleboot.txt: '{name} {version}'
-install:
-  - mode: file
-    from: 'autorun.sh'
-    to: 'autorun.sh'
-    claims: ["autorun.sh"]
-  - mode: tree
-    from: 'autorun'
-    to: 'autorun'
-    claims: ["autorun"]
-```
-
-Step modes: `tree` (a directory out of the archive), `file` (one file), `text`
-(write a template, `{name}`/`{version}` substituted), `touch` (empty marker, for
-example `sampleboot.inplace`). `from` is a glob against archive paths, so
-`*/WaveGrid` matches both `WaveGrid/…` and `PROJECT-1.0/WaveGrid/…`. `claims` are
-card-relative paths the package owns; identical claims across two packages is a
-conflict.
-
-Three more fields answer "will this even run here":
-
-```yaml
-hosts: ["melodee-sample"]   # it runs *inside* this software, so that must be on the card
-runs_on: ["device"]         # device | desktop | browser: desktop tools are never card installs
-price: pay-what-you-want    # free | paid | pay-what-you-want; paid items are tagged $
-device: mpc-sample          # hardware family
-```
-
-Two more say what to do once it is on the card, because a mod that patches the stock
-app draws nothing until you are on the screen it patches, and that is indistinguishable
-from a failed install:
-
-```yaml
-usage: '16 Levels, hold SHIFT: the B1/B2/B3 captions appear, B2 is the mod version.'
-hazards:
-  - 'When it restarts the Akai app from a menu, the MPC asks about the card script again; answer No.'
-```
-
-`usage` prints as `to see it:` at the end of an install, and both fields ride in
-`/api/state` so the page can show them on an installed row.
-
-**Manual and paid items.** A project with no public repo (`source: type: manual`)
-still gets tracked: the catalogue often publishes a page that changes when a new
-build lands, recorded as `watch:`. `check` then reports the page's state, and once
-you install a hand-downloaded archive with `mpcpm add <id> <file>` the same page is
-compared against what you installed, so a change shows up as an update, with the
-archive's sha256 recorded either way. EMBER-8 is the worked example: its watch URL
-is the shop's WordPress endpoint, so `check` prints the product's last-modified
-date rather than a content hash.
+The recipe format, the eight archive shapes `mpcpm classify` recognises, and how
+manual and paid items are tracked are in **[docs/recipes.md](docs/recipes.md)**.
 
 ## Stock firmware
 
@@ -416,13 +285,11 @@ The source is mpcfirmware.com's firmware page, which embeds a machine-readable m
 only covers the MPC 3 line, not the Sample, so it is useless for this. Versions
 compare by series: a card on `1.4.0.8` counts as the published `1.4.0`.
 
-**On detecting the installed stock version:** the card carries no stamp for it. The
-only version tables in the ecosystem (`autorun/sampleboot/firmware.txt` and MP
-Selector's `launch.sh` hash check) are read *on the device*, not written to the
-card, so a PC cannot see what the MPC is running. `check` therefore warns when no
-firmware is recorded, and infers one when everything installed only runs on a
-single version ("everything installed only runs on 1.4.0.8"), leaving the
-confirmation to you.
+**On detecting the installed stock version.** The card carries no firmware image;
+that lives in the machine. A declaration wins, and failing one, SampleBoot writes
+what the device reported into `autorun/sampleboot/firmware.txt` as a shasum line
+(`b6584cba… 1.3.0.12`), so `check` and the page read it and say where it came from.
+MP Selector records nothing a PC can read, so those cards still have to be told.
 
 ## Moving a card between firmwares
 
@@ -471,13 +338,13 @@ best diagnostic when something does not start, because MP Selector only tells yo
 that it did not.
 
 Either way, **a mod that patches the stock app is invisible until you are on the
-screen it patches.** ArpeggiGator only draws anything inside 16 Levels: hold SHIFT
-there and its B1/B2/B3 captions appear, with the version and firmware in B2 and B3,
-and SHIFT + DATA opens its engine library. A boot that shows the plain Akai app is
-not evidence that the mod failed; check that screen before changing anything else.
+screen it patches.** ArpeggiGator draws nothing until you are inside 16 Levels: hold
+SHIFT there for its B1/B2/B3 captions (version and firmware in B2 and B3), and
+SHIFT + DATA for its engine library. A boot showing the plain Akai app is not
+evidence the mod failed.
 
-Switching later means removing one first (`mpcpm remove mpselector`), because their
-claims collide.
+Switching later means removing one first (`mpcpm remove mpselector`): their claims
+collide.
 
 ## Known gaps
 
@@ -487,9 +354,10 @@ claims collide.
 - **Extra root folders.** Some systems ship a top-level data folder alongside their
   autorun payload that must sit at the card root (MPC Simple's `MPC-Simple`). Not
   modelled yet, so those recipes stay drafts.
-- **Firmware detection.** Manual declaration only. SampleBoot ships
-  `autorun/sampleboot/firmware.txt`, a map of stock-app hashes to versions
-  (`473fb726… 1.4.0.8`), which would allow a card-side check.
+- **Firmware detection is one card deep.** A `card init --firmware` declaration
+  wins, and failing that SampleBoot's `autorun/sampleboot/firmware.txt` is read;
+  MP Selector records nothing readable from a PC, so its cards still have to be
+  told.
 - **In-app updaters.** Melodee and some others update themselves; the manager
   replaces folders rather than coordinating with them.
 - **Windows card paths.** `serve` runs, but the emulator preflight and the `open`
@@ -501,7 +369,7 @@ claims collide.
 python -m pytest tests -q
 ```
 
-119 tests, no network: archive layout parsing (including archives with no directory
+122 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,
