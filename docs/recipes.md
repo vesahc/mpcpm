@@ -85,6 +85,34 @@ example `sampleboot.inplace`). `from` is a glob against archive paths, so
 card-relative paths the package owns; identical claims across two packages is a
 conflict.
 
+A recipe states **point builds** (`1.3.0.12`, `1.4.0.8`), because that is what an
+author tested against. The page and the selector talk about **lines** (`1.3.x`,
+`1.4.x`), because that is the unit MP Selector's API changes on.
+
+**Why the gate reads a line, not a build.** The gate's question is whether the card
+is on a stock line the recipe was written for, not whether its point build equals
+the one named in the file. A card inside that line is allowed whichever side of the
+named build it sits on; only another line is refused.
+
+- The line is the compatibility boundary. MP Selector's API moves between major
+  lines, and Akai ships patches inside a line without moving it, so a card on
+  `1.4.0.9` runs what was built for `1.4.0.8` until someone says otherwise.
+- Being pedantic about point builds only produces refusals nobody has evidence for.
+  `1.3.0.12` is the build every 1.3 system was written against and, in practice,
+  the only 1.3 build anyone is on; a tool that answers "your `1.3.0.9` is not
+  covered" is guessing about a card that does not exist.
+- What it costs is real: a genuine incompatibility inside a line will not be caught
+  here. The remedy is a report, then a recipe that says what was seen. Today
+  `tested:` records working reports only, so the gate cannot yet downgrade on
+  evidence; a narrowing has to be written into the recipe.
+
+The `min:` on a firmware entry still applies, because that is a claim about our
+release rather than about the card's build: Melodee publishes 1.4.0.8 support from
+its own 0.8.0, and an older Melodee is refused on a 1.4 card. An exact match is
+used first, so a per-build minimum keeps working; everything else resolves to the
+newest entry of its line. The page's fit check mirrors this rule exactly, so a row
+and `mpcpm check` never disagree.
+
 Three more fields answer "will this even run here":
 
 ```yaml

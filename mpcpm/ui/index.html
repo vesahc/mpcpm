@@ -26,6 +26,13 @@
   #checks { display: contents; }
   #checks[hidden] { display: none; }
 
+  /* Who is serving the page, and which build. A checkout and a wheel look identical
+     otherwise, and a bug report needs the version more than it needs a logo. */
+  .brand { display:inline-flex; align-items:baseline; gap:6px; font-size:12.5px;
+           color:var(--dim); }
+  .brand a { color:var(--dim); font-weight:600; text-decoration:none; }
+  .brand a:hover { color:var(--accent); }
+  .brand b { font-weight:400; opacity:.8; }
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
   h1 { font-size:17px; margin:0; letter-spacing:-0.01em; }
   .sub { color:var(--dim); font-size:12.5px; }
@@ -33,8 +40,8 @@
   .stockline b { color:var(--fg); font-weight:600; }
   /* Submit belongs under the firmware it is evidence about, not in the action bar. */
   .stockrow { display:flex; align-items:center; gap:10px; row-gap:8px;
-              flex-wrap:wrap; margin-bottom:14px; }
-  .stockrow .stockline { margin-bottom:0; flex:1 1 auto; }
+              flex-wrap:nowrap; margin-bottom:14px; }
+  .stockrow .stockline { margin-bottom:0; flex:1 1 auto; min-width:0; }
 
   .modes { display:flex; gap:6px; margin:14px 0 0; flex-wrap:wrap; }
   .mode { flex:1 1 88px; min-width:74px; border:1px solid var(--line); border-radius:8px;
@@ -67,11 +74,17 @@
   .banner .actions { display:flex; gap:8px; margin-left:auto; align-items:center; }
   .banner button.quiet { border-color:transparent; color:var(--dim); }
 
-  /* Two rows: the buttons write to the card, the filters only narrow the list. */
+  /* Actions write to the card; the checks and the sort only narrow the list. Two
+     rows normally, because they are different kinds of control. With the checks
+     hidden (the Card view) the filter row is nothing but the sort, so it joins the
+     action row instead of sitting alone; the Catalogue keeps its own row, where the
+     checks belong. */
   .bar { display:flex; flex-direction:column; gap:9px;
          padding:12px 0 14px; border-bottom:1px solid var(--line); }
   .bar .actions, .bar .filters { display:flex; gap:10px; align-items:center;
                                  flex-wrap:wrap; row-gap:8px; }
+  .bar.onerow { flex-direction:row; flex-wrap:wrap; align-items:center; gap:14px; }
+  .bar.onerow .filters { flex:1 1 auto; }
   button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg);
            border-radius:7px; padding:6px 12px; cursor:pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
@@ -176,6 +189,9 @@
 <body>
 <div class="wrap">
   <header>
+    <span class="brand" title="mpcpm, the MPC Sample package manager">
+      <a id="brandlink" href="https://github.com/vesahc/mpcpm" target="_blank" rel="noreferrer">mpcpm</a><b id="appver"></b>
+    </span>
     <h1 id="cardname">card</h1>
     <span class="sub" id="cardpath"></span>
     <span class="spacer"></span>
@@ -222,7 +238,7 @@
     Verified means the install steps were checked, not that the package is safe:
     third-party packages install at your own risk.</p>
 
-  <div class="bar">
+  <div class="bar" id="bar">
     <div class="actions">
     <button class="primary" id="update" disabled>Update</button>
     <button id="installall" class="cta" disabled>Install</button>
@@ -237,8 +253,9 @@
           network). Verified recipes, their install steps and any classified
           layout are kept.">Refresh catalogue</button>
     </div>
-    <!-- Filters and sort are a second row: the buttons write to the card, these
-         only narrow what the list shows. -->
+    <!-- Actions, then the checks and sort, on one wrapping row: they are different
+         kinds of control but there is no reason for a second row when the checks are
+         hidden, which is the Card view. -->
     <div class="filters">
     <span id="checks">
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
@@ -631,9 +648,30 @@ function renderTabs() {
   instNow.checked = instNow.disabled ? false : !!ui.installableOnly;
 }
 
+// The firmware selector offers stock lines (1.4.x), because that is the unit MP
+// Selector's API changes on; the card still records the point build it is on.
+function seriesOf(v) {
+  const p = String(v || "").split(".");
+  return (p.length >= 2 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[1]))
+    ? p[0] + "." + p[1] + ".x" : String(v || "");
+}
+function isSeries(v) { return /^\d+\.\d+\.x$/.test(String(v || "")); }
+
+// Firmware as the page talks about it: the stock line, because that is the unit the
+// gate judges and the selector offers. A row never argues about a point build.
+function fwLabel(list) {
+  return [...new Set((list || []).filter(Boolean).map(seriesOf))].join(", ");
+}
+
 function fitsFirmware(r) {
   const fw = state.card && state.card.firmware;
-  return !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
+  const claims = r.firmware || [];
+  if (!fw || !claims.length) return true;
+  // Same family is never refused, however the point builds compare; only another
+  // line is. The page mirrors the gate's rule so a row and `check` never disagree.
+  // Reasoning: "Why the gate reads a line, not a build" in docs/recipes.md.
+  const line = isSeries(fw) ? fw : seriesOf(fw);
+  return claims.some(v => seriesOf(v) === line);
 }
 
 // Verified, built for this card's firmware, and not already on it: the rows that
@@ -733,7 +771,7 @@ function renderCatalogue() {
     // Only a card install has a layout to get wrong. A desktop app is carried as
     // its own installer; a guide is a link.
     const why = r.target !== "card" ? ""
-      : !fits ? `not for ${state.card.firmware} - this build targets ${(r.firmware || []).join(", ")}`
+      : !fits ? `not for ${state.card.firmware} - this build targets ${fwLabel(r.firmware)}`
       : r.verified ? ""
       // Not a layout we have not read yet: one that installs itself, as root.
       : r.layout === "plugin-installer"
@@ -744,7 +782,13 @@ function renderCatalogue() {
     // Someone else's hardware evidence, and only for the firmware on this card:
     // a report about 1.3 says nothing about a 1.4 card. It is a report - say who
     // made it and link where, so it never reads like our own verification.
-    const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || "")) || null;
+    const fw = state.card && state.card.firmware;
+    // A report names the point build it is about. Comparing series-to-series here
+    // would put someone's 1.3.0.12 report under a 1.3.0.9 card, which is a claim
+    // neither of them made; only a card that records a line (no build known) is
+    // matched that way.
+    const seen = (r.tested || []).find(t => t && (t.firmware === (fw || "")
+      || (isSeries(fw || "") && seriesOf(t.firmware) === fw))) || null;
     let reported = "";
     if (seen) {
       reported = el("div", "meta tested",
@@ -1311,19 +1355,32 @@ function render() {
       picked.delete(id);
     }
   }
+  // The checks are the Catalogue's filter row. Without them (the Card view, and
+  // search, which hides the checks too) that row holds only the sort control, so it
+  // rides on the action row instead of sitting alone under it.
+  document.getElementById("bar").classList.toggle("onerow", ui.view !== "catalogue");
   document.getElementById("cardname").textContent = s.card.name;
   document.getElementById("cardpath").textContent = s.card.path;
+  const ver = document.getElementById("appver");
+  // Written once per value: the poll runs every few seconds and this is static.
+  if (s.build && s.build.version && ver.textContent !== "v" + s.build.version) {
+    ver.textContent = "v" + s.build.version;
+  }
   document.getElementById("launcher").textContent = s.card.launcher || "none";
 
   const sel = document.getElementById("fwselect");
+  // One entry per stock line: the selector picks the line this card is managed as,
+  // and the exact build it is on stays on the line below. Two point builds of one
+  // line were two entries that did the same thing.
   const opts = (s.firmware_options || []).slice();
-  if (s.card.firmware && !opts.includes(s.card.firmware)) opts.unshift(s.card.firmware);
+  const mine = s.card.series || seriesOf(s.card.firmware);
+  if (mine && !opts.includes(mine)) opts.unshift(mine);
   if (!opts.length) opts.push("");
   // The list is rebuilt only when it actually differs. It used to be emptied and
   // refilled on every poll, so an open dropdown closed itself every few seconds
   // and the pick never landed on a card - it looked like the selector was dead.
-  const wanted = [["*", "all firmware"]].concat(opts.map(v => [v, v || "unset"]));
-  const wantValue = ui.showAllFirmware ? "*" : (s.card.firmware || "");
+  const wanted = [["*", "all fw"]].concat(opts.map(v => [v, v || "unset"]));
+  const wantValue = ui.showAllFirmware ? "*" : (mine || "");
   const same = sel.options.length === wanted.length
     && wanted.every(([v, label], i) => sel.options[i].value === v
                                     && sel.options[i].textContent === label)
@@ -1344,15 +1401,18 @@ function render() {
   st.textContent = "";
   st.title = "";
   if (s.stock && s.stock.version) {
-    // Akai publishes a series ("1.4.0") and no point builds, so the card's own
-    // 1.4.0.8 has to be stated next to it - once, not explained twice per load.
-    st.append("Akai's newest build ", el("b", "", s.stock.version));
+    // The line, not the point build: that is the unit Akai publishes and the unit
+    // the selector offers. The card's own build is stated next to it, once, with
+    // how the two relate; the hover explains why the two look different.
+    const line = seriesOf(s.stock.version);
+    st.append("Akai's newest line ", el("b", "", line));
     if (s.card.firmware) {
       st.append(" · your card ", el("b", "", s.card.firmware),
                 " · " + (s.stock.relation || ""));
-      if (s.card.firmware !== s.stock.version) {
-        st.title = `Akai publishes the series ${s.stock.version}, not point builds - `
-          + `a ${s.card.firmware} card is current within it.`;
+      if (seriesOf(s.card.firmware) !== line) {
+        st.title = s.stock.relation === "newer available"
+          ? `Akai publishes the line ${line}, not point builds - this card is behind it.`
+          : `Akai publishes the line ${line}, not point builds - this card is ahead of what Akai lists.`;
       }
     }
   } else if (s.stock && s.stock.pending) {
@@ -1478,7 +1538,7 @@ function render() {
       // card's, and it survives whatever else the page is doing. Which firmware it
       // wants is the fact; whether to move to that firmware is not this page's call.
       // An installed package already says both things in its own reason line.
-      const wants = (r.firmware || []).join(", ") || "another stock firmware";
+      const wants = fwLabel(r.firmware) || "another stock firmware";
       left.append(el("div", "meta warnline",
         `⚠ built for ${wants}; this card is ${state.card.firmware || "unrecorded"}` +
         (r.parkable ? " (park it to keep the menu honest)" : "")));
@@ -1486,7 +1546,9 @@ function render() {
     // Hardware evidence for the firmware this card is on - who saw it, where they
     // said so. A report is not our verification, so it stays quieter than the row
     // and names its source.
-    const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || ""));
+    const seen = (r.tested || []).find(t => t && (t.firmware === (state.card.firmware || "")
+      || (isSeries(state.card.firmware || "")
+          && seriesOf(t.firmware) === state.card.firmware)));
     if (seen) {
       const note = el("div", "meta tested",
         "reported working on " + seen.firmware + " · " + (seen.by || "a third party"));
@@ -1536,7 +1598,7 @@ function render() {
       // What is refused here is the newest release, not the thing on the card: a
       // 1.6D that runs does not become "not compatible" because 2.1A wants 1.4.
       label = r.installed
-        ? `needs ${(r.firmware || [])[0] || "newer firmware"}`
+        ? `needs ${fwLabel(r.firmware) || "newer firmware"}`
         : `not for ${state.card.firmware || "this card"}`;
     }
     const pill = el("span", "pill " + cls);
@@ -2072,7 +2134,10 @@ document.getElementById("fwselect").onchange = async e => {
     });
     const data = await res.json();
     if (data.ok) {
-      log(`card firmware set to ${value} - listing only what runs on it`);
+      // The pick is a line; what gets recorded is a build, so say the build.
+      const build = data.firmware && data.firmware !== value
+        ? `${data.firmware} (${value})` : (data.firmware || value);
+      log(`card firmware set to ${build} - listing only what runs on it`);
     } else {
       log("✗ firmware not saved: " + ((data.errors || ["unknown error"]).join("; ")), true);
     }

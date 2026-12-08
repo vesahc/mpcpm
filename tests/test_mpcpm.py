@@ -269,6 +269,49 @@ def test_a_recipe_with_no_firmware_claim_says_so_instead_of_built_for_nothing(tm
     assert "no stock firmware stated" in why and "1.4.0.8" in why
 
 
+def test_the_gate_answers_for_a_stock_line_and_stays_strict_about_point_builds(tmp_path):
+    recipe = write_recipe(
+        tmp_path, firmware='{version: "1.3.0.12", min: "0.1.2"}, "1.4.0.8"')
+
+    # A line key answers for the builds the recipe states inside it, min release
+    # included - the selector picks 1.3.x, and 1.3.0.12 is what that means here.
+    assert recipe.check_firmware("1.3.x", "0.1.5")[0] is True
+    assert recipe.check_firmware("1.3.x", "0.1.1")[0] is False
+    assert recipe.requirement_for("1.3.x").version == "1.3.0.12"
+    ok, why = recipe.check_firmware("2.1.x")
+    assert ok is False and "built for 1.3.0.12" in why and "2.1.x" in why
+
+
+def test_the_gate_never_blocks_a_build_inside_the_family(tmp_path):
+    """His call: a build in the family a recipe was written for is never refused,
+    whichever side of the tested build it is on, until someone reports it broken."""
+    recipe = write_recipe(
+        tmp_path, firmware='{version: "1.3.0.12", min: "0.1.2"}, "1.4.0.8"')
+
+    # Older than the claim, and far ahead of it, in both lines.
+    assert recipe.check_firmware("1.3.0.9")[0] is True
+    assert recipe.check_firmware("1.3.0.99")[0] is True
+    assert recipe.check_firmware("1.4.0.1")[0] is True
+    assert recipe.check_firmware("1.4.0.9")[0] is True
+    # The minimum release on the entry it lands on still applies: that is a claim
+    # about our release, not about the card's build.
+    assert recipe.check_firmware("1.3.0.9", "0.1.1")[0] is False
+
+
+def test_the_gate_refuses_only_another_family(tmp_path):
+    recipe = write_recipe(tmp_path, firmware='"1.4.0.8"')
+
+    ok, why = recipe.check_firmware("1.3.0.12")
+    assert ok is False and "built for 1.4.0.8" in why and "1.3.0.12" in why
+    assert recipe.check_firmware("1.5.0.1")[0] is False
+
+
+def test_the_gate_picks_the_newest_stated_build_of_a_line(tmp_path):
+    recipe = write_recipe(tmp_path, firmware='{version: "1.3.0.12", min: "0.2"}, '
+                                          '"1.3.0.13"')
+    assert recipe.requirement_for("1.3.x").version == "1.3.0.13"
+
+
 def test_a_named_row_the_firmware_gate_held_needs_an_explicit_override():
     from types import SimpleNamespace
     from mpcpm.cli import firmware_override
@@ -1629,11 +1672,15 @@ def test_web_ui_serves_the_dashboard_and_state(tmp_path, card, monkeypatch):
         state = json.load(urllib.request.urlopen(base + "/api/state", timeout=10))
         assert state["card"]["path"] == str(card.root)
         assert state["card"]["firmware"] == "1.4.0.8"
+        # The selector picks a stock line; the card still says which build it is on.
+        assert state["card"]["series"] == "1.4.x"
         assert isinstance(state["rows"], list)
-        assert "1.4.0.8" in state["firmware_options"]
-        # Newest first, so the card's own version appears in the list.
-        assert state["firmware_options"] == sorted(
-            state["firmware_options"], key=lambda v: [int(x) for x in v.split(".")], reverse=True)
+        # One entry per line, newest first - not one per point build.
+        lines = state["firmware_options"]
+        assert "1.4.x" in lines and "1.3.x" in lines
+        assert all(v.endswith(".x") for v in lines) and len(lines) == len(set(lines))
+        assert lines == sorted(lines, key=lambda v: [int(x) if x.isdigit() else 0
+                                                    for x in v.split(".")], reverse=True)
         assert isinstance(state["kinds"], list)
         assert state["catalogue"] and all(r["kind"] for r in state["catalogue"])
         assert "trash" in state and "items" in state["trash"]
@@ -2154,3 +2201,34 @@ def test_a_promoted_recipe_shadows_its_generated_draft(tmp_path):
         assert "duplicate recipe id" in str(exc)
     else:
         raise AssertionError("two committed recipes with one id must not load")
+
+
+# ------------------------------------------------ the firmware selector's list
+def test_the_selector_offers_a_stock_line_once_however_many_builds(tmp_path, card):
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="a", firmware='"1.3.0.12", "1.4.0.8"')
+    write_recipe(tmp_path, id="b", firmware='"1.3.0.13"')
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    assert app.firmware_options(None) == ["1.4.x", "1.3.x"]
+    # The builds are still known: that is what a line resolves back to.
+    assert app.firmware_builds() == ["1.4.0.8", "1.3.0.13", "1.3.0.12"]
+
+
+def test_picking_a_line_records_the_build_this_card_is_on(tmp_path, card):
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="a", firmware='"1.3.0.12", "1.4.0.8"')
+    write_recipe(tmp_path, id="b", firmware='"1.3.0.13"')
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    # Card is on 1.4.0.8: re-picking its own line must not move it to another build.
+    assert app.set_firmware("1.4.x")["firmware"] == "1.4.0.8"
+    assert card.firmware == "1.4.0.8"
+    # Another line resolves to the newest build anything states for it.
+    answer = app.set_firmware("1.3.x")
+    assert answer == {"ok": True, "firmware": "1.3.0.13", "series": "1.3.x"}
+    assert card.firmware == "1.3.0.13"
+    # A point build is still accepted as itself - the CLI and old links do that.
+    assert app.set_firmware("1.4.0.8")["firmware"] == "1.4.0.8"
