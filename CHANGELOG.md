@@ -30,6 +30,11 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   under `by type` instead of repeating itself every few rows. The three host filters were
   already there; an empty list now names the filter that emptied it (`nothing here matches
   runs in stock app`) rather than reading as a fault.
+- **The header's controls stop moving and say what they mean.** The firmware select, the
+  sort select and the report picker each have one width, so the row no longer shifts when
+  a value changes, and their values sit against the right edge. The launcher is called
+  `boot menu` there, matching the rest of the page, and it shows the recipe's name
+  (`SampleBoot`) instead of the id.
 
 ## [0.4.3] - 2026-12-08
 
