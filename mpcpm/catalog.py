@@ -142,8 +142,7 @@ def to_recipe(entry: Entry, compat: dict | None = None) -> dict:
         "kind": entry.kind,
         "status": "draft",
         "summary": entry.description[:160] or f"{entry.name} for the MPC Sample.",
-        # Attribution travels with the data: their catalogue is CC BY 4.0.
-        "catalog": f"https://samplemods.com ({CATALOG_REPO}, CC BY 4.0)",
+        "catalog": f"https://samplemods.com ({CATALOG_REPO})",
         "catalog_id": entry.id,
         "device": entry.devices or ["mpc-sample"],
         "runs_on": entry.runs_on or ["device"],
