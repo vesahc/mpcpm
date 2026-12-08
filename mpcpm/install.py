@@ -493,21 +493,12 @@ def restore(card: Card, key: str) -> dict:
                 or (item.get("trash") or "").endswith(f"-{key}")
                 or (item.get("trash") or "").endswith(f"-{key}-old")), None)
     if hit:
-        src = card.root / hit["trash"]
-        if not src.is_dir():
-            raise InstallError(f"the superseded folder is gone ({hit['trash']})")
-        dest = card.root / hit.get("path", "")
-        if dest.exists():
-            raise InstallError(f"{hit['path']} is occupied again; move it aside first")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(src), str(dest))
-        state = card.state()
-        state["retired"] = [i for i in state.get("retired", []) if i is not hit
-                            and i.get("trash") != hit.get("trash")]
-        card.save_state(state)
-        return {"id": hit.get("id"), "restored": hit.get("files", 0),
-                "version": hit.get("version"), "recorded": False,
-                "path": hit.get("path")}
+        # Not restorable: the package is installed at a newer version, and putting the
+        # old folder back beside it is exactly the duplicate an update retires.
+        raise InstallError(
+            f"the {hit.get('version') or 'older'} folder is kept for reference; "
+            f"the package is installed at its newer version. 'mpcpm empty-trash --all' "
+            f"clears it")
 
     tombs = card.removed
     match = key if key in tombs else next(
@@ -572,5 +563,20 @@ def empty_trash(card: Card, older_than_days: float | None = None,
         tomb["trash"] = None
         tomb.pop("entry", None)
         purged.append(rid)
+
+    retired_kept = []
+    for item in state.get("retired") or []:
+        rel = item.get("trash")
+        root = card.root / rel if rel else None
+        if not rel or not root.is_dir():
+            continue
+        if not everything and (cutoff is None or (item.get("at") or 0) > cutoff):
+            retired_kept.append(item)
+            continue
+        freed += sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+        shutil.rmtree(root, ignore_errors=True)
+        purged.append(f"{item.get('id')} (old folder)")
+    if state.get("retired") is not None:
+        state["retired"] = retired_kept
     card.save_state(state)
     return {"purged": purged, "kept": kept, "bytes": freed}
