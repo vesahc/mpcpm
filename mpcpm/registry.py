@@ -9,10 +9,37 @@ from pathlib import Path
 
 import yaml
 
-from .source import compare_versions
+from .source import compare_versions, version_key
 
 KINDS = {"launcher", "os", "mod", "plugin", "game", "tool", "dev", "guide"}
 MODES = {"tree", "file", "text", "touch"}
+
+SERIES_TAIL = "x"
+
+
+def is_series(text: str | None) -> bool:
+    """`1.4.x` is a series key; `1.4.0.8` is a point build."""
+    parts = (text or "").split(".")
+    return (len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit()
+            and parts[2] == SERIES_TAIL)
+
+
+def series_of(version: str | None) -> str:
+    """Which stock line a build belongs to: `1.4.0.8` and `1.4.0` are both `1.4.x`.
+
+    Akai ships point builds and names them in full, but MP Selector speaks one API
+    per major line, so compatibility is a series question. The selector offers a
+    series, the card records a point build, and the gate answers for both - one
+    conversion, next to the dataclass they meet at.
+    """
+    if not version:
+        return ""
+    if is_series(version):
+        return version
+    parts = version.split(".")
+    if len(parts) >= 2 and all(p.isdigit() for p in parts[:2]):
+        return f"{parts[0]}.{parts[1]}.{SERIES_TAIL}"
+    return version
 
 
 class RegistryError(Exception):
@@ -198,7 +225,14 @@ class Recipe:
 
     # ---- firmware gate ------------------------------------------------
     def requirement_for(self, firmware: str) -> FirmwareReq | None:
-        return next((r for r in self.firmware if r.version == firmware), None)
+        exact = next((r for r in self.firmware if r.version == firmware), None)
+        if exact is not None or not is_series(firmware):
+            # A point build is answered by its own entry and nothing else: a card on
+            # 1.3.0.9 is not a card on 1.3.0.12, and guessing otherwise would widen
+            # a claim the recipe never made.
+            return exact
+        same = [r for r in self.firmware if series_of(r.version) == firmware]
+        return max(same, key=lambda r: version_key(r.version)) if same else None
 
     def check_firmware(self, firmware: str | None,
                        release_version: str | None = None,

@@ -631,9 +631,33 @@ function renderTabs() {
   instNow.checked = instNow.disabled ? false : !!ui.installableOnly;
 }
 
+// The firmware selector offers stock lines (1.4.x), because that is the unit MP
+// Selector's API changes on; the card still records the point build it is on.
+function seriesOf(v) {
+  const p = String(v || "").split(".");
+  return (p.length >= 2 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[1]))
+    ? p[0] + "." + p[1] + ".x" : String(v || "");
+}
+function isSeries(v) { return /^\d+\.\d+\.x$/.test(String(v || "")); }
+
+// Firmware as the page talks about it: the line, unless a claim inside the card's
+// own line names a different point build - that difference is exactly the point.
+function fwLabel(list) {
+  const claims = (list || []).filter(Boolean);
+  if (!claims.length) return "";
+  const mine = (state.card && state.card.firmware) || "";
+  const near = claims.filter(v => seriesOf(v) === seriesOf(mine) && v !== mine);
+  return (near.length ? claims : [...new Set(claims.map(seriesOf))]).join(", ");
+}
+
 function fitsFirmware(r) {
   const fw = state.card && state.card.firmware;
-  return !fw || !(r.firmware || []).length || (r.firmware || []).includes(fw);
+  const claims = r.firmware || [];
+  if (!fw || !claims.length) return true;
+  // A series is only recorded when nothing states which build it is; then the line
+  // is all there is to compare against. A point build is compared point by point.
+  return claims.includes(fw)
+      || (isSeries(fw) && claims.some(v => seriesOf(v) === fw));
 }
 
 // Verified, built for this card's firmware, and not already on it: the rows that
@@ -733,7 +757,7 @@ function renderCatalogue() {
     // Only a card install has a layout to get wrong. A desktop app is carried as
     // its own installer; a guide is a link.
     const why = r.target !== "card" ? ""
-      : !fits ? `not for ${state.card.firmware} - this build targets ${(r.firmware || []).join(", ")}`
+      : !fits ? `not for ${state.card.firmware} - this build targets ${fwLabel(r.firmware)}`
       : r.verified ? ""
       // Not a layout we have not read yet: one that installs itself, as root.
       : r.layout === "plugin-installer"
@@ -744,7 +768,13 @@ function renderCatalogue() {
     // Someone else's hardware evidence, and only for the firmware on this card:
     // a report about 1.3 says nothing about a 1.4 card. It is a report - say who
     // made it and link where, so it never reads like our own verification.
-    const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || "")) || null;
+    const fw = state.card && state.card.firmware;
+    // A report names the point build it is about. Comparing series-to-series here
+    // would put someone's 1.3.0.12 report under a 1.3.0.9 card, which is a claim
+    // neither of them made; only a card that records a line (no build known) is
+    // matched that way.
+    const seen = (r.tested || []).find(t => t && (t.firmware === (fw || "")
+      || (isSeries(fw || "") && seriesOf(t.firmware) === fw))) || null;
     let reported = "";
     if (seen) {
       reported = el("div", "meta tested",
@@ -1316,14 +1346,18 @@ function render() {
   document.getElementById("launcher").textContent = s.card.launcher || "none";
 
   const sel = document.getElementById("fwselect");
+  // One entry per stock line: the selector picks the line this card is managed as,
+  // and the exact build it is on stays on the line below. Two point builds of one
+  // line were two entries that did the same thing.
   const opts = (s.firmware_options || []).slice();
-  if (s.card.firmware && !opts.includes(s.card.firmware)) opts.unshift(s.card.firmware);
+  const mine = s.card.series || seriesOf(s.card.firmware);
+  if (mine && !opts.includes(mine)) opts.unshift(mine);
   if (!opts.length) opts.push("");
   // The list is rebuilt only when it actually differs. It used to be emptied and
   // refilled on every poll, so an open dropdown closed itself every few seconds
   // and the pick never landed on a card - it looked like the selector was dead.
   const wanted = [["*", "all firmware"]].concat(opts.map(v => [v, v || "unset"]));
-  const wantValue = ui.showAllFirmware ? "*" : (s.card.firmware || "");
+  const wantValue = ui.showAllFirmware ? "*" : (mine || "");
   const same = sel.options.length === wanted.length
     && wanted.every(([v, label], i) => sel.options[i].value === v
                                     && sel.options[i].textContent === label)
@@ -1344,15 +1378,17 @@ function render() {
   st.textContent = "";
   st.title = "";
   if (s.stock && s.stock.version) {
-    // Akai publishes a series ("1.4.0") and no point builds, so the card's own
-    // 1.4.0.8 has to be stated next to it - once, not explained twice per load.
-    st.append("Akai's newest build ", el("b", "", s.stock.version));
+    // Akai publishes a line ("1.4.0"), not point builds, so it is named the same way
+    // the selector names it and the card's own 1.4.0.8 is stated next to it - once,
+    // not explained twice per load.
+    const line = seriesOf(s.stock.version);
+    st.append("Akai's newest line ", el("b", "", line));
     if (s.card.firmware) {
       st.append(" · your card ", el("b", "", s.card.firmware),
                 " · " + (s.stock.relation || ""));
-      if (s.card.firmware !== s.stock.version) {
-        st.title = `Akai publishes the series ${s.stock.version}, not point builds - `
-          + `a ${s.card.firmware} card is current within it.`;
+      if (seriesOf(s.card.firmware) !== line) {
+        st.title = `Akai publishes the line ${line}, not point builds - `
+          + `a ${s.card.firmware} card sits inside it.`;
       }
     }
   } else if (s.stock && s.stock.pending) {
@@ -1478,7 +1514,7 @@ function render() {
       // card's, and it survives whatever else the page is doing. Which firmware it
       // wants is the fact; whether to move to that firmware is not this page's call.
       // An installed package already says both things in its own reason line.
-      const wants = (r.firmware || []).join(", ") || "another stock firmware";
+      const wants = fwLabel(r.firmware) || "another stock firmware";
       left.append(el("div", "meta warnline",
         `⚠ built for ${wants}; this card is ${state.card.firmware || "unrecorded"}` +
         (r.parkable ? " (park it to keep the menu honest)" : "")));
@@ -1486,7 +1522,9 @@ function render() {
     // Hardware evidence for the firmware this card is on - who saw it, where they
     // said so. A report is not our verification, so it stays quieter than the row
     // and names its source.
-    const seen = (r.tested || []).find(t => t && t.firmware === (state.card.firmware || ""));
+    const seen = (r.tested || []).find(t => t && (t.firmware === (state.card.firmware || "")
+      || (isSeries(state.card.firmware || "")
+          && seriesOf(t.firmware) === state.card.firmware)));
     if (seen) {
       const note = el("div", "meta tested",
         "reported working on " + seen.firmware + " · " + (seen.by || "a third party"));
@@ -1536,7 +1574,7 @@ function render() {
       // What is refused here is the newest release, not the thing on the card: a
       // 1.6D that runs does not become "not compatible" because 2.1A wants 1.4.
       label = r.installed
-        ? `needs ${(r.firmware || [])[0] || "newer firmware"}`
+        ? `needs ${fwLabel(r.firmware) || "newer firmware"}`
         : `not for ${state.card.firmware || "this card"}`;
     }
     const pill = el("span", "pill " + cls);
@@ -2072,7 +2110,10 @@ document.getElementById("fwselect").onchange = async e => {
     });
     const data = await res.json();
     if (data.ok) {
-      log(`card firmware set to ${value} - listing only what runs on it`);
+      // The pick is a line; what gets recorded is a build, so say the build.
+      const build = data.firmware && data.firmware !== value
+        ? `${data.firmware} (${value})` : (data.firmware || value);
+      log(`card firmware set to ${build} - listing only what runs on it`);
     } else {
       log("✗ firmware not saved: " + ((data.errors || ["unknown error"]).join("; ")), true);
     }

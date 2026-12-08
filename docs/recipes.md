@@ -85,6 +85,14 @@ example `sampleboot.inplace`). `from` is a glob against archive paths, so
 card-relative paths the package owns; identical claims across two packages is a
 conflict.
 
+A recipe states **point builds** (`1.3.0.12`, `1.4.0.8`), because that is what an
+author tested against. The page and the selector talk about **lines** (`1.3.x`,
+`1.4.x`) because MP Selector's API only changes between them. The gate accepts a
+line where a firmware is asked for (`check --firmware 1.3.x`, the selector), and it
+answers with the newest build the recipe states inside that line - but a line never
+covers a build the recipe does not name, so a card on an untested `1.4.0.7` is
+refused rather than assumed.
+
 Three more fields answer "will this even run here":
 
 ```yaml

@@ -24,9 +24,10 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from . import catalog, install, park, recognise, resolve, stock
 from .card import Card
 from .cli import _host_asset, install_row, report_block
-from .registry import Registry, RegistryError
+from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
-from .source import GitHub, SourceError, compare_versions, download, watch_token
+from .source import (GitHub, SourceError, compare_versions, download, version_key,
+                     watch_token)
 
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
 
@@ -203,6 +204,9 @@ class App:
         return {
             "card": {"path": str(self.card.root), "name": self.card.root.name,
                      "firmware": self.card.firmware,
+                     # What the selector selects. The card keeps saying which point
+                     # build it is on; the list it is compared against is a series.
+                     "series": series_of(self.card.firmware),
                      "firmware_source": self.card.firmware_source,
                      "launcher": self.card.detect_launcher()},
             "stock": stock_info,
@@ -460,9 +464,14 @@ class App:
         with ThreadPoolExecutor(max_workers=8) as pool:
             return list(pool.map(look, entries))
 
-    def firmware_options(self, stock_info: dict | None) -> list[str]:
-        from .source import version_key
+    def firmware_builds(self, stock_info: dict | None = None) -> list[str]:
+        """Every point build anything here knows about, newest first.
 
+        Three sources, because each one alone leaves a hole: what the recipes state,
+        what Akai publishes, and what this card says it is on. A card records what
+        it is on, so this is the list a series is resolved against - not a list
+        anything is offered to install from.
+        """
         seen: set[str] = set()
         for recipe in self.registry:
             for req in recipe.firmware:
@@ -475,6 +484,33 @@ class App:
         if self.card.firmware:
             seen.add(self.card.firmware)
         return sorted(seen, key=version_key, reverse=True)
+
+    def firmware_options(self, stock_info: dict | None) -> list[str]:
+        """The stock-firmware selector: one entry per stock line, newest first.
+
+        Akai ships point builds, but MP Selector speaks one API per major line, so
+        listing 1.3.0.12 and 1.3.0.13 side by side would offer a choice that does
+        not change anything. The build a card is actually on stays visible on the
+        line below the selector.
+        """
+        return sorted({series_of(v) for v in self.firmware_builds(stock_info)},
+                      key=version_key, reverse=True)
+
+    def resolve_firmware(self, value: str) -> str:
+        """The build to record for a value picked in the selector.
+
+        A series is what gets picked, a point build is what gets recorded: the
+        newest known build in that line, or the card's own build when it is already
+        there - so re-picking the current line is a no-op rather than an upgrade.
+        A line nothing states a build for (Akai has published one, no recipe yet)
+        is recorded as the series itself; the gate answers for that too.
+        """
+        if not is_series(value):
+            return value
+        if self.card.firmware and series_of(self.card.firmware) == value:
+            return self.card.firmware
+        builds = [v for v in self.firmware_builds() if series_of(v) == value]
+        return builds[0] if builds else value
 
     def sync(self, ids: list[str], dry_run: bool = False) -> dict:
         with self._lock:
@@ -734,12 +770,12 @@ class App:
                 "file": entry.get("file"), "version": entry.get("version")}
 
     def set_firmware(self, firmware: str) -> dict:
-        value = firmware.strip()
+        value = self.resolve_firmware(firmware.strip())
         # The selector is the control that starts a card being managed, so it has to
         # work on a card that has never been initialised. Refusing there made the
         # dropdown look dead on exactly the card it matters most for.
         self.card.record_firmware(value)
-        return {"ok": True, "firmware": value}
+        return {"ok": True, "firmware": value, "series": series_of(value)}
 
     # ---- parking -----------------------------------------------------
     def park_state(self) -> dict:
