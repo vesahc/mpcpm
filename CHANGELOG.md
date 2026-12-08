@@ -80,7 +80,9 @@ and the terminal one place each to work in, and takes the network off the paint 
   update that exists is not hidden by one this card cannot take.
 - The trash says which kind of thing is in it: what Remove took off, with Restore, and
   the folder an update retired, labelled `old copy` with no Restore, since putting it
-  back beside the new one is the duplicate the update just removed.
+  back beside the new one is the duplicate the update just removed. A retired folder
+  no longer hides the package from the card list, which it did: Melodee vanished from
+  the list and appeared only in the trash after an update.
 - An install job's result appears on the row it changed (`✓ 0.13.1 - 58 files`),
   not only in the transcript at the bottom of the page, where a row that goes back to
   looking idle reads as "nothing happened".
