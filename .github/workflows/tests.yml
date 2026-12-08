@@ -39,3 +39,26 @@ jobs:
       # package is not the same as the entry point being wired up.
       - name: cli smoke test
         run: mpcpm --help > /dev/null
+
+  # A commit is credited by the account that owns its author email, so one wrong
+  # GitHub id credits a stranger while everything else stays green. The check is
+  # narrow: it only fails addresses that claim to be this account with a foreign id,
+  # so a contributor's own noreply address passes.
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      - name: commits are authored by the right account
+        env:
+          # A PR checks what it adds to its base; a push to main checks the new
+          # commits. Both fall back to the whole history when the base is not a
+          # commit we have (a force-push names a `before` that may be gone).
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: python scripts/check_author_identity.py --from "$BASE"
