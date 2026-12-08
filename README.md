@@ -386,13 +386,19 @@ collide.
 python -m pytest tests -q
 ```
 
-134 tests, no network: archive layout parsing (including archives with no directory
+148 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,
 recognition of a card built by hand (firmware stamp, menu labels, adoption, the
 undo, and what a remove after adoption may take), and the tombstone that stops
 offering a reinstall its boot slot will not allow.
+
+A separate CI job reads the author email of every new commit, because that is what
+GitHub credits a commit to: a noreply address whose account id is not this account's
+puts a stranger's name on the work while every other check stays green. It only
+fails addresses claiming this account (`…+vesahc@…`) with a foreign id, so a
+contributor's own address passes.
 
 ## Safety and disclaimer
 

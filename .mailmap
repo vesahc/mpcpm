@@ -1,0 +1,6 @@
+# A GitHub noreply address is `<account id>+<login>@users.noreply.github.com`, so the
+# number decides which account a commit is credited to. Two variants were used before
+# the identity was pinned, and the second one belongs to a different person's account.
+# History was rewritten on 2026-12-08; this keeps older clones and dead SHAs readable.
+vesahc <100060589+vesahc@users.noreply.github.com> <97604420+vesahc@users.noreply.github.com>
+vesahc <100060589+vesahc@users.noreply.github.com> <vesahc@users.noreply.github.com>
