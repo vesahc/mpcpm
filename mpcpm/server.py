@@ -46,6 +46,31 @@ def HOST_ALIAS_GET(host: str) -> str:
     return _HOST_ALIASES.get(host, host)
 
 
+def _reveal(path: Path) -> str:
+    """Show a carried file where it lives, without running it.
+
+    A carried installer is a file on the card, and "open" on a zip unpacks it, which
+    is not what someone who wants to look at what is on the card means. This shows
+    the file in the platform's file manager instead.
+    """
+    system = platform.system()
+    try:
+        if system == "Darwin":
+            # The folder, not the file: `open -R` selects the archive, and what the
+            # reader wants to see is everything the tool left beside it, including
+            # anything it unpacked there.
+            subprocess.Popen(["open", str(path.parent)])
+            return "opened its folder in Finder"
+        if system == "Windows":
+            subprocess.Popen(["explorer", str(path.parent)])
+            return "opened its folder in Explorer"
+        subprocess.Popen(["xdg-open", str(path.parent)])
+        return "opened its folder"
+    except OSError as exc:
+        # No file manager on this machine is not a card problem; say which failed.
+        raise RegistryError(f"could not open a file manager: {exc}") from None
+
+
 def _launch(path: Path) -> str:
     """Open a carried file with the platform's own opener.
 
@@ -276,6 +301,9 @@ class App:
                 "parkable": r.recipe.id in parkable,
                 "checksum": r.checksum,
                 "reason": r.reason,
+                # The recipe's one-line description, so the Card view can say what a
+                # thing is instead of only what state it is in.
+                "summary": r.recipe.summary or "",
                 "paid": r.recipe.paid,
                 "clash": r.clash,
                 "verified": r.recipe.verified,
@@ -758,8 +786,8 @@ class App:
             return {"ok": True, "id": rid, "version": release.version,
                     "file": entry["file"], "sha256": digest}
 
-    def open_tool(self, rid: str) -> dict:
-        """Launch a file that `mpcpm stage` put on the card."""
+    def _carried_file(self, rid: str) -> tuple[Path, dict]:
+        """The file a carried tool lives in, checked to be inside the tools folder."""
         entry = (self.card.state().get("staged") or {}).get(rid)
         if not entry:
             raise RegistryError(f"{rid} is not carried on this card - 'mpcpm stage {rid}'")
@@ -770,7 +798,23 @@ class App:
             raise RegistryError(f"{rid}: carried file is outside the tools folder")
         if not target.is_file():
             raise RegistryError(f"{rid}: the carried file is gone ({entry.get('file')})")
+        return target, entry
+
+    def open_tool(self, rid: str) -> dict:
+        """Launch a file that `mpcpm stage` put on the card."""
+        target, entry = self._carried_file(rid)
         return {"ok": True, "id": rid, "how": _launch(target),
+                "file": entry.get("file"), "version": entry.get("version")}
+
+    def uncarry(self, rid: str) -> dict:
+        """Take a carried installer off the card, into the trash like anything else."""
+        with self._lock:
+            return install.uncarry(rid, self.card)
+
+    def reveal_tool(self, rid: str) -> dict:
+        """Show the carried file in the file manager, without running it."""
+        target, entry = self._carried_file(rid)
+        return {"ok": True, "id": rid, "how": _reveal(target),
                 "file": entry.get("file"), "version": entry.get("version")}
 
     def set_firmware(self, firmware: str) -> dict:
@@ -935,6 +979,18 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no trash folder"]}, 400)
                         return
                     self._json(app.trash_delete(key))
+                elif self.path == "/api/reveal":
+                    rid = str(body.get("id") or "")
+                    if not rid:
+                        self._json({"ok": False, "errors": ["no id"]}, 400)
+                        return
+                    self._json(app.reveal_tool(rid))
+                elif self.path == "/api/uncarry":
+                    rid = str(body.get("id") or "")
+                    if not rid:
+                        self._json({"ok": False, "errors": ["no id"]}, 400)
+                        return
+                    self._json(app.uncarry(rid))
                 elif self.path == "/api/open":
                     rid = str(body.get("id") or "")
                     if not rid:

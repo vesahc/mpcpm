@@ -1529,6 +1529,93 @@ def test_open_launches_only_files_this_tool_staged(tmp_path, card, monkeypatch):
         app.open_tool("mp-forge")
 
 
+def test_a_carried_installer_leaves_through_the_trash_and_comes_back(card):
+    """A carried tool is a file on the card, so it leaves the same way a package does."""
+    from mpcpm import install
+
+    tool_folder = card.root / "_mpcpm" / "tools" / "sample-scope"
+    tool_folder.mkdir(parents=True)
+    archive = tool_folder / "SampleScope-1.2.0-macos.zip"
+    archive.write_bytes(b"zip")
+    # Opening an installer unpacks it here, and that has to leave with the archive:
+    # a removal that took only the zip would strand an unrecorded folder.
+    unpacked = tool_folder / "SampleScope.app" / "Contents" / "MacOS" / "SampleScope"
+    unpacked.parent.mkdir(parents=True)
+    unpacked.write_bytes(b"app")
+    state = card.state()
+    state["staged"] = {"sample-scope": {
+        "version": "1.2.0", "sha256": "abc", "staged_at": 0,
+        "file": "_mpcpm/tools/sample-scope/SampleScope-1.2.0-macos.zip"}}
+    card.save_state(state)
+
+    out = install.uncarry("sample-scope", card)
+    assert out["version"] == "1.2.0" and out["files"] == 2
+    assert not archive.exists() and not unpacked.exists(), "the folder moves, not a copy"
+    assert not tool_folder.exists(), "the tool's folder goes with it"
+    assert "sample-scope" not in (card.state().get("staged") or {})
+    assert (card.root / out["trash"]).is_dir()
+
+    trash = [t for t in install.trashed(card) if t["id"] == "sample-scope"]
+    assert trash and trash[0]["kind"] == "removed" and trash[0]["version"] == "1.2.0"
+
+    back = install.restore(card, "sample-scope")
+    assert back["restored"] == 2
+    assert archive.is_file() and unpacked.is_file(), "both the archive and what was unpacked"
+    assert card.state()["staged"]["sample-scope"]["version"] == "1.2.0"
+
+
+def test_uncarrying_something_that_is_not_carried_says_so(card):
+    from mpcpm import install
+
+    with pytest.raises(install.InstallError, match="not carried"):
+        install.uncarry("mp-forge", card)
+
+
+def test_reveal_shows_the_file_without_running_it(tmp_path, card, monkeypatch):
+    """Open runs a carried installer; Show folder is the answer to "where is it"."""
+    from pathlib import Path
+
+    from mpcpm import server as web
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    app = web.App(registry, card, github=FakeGitHub({}))
+    shown: list[str] = []
+    monkeypatch.setattr(web, "_reveal", lambda p: shown.append(str(p)) or "stub-reveal")
+
+    tools = card.root / "_mpcpm" / "tools" / "sample-scope"
+    tools.mkdir(parents=True)
+    (tools / "SampleScope-1.2.0-macos.zip").write_bytes(b"x")
+    state = card.state()
+    state["staged"] = {"sample-scope": {
+        "version": "1.2.0", "sha256": "x", "staged_at": 0,
+        "file": "_mpcpm/tools/sample-scope/SampleScope-1.2.0-macos.zip"}}
+    card.save_state(state)
+
+    result = app.reveal_tool("sample-scope")
+    assert result["ok"] and result["how"] == "stub-reveal"
+    assert shown and shown[0].endswith("SampleScope-1.2.0-macos.zip")
+
+    # Same refusal as open: a stored path outside the tools folder never reaches it.
+    state["staged"]["sample-scope"]["file"] = "../../etc/passwd"
+    card.save_state(state)
+    before = len(shown)
+    with pytest.raises(RegistryError):
+        app.reveal_tool("sample-scope")
+    assert len(shown) == before
+
+
+def test_nothing_carried_is_a_message_not_a_launch(tmp_path, card, monkeypatch):
+    from pathlib import Path
+
+    from mpcpm import server as web
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    app = web.App(registry, card, github=FakeGitHub({}))
+    monkeypatch.setattr(web, "_reveal", lambda p: "never")
+    with pytest.raises(RegistryError, match="not carried"):
+        app.reveal_tool("mp-forge")
+
+
 # ------------------------------------------------ stock firmware monitor
 def test_stock_firmware_parse_and_relation():
     from mpcpm import stock
