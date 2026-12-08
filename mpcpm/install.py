@@ -99,11 +99,44 @@ def plan(recipe: Recipe, archive: Path, card: Card, version: str = "") -> list[C
     return changes
 
 
+def _retire_adopted(card: Card, previous: dict | None, steps: list, rid: str) -> str | None:
+    """Move the folder an adopted package lived in when the install writes elsewhere.
+
+    A card built by hand names its folders itself (`SampQOL-0.3.0`), while a recipe
+    with a launcher writes the launcher's convention (`autorun/mods/SampQOL OS`). An
+    update then lands beside the old folder instead of over it, and the menu shows
+    the package twice. The old folder goes to the trash, because it is the package's
+    own files and taking them somewhere reversible costs nothing.
+    """
+    rel = ((previous or {}).get("found") or {}).get("path", "").strip("/")
+    if not rel:
+        return None
+    folder = card.root / rel
+    if not folder.is_dir():
+        return None
+    for step in steps:
+        dst = step.dst.strip("/")
+        if dst == rel or dst.startswith(rel + "/") or rel.startswith(dst + "/"):
+            return None
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dest = card.root / ".mpcpm" / "trash" / f"{stamp}-{rid}-old"
+    if dest.exists():
+        dest = dest.with_name(dest.name + "-1")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(folder), str(dest))
+    parent = folder.parent
+    while parent != card.root and parent.is_dir() and not any(parent.iterdir()):
+        parent.rmdir()
+        parent = parent.parent
+    return rel
+
+
 def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
           source_url: str | None = None, backup: bool = True,
           checksum_source: str | None = None) -> dict:
     changes = plan(recipe, archive, card, version)
     files: list[str] = []
+    previous = (card.installed.get(recipe.id) or {})
 
     # 1. Back up anything we are about to replace, so a bad build is one copy away.
     if backup:
@@ -163,6 +196,11 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
                 _try_chmod(target, zf.getinfo(entry).external_attr >> 16)
                 files.append(str(target.relative_to(card.root)))
 
+    # 2b. An adopted package can have been living under a name of its own, which the
+    # recipe does not write to. Retire it before recording, so the menu has one entry.
+    steps = recipe.steps_for(card.detect_launcher())
+    retired = _retire_adopted(card, previous, steps, recipe.id)
+
     # 3. Record, in the card's own state file. Claims are stored as installed, so
     # removing a launcher later cannot rewrite where a system was put.
     launcher = card.detect_launcher()
@@ -179,6 +217,9 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
         "launcher": launcher,
         "installed_at": time.time(),
         "source_url": source_url,
+        # Where an adopted folder was moved from, when it had to be retired. In the
+        # record so `check` and the page can say what happened to it.
+        "retired": retired,
     }
     # Installing something clears its removal record and its parked flag. Leaving
     # them makes a package that is on the card resolve as "removed" and show up in

@@ -333,6 +333,9 @@ def install_row(row, card, github, dry_run: bool = False,
     result["sha256"] = digest
     result["checksum_source"] = source
     result["files"] = len(entry["files"])
+    # An adopted package can have been living under a name of its own, which the
+    # recipe does not write to, so the install retired that folder to the trash.
+    result["retired"] = entry.get("retired")
     return result
 
 
@@ -425,6 +428,10 @@ def cmd_sync(args) -> int:
             print(f"  {result['added']} added, {result['replaced']} replaced → "
                   f"{result['files']} files"
                   f"  {c('previous version kept in .mpcpm/backup', DIM)}")
+            if result.get("retired"):
+                print(c(f"  moved {result['retired']}/ to the card's trash: the adopted "
+                        f"folder was named differently from where this recipe writes",
+                        YELLOW))
             if result["device_action"]:
                 print(c(f"  on the MPC: {result['device_action']}", CYAN))
             if recipe.usage:
