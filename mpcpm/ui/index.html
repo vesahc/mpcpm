@@ -1432,14 +1432,6 @@ function render() {
         `⚠ built for ${wants}; this card is ${state.card.firmware || "unrecorded"}` +
         (r.parkable ? " (park it to keep the menu honest)" : "")));
     }
-    const working = workingLine(r);
-    if (working) left.append(working);
-    if (lastError[r.id]) {
-      left.append(el("div", "meta why", "✗ " + lastError[r.id]));
-    }
-    if (lastDone[r.id] && !lastError[r.id]) {
-      left.append(el("div", "meta done", "✓ " + lastDone[r.id]));
-    }
     // Hardware evidence for the firmware this card is on - who saw it, where they
     // said so. A report is not our verification, so it stays quieter than the row
     // and names its source.
@@ -1460,6 +1452,17 @@ function render() {
     }
     if (r.installed && r.device_action) {
       left.append(el("div", "meta why", "on the MPC: " + r.device_action));
+    }
+
+    // Progress and its receipt go last. Everything above describes the package; this
+    // line is what the tool is doing to it right now, and it reads as a footnote to
+    // the row rather than something wedged between the state and the evidence.
+    const working = workingLine(r);
+    if (working) left.append(working);
+    if (lastError[r.id]) {
+      left.append(el("div", "meta why", "✗ " + lastError[r.id]));
+    } else if (lastDone[r.id]) {
+      left.append(el("div", "meta done", "✓ " + lastDone[r.id]));
     }
 
     const ver = el("div", "ver");
