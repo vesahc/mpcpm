@@ -45,9 +45,11 @@ and the terminal one place each to work in, and takes the network off the paint 
   one control that made a card managed and refused on exactly those cards.
 - `Row.hint` carries a command for the terminal; `/api/state` does not send it, so a
   row no longer tells you to run what its button does.
-- A row's status pill fits its column: `needs 1.4.0.8` rather than `update needs
-  1.4.0.8`, and the action cell wraps instead of crowding. Where **Park** and
-  **Forget** meet on one row, the row says which is which.
+- A row's status pill stays on one line (`needs 1.4.0.8`, not `update needs 1.4.0.8`)
+  and the column is sized for the longest of them. The two ghost buttons say what they
+  act on: **Hide in menu** renames the folder so SampleBoot skips it, **Stop
+  tracking** drops mpcpm's record and leaves the files, instead of `Park` and
+  `Forget` side by side with nothing to tell them apart.
 - Sorting: `recently pushed` is gone. Of 42 card rows with both dates, 26 have release
   and push on the same day and `newest release` already falls back to the push.
 - The page uses the window: a 900 px column became 1560 px with side padding.
