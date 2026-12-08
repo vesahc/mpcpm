@@ -1327,6 +1327,9 @@ def _allow_global_flags_on_subcommands(parser: argparse.ArgumentParser,
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mpcpm", description="A package manager for MPC Sample SD cards")
+    # `mpcpm --version` is the first thing a package check, an issue template or a bug
+    # report asks for, and it used to answer "the following arguments are required: cmd".
+    p.add_argument("--version", action="version", version=f"mpcpm {__version__}")
     p.add_argument("--card", help="path to the mounted card")
     p.add_argument("--registry", help="path to a recipe directory")
     sub = p.add_subparsers(dest="cmd", required=True)
