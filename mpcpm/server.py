@@ -669,7 +669,9 @@ class App:
                                       if i["id"] in self.registry else i["id"]),
                              "version": i.get("version"),
                              "bytes": i["bytes"],
-                             "removed_at": i.get("removed_at") or 0} for i in items]}
+                             "removed_at": i.get("removed_at") or 0,
+                             "kind": i.get("kind") or "removed",
+                             "path": i.get("path") or ""} for i in items]}
 
     def restore(self, rid: str) -> dict:
         """Put a removed package back from the trash - the undo for `remove`."""

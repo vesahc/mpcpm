@@ -78,6 +78,9 @@ and the terminal one place each to work in, and takes the network off the paint 
   for 1.4.0.8; 1.6D is on the card anyway", which reads as "your 1.6D does not work
   here". It says `1.6D → 2.1A` and "2.1A needs 1.4.0.8; your 1.6D stays", so an
   update that exists is not hidden by one this card cannot take.
+- The trash says which kind of thing is in it: what Remove took off, with Restore, and
+  the folder an update retired, labelled `old copy` with no Restore, since putting it
+  back beside the new one is the duplicate the update just removed.
 - An install job's result appears on the row it changed (`✓ 0.13.1 - 58 files`),
   not only in the transcript at the bottom of the page, where a row that goes back to
   looking idle reads as "nothing happened".

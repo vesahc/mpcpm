@@ -577,13 +577,18 @@ def test_updating_an_adopted_package_retires_the_folder_it_came_from(tmp_path):
     assert len(trashed) == 1 and trashed[0].endswith("-sampqol-old")
     assert card.installed["sampqol"]["retired"]["path"] == "autorun/mods/SampQOL-0.3.0"
 
-    # The folder is in the trash where a person can see it, and restorable.
+    # It is in the trash where a person can see it, and not restorable: putting the
+    # old folder back beside the new one is the duplicate the update just retired.
     listed = install.trashed(card)
     assert [item["kind"] for item in listed] == ["superseded"]
-    install.restore(card, "sampqol")
-    assert (card.root / "autorun/mods/SampQOL-0.3.0/mpcqol.so").is_file()
-    assert not (card.root / ".mpcpm/trash").exists() or not any(
-        (card.root / ".mpcpm/trash").iterdir())
+    with pytest.raises(install.InstallError):
+        install.restore(card, "sampqol")
+    assert (card.root / "autorun/mods/sampqol/autorun/autorun.sh").is_file()
+
+    cleared = install.empty_trash(card, everything=True)
+    assert cleared["purged"]
+    assert not any((card.root / ".mpcpm/trash").iterdir())
+    assert install.trashed(card) == []
 
 
 def test_an_adopted_record_claims_where_the_package_is(tmp_path):
