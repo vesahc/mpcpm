@@ -142,6 +142,7 @@ rather than holding the first paint behind a connect timeout.
 ## Command line
 
 ```sh
+mpcpm --version                                                # what you are running
 mpcpm card init --card /Volumes/SAMPLER64 --firmware 1.4.0.8   # once per card
 mpcpm import                                                   # the rest of the catalogue
 mpcpm check                                                    # what is there, what could be
@@ -385,7 +386,7 @@ collide.
 python -m pytest tests -q
 ```
 
-133 tests, no network: archive layout parsing (including archives with no directory
+134 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,
