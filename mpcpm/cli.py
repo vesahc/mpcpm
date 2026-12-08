@@ -169,9 +169,10 @@ def cmd_check(args) -> int:
     # Surface a clash on the row that would cause it, before anything is written.
     for row in rows:
         if row.actionable:
-            clash = resolve.conflicts(rows, card, {row.recipe.id})
-            if clash:
-                row.reason = clash[0].replace(" - only one can own it", "") + " (blocks install)"
+            mine = [pair for pair in resolve.conflict_pairs(rows, card, {row.recipe.id})
+                    if row.recipe.id in (pair[0], pair[1])]
+            if mine:
+                row.reason += " (blocks install: " + resolve._clash_line(*mine[0]) + ")"
                 row.clash = True
     if args.json:
         print(json.dumps([{

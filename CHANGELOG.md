@@ -70,6 +70,13 @@ and the terminal one place each to work in, and takes the network off the paint 
   two writers inside one mtime tick could serve a stale read.
 - A removal record plus a folder still on disk flipped back to `found`; the record
   keeps the row and names the leftover.
+- An adopted record claimed what its recipe *would* install rather than where the
+  package is, so MPC 600 S claimed the card root and the boot slot while sitting in
+  `autorun/mods/`, and the page reported it fighting SampleBoot over a slot neither
+  was in. Claims are read from where the package actually is.
+- A clash was printed on every actionable row, because the check audits the whole
+  card and the row took the first line it saw. A row now says only about a clash it
+  is part of, and keeps its own state in the sentence.
 
 ## [0.3.0] - 2026-12-07
 

@@ -323,19 +323,15 @@ def annotate_reinstalls(rows: list[Row], card: Card) -> list[Row]:
     return rows
 
 
-def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,
-              launcher: str | None = None) -> list[str]:
-    """Path claims across everything that would be on the card at once.
+def conflict_pairs(rows: list[Row], card: Card, selected: set[str] | None = None,
+                   launcher: str | None = None) -> list[tuple[str, str, str]]:
+    """Every path two packages both claim, as (owner, other, path).
 
-    With `selected=None` this audits the card as it stands. With a selection it
-    audits the card as it would stand after installing those packages - which is
-    the check that stops a launcher and a root-level system being written together.
-
-    `launcher` overrides what the card currently reports: a batch that installs a
-    menu changes the layout of everything after it, and a dry run never actually
-    writes the menu, so the caller has to be able to say what the card will be.
+    Structured, because a caller that reports a clash needs to know whether *its*
+    row is one of the two: the same clash was being printed on every actionable row,
+    including ones that had nothing to do with it.
     """
-    problems: list[str] = []
+    pairs: list[tuple[str, str, str]] = []
     owners: dict[str, str] = {}
     if launcher is None:
         launcher = card.detect_launcher()
@@ -350,11 +346,29 @@ def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,
         claims = set(recorded) if recorded else row.recipe.claims_for(launcher)
         for path in sorted(claims):
             if path in owners:
-                label = ("the boot slot (autorun.sh / autorun/)" if path == "@boot"
-                         else f"'{path}'")
-                problems.append(
-                    f"{owners[path]} and {row.recipe.id} both claim {label} - only one can own it"
-                )
+                pairs.append((owners[path], row.recipe.id, path))
             else:
                 owners[path] = row.recipe.id
-    return problems
+    return pairs
+
+
+def _clash_line(owner: str, other: str, path: str) -> str:
+    label = ("the boot slot (autorun.sh / autorun/)" if path == "@boot"
+             else f"'{path}'")
+    return f"{owner} and {other} both claim {label} - only one can own it"
+
+
+def conflicts(rows: list[Row], card: Card, selected: set[str] | None = None,
+              launcher: str | None = None) -> list[str]:
+    """Path claims across everything that would be on the card at once.
+
+    With `selected=None` this audits the card as it stands. With a selection it
+    audits the card as it would stand after installing those packages - which is
+    the check that stops a launcher and a root-level system being written together.
+
+    `launcher` overrides what the card currently reports: a batch that installs a
+    menu changes the layout of everything after it, and a dry run never actually
+    writes the menu, so the caller has to be able to say what the card will be.
+    """
+    return [_clash_line(a, b, path)
+            for a, b, path in conflict_pairs(rows, card, selected, launcher)]

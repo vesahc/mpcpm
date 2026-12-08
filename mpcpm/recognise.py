@@ -261,6 +261,25 @@ def data_left_alone(entry: Found, card: Card) -> list[dict]:
     return out
 
 
+def _adopted_claims(entry: Found, card: Card, launcher: str | None) -> list[str]:
+    """What an adopted package owns, read from where it actually is.
+
+    `claims_for` answers "what would this recipe write", and for a package with no
+    `hosted:` entry under this launcher that is the card root: MPC 600 S says it
+    claims `autorun` and the boot slot, while on a real card it sits in
+    `autorun/mods/MPC-600-S-1.6D` and owns neither. Recording the recipe's answer
+    made two packages look like they were fighting over a slot neither was in.
+    """
+    if entry.recipe is None:
+        return [entry.path]
+    if entry.recipe.kind == "launcher":
+        return sorted({entry.path, "@boot"})
+    menu_rel = MENU_DIRS.get(launcher or "")
+    if menu_rel and entry.path.startswith(menu_rel + "/"):
+        return [entry.path]
+    return sorted(entry.recipe.claims_for(launcher))
+
+
 def adopt(entry: Found, card: Card) -> dict:
     """Write a record for something already on the card.
 
@@ -297,7 +316,7 @@ def adopt(entry: Found, card: Card) -> dict:
         "sha256": "",
         "checksum_source": None,
         "files": files,
-        "claims": sorted(entry.recipe.claims_for(launcher)),
+        "claims": _adopted_claims(entry, card, launcher),
         "launcher": launcher,
         "installed_at": time.time(),
         "source_url": None,

@@ -584,3 +584,41 @@ def test_updating_an_adopted_package_retires_the_folder_it_came_from(tmp_path):
     assert (card.root / "autorun/mods/SampQOL-0.3.0/mpcqol.so").is_file()
     assert not (card.root / ".mpcpm/trash").exists() or not any(
         (card.root / ".mpcpm/trash").iterdir())
+
+
+def test_an_adopted_record_claims_where_the_package_is(tmp_path):
+    """Not what the recipe would install: MPC 600 S claims the card root, and does not."""
+    card = build_card(tmp_path)
+    root = tmp_path / "registry7"
+    write_recipe(root, "rootos", "RootOS", hosted=False, steps=[
+        "  - {mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}",
+    ])
+    registry = Registry.load(root)
+    put(card.root, "autorun/mods/RootOS/sampleboot.txt", "RootOS 1.0\n")
+
+    entry = entry_for(recognise.scan(card, registry), "autorun/mods/RootOS")
+    record = recognise.adopt(entry, card)
+
+    # It lives under the menu, so it owns that folder and not the boot slot.
+    assert record["claims"] == ["autorun/mods/RootOS"]
+    assert "@boot" not in record["claims"]
+
+
+def test_a_clash_names_only_the_rows_in_it(tmp_path):
+    card = build_card(tmp_path)
+    registry = build_reinstall_registry(tmp_path)
+    state = card.state()
+    state.setdefault("installed", {}).update({
+        "mpselector": {"version": "1.3.1", "sha256": "a" * 64, "files": [],
+                       "claims": ["@boot"], "launcher": "mpselector"},
+        "sampleboot": {"version": "1.0.6", "sha256": "b" * 64, "files": [],
+                       "claims": ["@boot"], "launcher": "mpselector"},
+    })
+    card.save_state(state)
+
+    rows = resolve.evaluate_all(registry, card, FakeGitHub())
+    pairs = resolve.conflict_pairs(rows, card, {"sampleboot"})
+    assert pairs and set(pairs[0][:2]) == {"mpselector", "sampleboot"}
+    # The maths is unaffected by which side is which; what matters is that a caller
+    # can tell whether its own row is one of the two.
+    assert "thing" not in pairs[0][:2]
