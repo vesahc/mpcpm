@@ -256,9 +256,11 @@
       <p class="sub">Switching only changes what the page reads. Nothing is written
         to either card, and an install in progress stops it.</p>
       <p id="cardlist"></p>
+      <p class="sub"><button id="cardbrowse" class="primary">Browse…</button>
+        <span id="cardhint">opens the Finder's folder dialog</span></p>
       <p class="sub"><input id="cardpath" placeholder="/Volumes/NAME"
              aria-label="Path to the card">
-        <button id="carduse">Use this folder</button></p>
+        <button id="carduse">Use this path</button></p>
     </div>
     <div class="actions"><button id="cardclose" class="quiet">Close</button></div>
   </div>
@@ -1923,7 +1925,14 @@ async function refresh(retry = true, fresh = false) {
         "reload the page; if it is not, start it again", true);
     return;
   }
-  state = await res.json();
+  const next = await res.json();
+  if (next.error) {
+    // The card was unplugged, or the server lost it. Keep the last good reading on
+    // screen and say what happened, instead of painting half a page from an error.
+    log("✗ " + next.error, true);
+    return;
+  }
+  state = next;
   const took = Date.now() - started;
   const first = !loggedBuild;
   if (state.build && first) {
@@ -2282,6 +2291,7 @@ document.getElementById("cardpick").onclick = async () => {
     const b = el("button", c.current ? "primary" : "", c.name);
     b.title = c.path + (c.firmware ? ` · ${c.firmware}` : " · no firmware recorded") +
       (c.initialised ? "" : " · nothing recorded on it yet") +
+      (c.mounted === false ? " · not mounted any more" : "") +
       (c.current ? " · the one being shown" : "");
     b.onclick = () => useCard(c.path);
     box.append(b, document.createTextNode(" "));
@@ -2292,6 +2302,31 @@ document.getElementById("cardclose").onclick = () =>
 document.getElementById("carduse").onclick = () => {
   const typed = document.getElementById("cardpath").value.trim();
   if (typed) useCard(typed);
+};
+// The Finder dialog is the way in: a card has a volume name, not a path you
+// remember. The request stays open while the dialog does, so the button says so.
+document.getElementById("cardbrowse").onclick = async () => {
+  const b = document.getElementById("cardbrowse");
+  b.disabled = true;
+  b.textContent = "Waiting for Finder…";
+  try {
+    const res = await fetch("/api/card/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    const data = await res.json();
+    if (data.cancelled) { log("no card chosen"); return; }
+    if (!data.ok) {
+      log("✗ " + ((data.errors || ["could not use that folder"])[0]), true);
+      return;
+    }
+    document.getElementById("cardpanel").hidden = true;
+    log(`now reading ${data.card.path}` +
+        (data.card.firmware ? ` on ${data.card.firmware}` : ""));
+    await refresh(true, true);
+  } finally {
+    b.disabled = false;
+    b.textContent = "Browse…";
+  }
 };
 
 async function useCard(path) {

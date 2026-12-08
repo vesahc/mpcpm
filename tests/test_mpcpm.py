@@ -2469,3 +2469,65 @@ def test_switching_cards_waits_for_an_install_to_finish(tmp_path, card):
     assert answer["ok"] is False
     assert "install is running" in answer["errors"][0]
     assert app.card.root == card.root
+
+
+def test_the_folder_dialog_is_unavailable_without_a_desktop_session(tmp_path, card):
+    """A server over SSH cannot open a window on the machine looking at the page."""
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    monkeypatch_platform = None  # noqa: F841 - the check is the answer below
+    if __import__("sys").platform != "darwin":
+        answer = app.ask_for_card()
+        assert answer["ok"] is False
+        assert "no desktop session" in answer["errors"][0]
+
+
+def test_a_folder_chosen_in_the_dialog_becomes_the_card(tmp_path, card):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    app._ask_for_folder = lambda: (str(other), "picked")
+
+    answer = app.ask_for_card()
+    assert answer["ok"] is True
+    assert app.card.root == other.resolve()
+    assert answer["card"]["firmware"] == "1.3.0.12"
+
+
+def test_a_cancelled_dialog_switches_nothing(tmp_path, card):
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    app._ask_for_folder = lambda: (None, "cancelled")
+
+    assert app.ask_for_card() == {"ok": False, "cancelled": True}
+    assert app.card.root == card.root
+
+
+def test_a_card_that_is_unplugged_is_reported_not_crashed(tmp_path, card):
+    """One card at a time: swapping volumes leaves the page pointed at a gone path."""
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    assert app.choose_card(str(other))["ok"] is True
+
+    import shutil
+
+    shutil.rmtree(other)
+    with pytest.raises(card_module.CardError) as exc:
+        app.state()
+    assert "is not mounted any more" in str(exc.value)
+    # ...and the listing says so rather than offering a dead path silently.
+    assert app.cards()["cards"][0]["mounted"] is False

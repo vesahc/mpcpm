@@ -12,6 +12,7 @@ import os
 import platform
 import urllib.parse
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -23,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 
 from . import catalog, install, park, recognise, resolve, stock
 from . import __version__
-from .card import STATE_DIR, Card, find_mounted_cards
+from .card import STATE_DIR, Card, CardError, find_mounted_cards
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
@@ -289,6 +290,9 @@ class App:
                        "ms": self.last_scan["ms"]}
 
     def state(self, fresh_scan: bool = False) -> dict:
+        if not self.card.root.is_dir():
+            raise CardError(f"the card at {self.card.root} is not mounted any more; "
+                            f"choose another one with 'change'")
         # Everything below reads the cache. A cold cache shows "not read yet" in the
         # spots it has nothing for, and the next fetch fills them in.
         started = time.perf_counter()
@@ -979,6 +983,39 @@ class App:
     # `find_mounted_cards` uses, so the list and a typed path agree.
     CARD_MARKERS = ("autorun", "firmware", STATE_DIR)
 
+    def _ask_for_folder(self) -> tuple[str | None, str]:
+        """Ask the desktop for a folder, the way the Finder does. macOS only.
+
+        Returns (path, reason). A dismissed dialog is (None, "cancelled"); no
+        desktop session is (None, "no desktop session"), because a server started
+        over SSH cannot open a window on the machine that is looking at the page.
+        """
+        if sys.platform != "darwin":
+            return None, "no desktop session"
+        if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
+            return None, "no desktop session"
+        script = ('POSIX path of (choose folder with prompt '
+                  '"Choose the MPC Sample card")')
+        try:
+            done = subprocess.run(["osascript", "-e", script], capture_output=True,
+                                  text=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired):
+            return None, "the folder dialog did not answer"
+        if done.returncode != 0:
+            # osascript exits non-zero when the dialog is cancelled; that is a
+            # choice, not an error, and the page should say so quietly.
+            return None, "cancelled"
+        return (done.stdout.strip() or None), "cancelled"
+
+    def ask_for_card(self) -> dict:
+        """Switch to whatever the user picks in the Finder's folder dialog."""
+        path, reason = self._ask_for_folder()
+        if not path:
+            if reason == "cancelled":
+                return {"ok": False, "cancelled": True}
+            return {"ok": False, "errors": [f"{reason}: type the path instead"]}
+        return {"ok": True, **self.choose_card(path)}
+
     def cards(self) -> dict:
         """The cards this server can act on, and which one it is showing."""
         current = self.card.root
@@ -991,9 +1028,18 @@ class App:
         return {"cards": out, "current": str(current)}
 
     def _card_entry(self, root: Path, current: Path) -> dict:
+        if not root.is_dir():
+            # A card that was unplugged: list it as gone rather than failing the
+            # whole listing, so the page can offer the ones that are still there.
+            return {"path": str(root), "name": root.name, "current": root == current,
+                    "mounted": False, "firmware": "", "launcher": "",
+                    "initialised": False}
         card = Card(root)
         return {"path": str(root), "name": root.name,
                 "current": root == current,
+                # A card that was unmounted while the page was open still lists,
+                # so the page can say so instead of failing on a dead path.
+                "mounted": root.is_dir(),
                 "firmware": card.firmware or "",
                 "launcher": card.detect_launcher() or "",
                 "initialised": card.state_path.is_file()}
@@ -1153,6 +1199,8 @@ def make_handler(app: App):
                     self._json(app.start_sync(ids, bool(body.get("dry_run"))))
                 elif self.path == "/api/card":
                     self._json(app.choose_card(str(body.get("path") or "")))
+                elif self.path == "/api/card/ask":
+                    self._json(app.ask_for_card())
                 elif self.path == "/api/firmware":
                     value = str(body.get("firmware") or "")
                     if not value:

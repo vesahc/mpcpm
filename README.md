@@ -127,7 +127,8 @@ evidence (with the paste-ready block from `mpcpm report`), a package request, or
 issue.
 
 The page is one static file plus a JSON API (`/api/state`, `/api/sync`,
-`/api/firmware`, `/api/cards`, `/api/card`, `/api/remove`, `/api/restore`,
+`/api/firmware`, `/api/cards`, `/api/card`, `/api/card/ask`, `/api/remove`,
+`/api/restore`,
 `/api/park`, `/api/unpark`,
 `/api/adopt`, `/api/forget`, `/api/import`, `/api/tools`, `/api/report`) served by
 a thread in the same process. No Electron, no packaging, no code signing, loopback
@@ -392,7 +393,7 @@ collide.
 python -m pytest tests -q
 ```
 
-172 tests, no network: archive layout parsing (including archives with no directory
+176 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,
