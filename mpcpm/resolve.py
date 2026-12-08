@@ -230,10 +230,14 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     if not ok:
         row.state = State.HELD
         # A refused build that is nevertheless sitting on the card is the one case
-        # where the gate alone is misleading: say the claim and the observation in
-        # the same breath instead of reporting the card as if it were empty.
-        row.reason = (f"{why}; {installed_version} is on the card anyway, outside "
-                      f"that claim" if installed_version else why)
+        # where the gate alone is misleading: name the release that is refused and say
+        # that the copy on the card is not it. "built for 1.4.0.8; 1.6D is on the card
+        # anyway" read as "your 1.6D does not work here", which is the opposite.
+        if installed_version:
+            allowed = ", ".join(str(req) for req in recipe.firmware) or "another firmware"
+            row.reason = f"{latest} needs {allowed}; your {installed_version} stays"
+        else:
+            row.reason = why
         row.not_compatible = True
         return row
 
