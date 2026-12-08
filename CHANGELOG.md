@@ -46,10 +46,9 @@ and the terminal one place each to work in, and takes the network off the paint 
 - `Row.hint` carries a command for the terminal; `/api/state` does not send it, so a
   row no longer tells you to run what its button does.
 - A row's status pill stays on one line (`needs 1.4.0.8`, not `update needs 1.4.0.8`)
-  and the column is sized for the longest of them. The two ghost buttons say what they
-  act on: **Hide in menu** renames the folder so SampleBoot skips it, **Stop
-  tracking** drops mpcpm's record and leaves the files, instead of `Park` and
-  `Forget` side by side with nothing to tell them apart.
+  and the column is sized for the longest of them.
+- **Park** and **Forget** are different objects, and a row that offers both says so
+  beneath it: Park hides it from SampleBoot's menu, Forget stops tracking it.
 - Sorting: `recently pushed` is gone. Of 42 card rows with both dates, 26 have release
   and push on the same day and `newest release` already falls back to the push.
 - The page uses the window: a 900 px column became 1560 px with side padding.
@@ -75,6 +74,13 @@ and the terminal one place each to work in, and takes the network off the paint 
   two writers inside one mtime tick could serve a stale read.
 - A removal record plus a folder still on disk flipped back to `found`; the record
   keeps the row and names the leftover.
+- A package on the card whose newest release is refused by the firmware said "built
+  for 1.4.0.8; 1.6D is on the card anyway", which reads as "your 1.6D does not work
+  here". It says `1.6D → 2.1A` and "2.1A needs 1.4.0.8; your 1.6D stays", so an
+  update that exists is not hidden by one this card cannot take.
+- An install job's result appears on the row it changed (`✓ 0.13.1 - 58 files`),
+  not only in the transcript at the bottom of the page, where a row that goes back to
+  looking idle reads as "nothing happened".
 - An adopted record claimed what its recipe *would* install rather than where the
   package is, so MPC 600 S claimed the card root and the boot slot while sitting in
   `autorun/mods/`, and the page reported it fighting SampleBoot over a slot neither
