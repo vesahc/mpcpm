@@ -22,14 +22,15 @@ nearest id. Half a match would make ``remove`` act on the wrong package.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .card import MENU_DIRS, Card, CardError
-from .registry import Recipe, Registry
-from .source import compare_versions
+from .registry import Recipe, Registry, RegistryError
+from .source import CACHE, compare_versions
 
 # What a scan found, and what mpcpm can do about it.
 # The file a 1.4 card boots from, which a launcher installs at the card root.
@@ -370,3 +371,109 @@ def mark(rows: list, found: list[Found]) -> list:
         else:
             row.reason = f"on the card ({seen}); {entry.reason}{claim}"
     return rows
+# ------------------------------------------------------------------ snapshot
+# A scan is a walk of the card: a marker check per launcher, one directory listing
+# per menu, one label file per entry, and the state file. On a warm card that is a
+# millisecond. Over USB, or with the volume asleep, every one of those is a wake-up
+# and the page waits for all of them before it paints anything.
+#
+# The answer only changes when the card does, so the last one is written to the
+# host cache and drawn while a fresh scan runs behind the page. The snapshot is
+# keyed by the card's own path, which is what a mount point is: a different card in
+# the same slot paints the old reading for as long as it takes to rescan, and the
+# caller is told how old that reading is rather than being shown it as current.
+SNAPSHOT_FILE = "scan.json"
+# Cards whose mount point has gone are dead weight; the cache is not a history.
+SNAPSHOT_KEEP = 8
+
+# Parsed once per file change: the page asks for the snapshot on every request.
+_snapshot_cache: list = [None, {}]
+
+
+def _snapshot_path() -> Path:
+    return CACHE / SNAPSHOT_FILE
+
+
+def _snapshots() -> dict:
+    """Every card's last scan, keyed by the card path."""
+    path = _snapshot_path()
+    try:
+        info = path.stat()
+    except OSError:
+        return {}
+    stamp = (info.st_mtime_ns, info.st_size)
+    if _snapshot_cache[0] == stamp:
+        return _snapshot_cache[1]
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    _snapshot_cache[:] = [stamp, data]
+    return data
+
+
+def _entry_dict(entry: Found) -> dict:
+    return {"path": entry.path, "label": entry.label, "status": entry.status,
+            "version": entry.version, "evidence": entry.evidence,
+            "recipe": entry.id, "reason": entry.reason,
+            "adoptable": bool(entry.adoptable)}
+
+
+def _entry_from(data: dict, registry: Registry) -> Found:
+    """A stored entry, with its recipe looked up again.
+
+    A recipe that has left the registry does not delete the folder it described:
+    the entry stays on the card and is reported as unrecognised, because that is
+    what it now is.
+    """
+    rid = data.get("recipe")
+    recipe = None
+    if rid:
+        try:
+            recipe = registry.get(rid)
+        except RegistryError:
+            return Found(path=data.get("path") or "", label=data.get("label") or "",
+                         status=UNRECOGNISED, version=data.get("version"),
+                         evidence=data.get("evidence") or "",
+                         reason=f"'{rid}' is no longer in the registry")
+    return Found(path=data.get("path") or "", label=data.get("label") or "",
+                 status=data.get("status") or UNRECOGNISED,
+                 version=data.get("version"), evidence=data.get("evidence") or "",
+                 recipe=recipe, reason=data.get("reason") or "",
+                 adoptable=bool(data.get("adoptable")))
+
+
+def snapshot(card: Card, registry: Registry) -> tuple[list[Found] | None, float | None]:
+    """The last scan of this card and when it was taken. None means never scanned."""
+    record = _snapshots().get(str(card.root))
+    if not isinstance(record, dict):
+        return None, None
+    entries = record.get("entries")
+    if not isinstance(entries, list):
+        return None, None
+    at = record.get("at")
+    return ([_entry_from(e, registry) for e in entries if isinstance(e, dict)],
+            float(at) if isinstance(at, (int, float)) else None)
+
+
+def save_snapshot(card: Card, found: list[Found]) -> float:
+    """Keep this scan for the next start. Returns when it was taken."""
+    at = time.time()
+    data = _snapshots()
+    data[str(card.root)] = {"at": at, "entries": [_entry_dict(e) for e in found]}
+    for stale in sorted(data, key=lambda k: (data[k] or {}).get("at") or 0,
+                        reverse=True)[SNAPSHOT_KEEP:]:
+        data.pop(stale, None)
+    path = _snapshot_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
+        tmp.replace(path)
+    except OSError:
+        # A snapshot that cannot be written costs the next start a scan, and that
+        # is what happened before there was a snapshot at all.
+        pass
+    return at
