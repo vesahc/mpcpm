@@ -578,6 +578,11 @@ def delete_trashed(card: Card, key: str) -> dict:
     if row.get("kind") == "superseded":
         state["retired"] = [i for i in state.get("retired") or []
                             if (i.get("trash") or "") != row["trash"]]
+        # The install record keeps its own copy of that entry, and a record pointing at
+        # a folder nobody can see is the drift this tool exists to prevent.
+        entry = (state.get("installed") or {}).get(row["id"]) or {}
+        if (entry.get("retired") or {}).get("trash") == row["trash"]:
+            entry["retired"] = None
     else:
         tomb = (state.get("removed") or {}).get(row["id"])
         if tomb is not None:
@@ -625,6 +630,9 @@ def empty_trash(card: Card, older_than_days: float | None = None,
             retired_kept.append(item)
             continue
         freed += _delete_trash_folder(card, rel)
+        entry = (state.get("installed") or {}).get(item.get("id")) or {}
+        if (entry.get("retired") or {}).get("trash") == rel:
+            entry["retired"] = None
         purged.append(f"{item.get('id')} (old folder)")
     if state.get("retired") is not None:
         state["retired"] = retired_kept
