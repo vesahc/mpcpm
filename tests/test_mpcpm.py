@@ -334,30 +334,56 @@ def test_deleting_one_trash_row_leaves_the_others(tmp_path, card):
     install.uninstall(recipe, card)
     removal = card.removed["thing"]["trash"]
 
-    old = card.root / ".mpcpm/trash/20260101-000000-thing-old/autorun"
+    old = card.root / ".mpcpm/trash/20260101-000000-fresh-old/autorun"
     old.mkdir(parents=True)
     (old / "a.bin").write_bytes(b"12345")
     state = card.state()
-    state.setdefault("retired", []).append(
-        {"id": "thing", "trash": ".mpcpm/trash/20260101-000000-thing-old",
-         "path": "autorun/mods/Thing-0.9", "files": 1, "bytes": 5, "at": 1.5,
-         "version": "0.9"})
+    stale = {"id": "fresh", "trash": ".mpcpm/trash/20260101-000000-fresh-old",
+             "path": "autorun/mods/Fresh-0.9", "files": 1, "bytes": 5, "at": 1.5,
+             "version": "0.9"}
+    state.setdefault("retired", []).append(dict(stale))
+    # The install record carries its own copy of that entry, which the delete has to
+    # clear too: a record pointing at a folder nobody can see is drift.
+    state.setdefault("installed", {})["fresh"] = {
+        "version": "1.0", "sha256": "0" * 64, "files": [], "installed_at": 0.0,
+        "retired": dict(stale)}
     card.save_state(state)
 
-    # An id names both rows, so the answer is which of the two, not a guess.
-    with pytest.raises(install.InstallError) as clash:
-        install.delete_trashed(card, "thing")
-    assert "more than one" in str(clash.value)
-    assert (card.root / removal).is_dir() and old.is_dir()
-
-    out = install.delete_trashed(card, ".mpcpm/trash/20260101-000000-thing-old")
-    assert out["kind"] == "superseded" and out["bytes"] == 5
+    out = install.delete_trashed(card, ".mpcpm/trash/20260101-000000-fresh-old")
+    assert out["deleted"] == "fresh" and out["kind"] == "superseded" and out["bytes"] == 5
     assert not old.parent.exists()
     # The removal it sat beside is untouched, and the package no longer lists an
     # old folder, because there is nothing left to list.
     assert (card.root / removal).is_dir()
     assert [r["kind"] for r in install.trashed(card)] == ["removed"]
     assert card.state().get("retired") == []
+    assert card.installed["fresh"]["retired"] is None
+
+
+def test_an_id_that_names_two_trash_rows_is_refused(tmp_path, card):
+    """A package can hold a removal and an old copy at once, so an id is ambiguous."""
+    state = card.state()
+    state.setdefault("removed", {})["thing"] = {"version": "0.9", "files": 1, "bytes": 5,
+                                 "removed_at": 1.0,
+                                 "trash": ".mpcpm/trash/20260101-000000-thing"}
+    state.setdefault("retired", []).append(
+        {"id": "thing", "trash": ".mpcpm/trash/20260101-010000-thing-old",
+         "path": "autorun/mods/Thing-0.9", "files": 1, "bytes": 5, "at": 2.0,
+         "version": "0.9"})
+    card.save_state(state)
+    for rel in (".mpcpm/trash/20260101-000000-thing",
+                ".mpcpm/trash/20260101-010000-thing-old"):
+        (card.root / rel).mkdir(parents=True)
+
+    with pytest.raises(install.InstallError) as clash:
+        install.delete_trashed(card, "thing")
+    assert "more than one" in str(clash.value)
+    assert len(install.trashed(card)) == 2
+
+    # The folder itself is never ambiguous, which is why the page sends it.
+    out = install.delete_trashed(card, ".mpcpm/trash/20260101-010000-thing-old")
+    assert out["kind"] == "superseded"
+    assert [r["kind"] for r in install.trashed(card)] == ["removed"]
 
 
 def test_deleting_a_removal_keeps_the_record_that_it_was_removed(tmp_path, card):
