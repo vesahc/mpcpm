@@ -635,7 +635,8 @@ function renderTabs() {
       + "push otherwise."
     : "Card view: what is on this card, and what it says about itself. "
       + "Packages that could be installed here are in the Catalogue, filtered to "
-      + "this firmware. Hidden systems and the trash are listed underneath. "
+      + "this firmware. Hidden systems, carried installers and the trash are "
+      + "listed underneath. "
       + "“Most starred” and “newest update” come from GitHub; stars are a rough "
       + "popularity signal, not a quality one.";
   const desk = document.getElementById("deskonly");
@@ -1273,6 +1274,55 @@ function size(n) {
 // Taken off the card, still on it in .mpcpm/trash: an undo, not a state to hide.
 // Clearing the whole thing stays on the command line - it is the one bulk
 // irreversible step. One named row at a time is a button here.
+// A carried computer tool is on the card: its installer sits in _mpcpm/tools, which
+// is the whole point of carrying it, so the Card tab is where it belongs. Open runs
+// the copy on this machine; a newer release replaces it in place.
+function renderCarried(box) {
+  const all = (state.catalogue || []).filter(r => r.staged);
+  if (!all.length) return;
+  box.append(el("div", "group",
+    `Carried on this card · ${all.length} installer${all.length === 1 ? "" : "s"}`));
+
+  all.forEach(r => {
+    const row = el("div", "row parked");
+    const left = el("div");
+    const name = el("div", "name");
+    const href = r.repo_url || r.homepage;
+    if (href) {
+      const a = el("a", "", r.name);
+      a.href = href; a.target = "_blank"; a.rel = "noreferrer";
+      a.title = href.replace(/^https?:\/\//, "");
+      name.append(a);
+    } else {
+      name.append(document.createTextNode(r.name));
+    }
+    name.append(el("span", "tag", "carried"));
+    if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
+    left.append(name, el("div", "meta",
+      "an installer for a computer, carried on the card so it travels with it"));
+
+    const ver = el("div", "ver");
+    ver.textContent = r.staged || "";
+
+    const newer = toolUpdates[r.id] && toolUpdates[r.id].latest
+      && verCmp(toolUpdates[r.id].latest, r.staged) > 0 ? toolUpdates[r.id].latest : "";
+    const act = el("div", "act");
+    if (newer) {
+      const re = el("button", "invite", `Carry ${newer}`);
+      re.title = `Replaces the ${r.staged} copy on the card with ${newer}`;
+      re.onclick = () => carry(r.id, r.name);
+      act.append(re);
+    }
+    const open = el("button", "", "Open ▸");
+    open.title = "Run the carried installer on this computer";
+    open.onclick = () => openTool(r.id, r.name);
+    act.append(open);
+
+    row.append(left, ver, el("div"), act);
+    box.append(row);
+  });
+}
+
 function renderTrash(box) {
   const entries = (state.trash && state.trash.entries) || [];
   if (!entries.length) return;
@@ -1699,6 +1749,7 @@ function render() {
   });
 
   renderParked(box);
+  renderCarried(box);
   renderTrash(box);
 
   const ready = updatable(rows);
