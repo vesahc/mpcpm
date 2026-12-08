@@ -37,15 +37,23 @@
   #appnewer a:hover { text-decoration:underline; }
   #stock a { color:var(--accent); text-decoration:none; }
   #stock a:hover { text-decoration:underline; }
-  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
-  /* Three zones: what is being read on the left, the two ways to read it in the
-     middle, the card's own facts on the right. The sides share the spare width, so
-     the switch and the search box sit in the centre of the row rather than after
-     whatever the card's name happens to be. */
-  .headside { display:flex; gap:12px; align-items:center; flex:1 1 0; min-width:0; }
+  /* Three zones, and the middle one is centred between the other two rather than in
+     the row: with equal side columns, "what is being read" and "the card's facts"
+     take the same width whatever they hold, so Card/Catalogue and the search box
+     land halfway between the change button and the stock firmware. */
+  header { display:grid; grid-template-columns:1fr auto 1fr; gap:12px;
+           align-items:center; margin-bottom:4px; }
+  .headside { display:flex; gap:12px; align-items:center; min-width:0; }
   .headside.right { justify-content:flex-end; }
   .headside h1 { margin:0; }
-  .headmid { display:flex; gap:10px; align-items:center; flex:0 0 auto; }
+  .headmid { display:flex; gap:10px; align-items:center; justify-self:center; }
+  /* Too narrow for three zones: the switch and the search box drop onto their own
+     row and stay centred, instead of squeezing the selects until they overlap. */
+  @media (max-width: 1180px) {
+    header { display:flex; flex-wrap:wrap; gap:10px 12px; }
+    .headside { flex:1 1 auto; }
+    .headmid { order:3; flex:1 1 100%; justify-content:center; }
+  }
   h1 { font-size:17px; margin:0; letter-spacing:-0.01em; }
   .sub { color:var(--dim); font-size:12.5px; }
   .stockline { color:var(--dim); font-size:12.5px; margin-bottom:16px; }
