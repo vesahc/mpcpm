@@ -669,6 +669,26 @@ function fwLabel(list) {
   return [...new Set((list || []).filter(Boolean).map(seriesOf))].join(", ");
 }
 
+// Versions as the gate orders them: numbers first, then the words ("2.1A" > "2.1").
+// A carried computer tool is compared with its newest release, and "newer" has to
+// mean something for builds like 2.1A and 1.6D, which are not plain semver.
+function verKeys(v) {
+  const s = String(v || "");
+  return [ (s.match(/\d+/g) || []).map(Number), (s.match(/[A-Za-z]+/g) || []).map(w => w.toLowerCase()) ];
+}
+function verCmp(a, b) {
+  const [an, aw] = verKeys(a), [bn, bw] = verKeys(b);
+  for (let i = 0; i < Math.max(an.length, bn.length); i++) {
+    const d = (an[i] || 0) - (bn[i] || 0);
+    if (d) return d;
+  }
+  for (let i = 0; i < Math.max(aw.length, bw.length); i++) {
+    const x = aw[i] || "", y = bw[i] || "";
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
 function fitsFirmware(r) {
   const fw = state.card && state.card.firmware;
   const claims = r.firmware || [];
@@ -837,7 +857,19 @@ function renderCatalogue() {
       right.append(when);
     }
     if (r.staged) {
-      right.append(el("span", "badge", `carried ${r.staged}`), document.createTextNode(" "));
+      // What is carried, and what is newer. A tool is carried as a file on the
+      // card, so without this the copy ages silently: the three answers a card
+      // package gets, minus nothing.
+      const newer = toolUpdates[r.id] && toolUpdates[r.id].latest
+        && verCmp(toolUpdates[r.id].latest, r.staged) > 0 ? toolUpdates[r.id].latest : "";
+      right.append(el("span", "badge", newer ? `carried ${r.staged} → ${newer}` : `carried ${r.staged}`),
+                   document.createTextNode(" "));
+      if (newer) {
+        const re = el("button", "invite", `Carry ${newer}`);
+        re.title = `Replaces the ${r.staged} copy on the card with ${newer}`;
+        re.onclick = () => carry(r.id, r.name);
+        right.append(re);
+      }
       const b = el("button", "invite", "Open ▸");
       b.title = "Run this carried installer on this computer";
       b.onclick = () => openTool(r.id, r.name);
@@ -2119,7 +2151,7 @@ document.getElementById("checktools").onclick = async () => {
   } catch (e) {
     log("✗ " + e, true);
   } finally {
-    btn.disabled = false; btn.textContent = "Check tools";
+    btn.disabled = false; btn.textContent = "Check app updates";
     render();
   }
 };
