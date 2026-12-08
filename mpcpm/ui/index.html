@@ -1872,6 +1872,10 @@ function render() {
   foot.textContent =
     ((ui.q ? `${rows.length} of ${state.rows.length} match “${ui.q}”. ` : "") +
      (s.hidden ? s.hidden + " draft or reference recipes not shown. " : "") +
+     // A snapshot is drawn at any age, so say when it is old rather than passing
+     // a reading of the card off as the card.
+     (s.scan && s.scan.stale
+       ? `Card read ${ago(s.scan.age)}; Rescan refreshes it. ` : "") +
      (s.trash && s.trash.items
        ? `Trash: ${size(s.trash.bytes)} - restore or delete one row, ` +
          `clear the lot with mpcpm empty-trash --all. `
@@ -1879,20 +1883,29 @@ function render() {
      "Stars and last-push come from GitHub. Manual and paid items install with: mpcpm add <id> <file>");
 }
 
-async function refresh(retry = true) {
+function ago(sec) {
+  if (sec == null || !isFinite(sec)) return "never";
+  if (sec < 5) return "just now";
+  if (sec < 90) return `${Math.round(sec)} s ago`;
+  if (sec < 5400) return `${Math.round(sec / 60)} min ago`;
+  return `${Math.round(sec / 3600)} h ago`;
+}
+
+async function refresh(retry = true, fresh = false) {
   const started = Date.now();
   let res;
   try {
-    res = await fetch("/api/state");
+    res = await fetch(fresh ? "/api/state?fresh=1" : "/api/state");
   } catch (e) {
-    if (retry) { setTimeout(() => refresh(false), 1200); return; }
+    if (retry) { setTimeout(() => refresh(false, fresh), 1200); return; }
     log("✗ could not read state (" + e + "). If 'mpcpm serve' is still running, " +
         "reload the page; if it is not, start it again", true);
     return;
   }
   state = await res.json();
-  if (!loggedBuild) log(`state loaded in ${Date.now() - started} ms`);
-  if (state.build && !loggedBuild) {
+  const took = Date.now() - started;
+  const first = !loggedBuild;
+  if (state.build && first) {
     loggedBuild = true;
     const b = state.build;
     log(`mpcpm - registry ${b.registry} (${b.recipes} recipes, drafts ` +
@@ -1902,6 +1915,12 @@ async function refresh(retry = true) {
       log("⚠ the code on disk changed after this server started. Restart it, " +
           "or the page and the server will disagree", true);
     }
+  }
+  // The numbers the scan and prefetch budgets are tuned from, not a guess. First
+  // paint and anything slow lands in the log; the rest stays quiet.
+  if (first || fresh || took >= 500) {
+    log(`state loaded in ${took} ms (server ${(state.build || {}).ms ?? "?"} ms, ` +
+        `card read ${ago((state.scan || {}).age)})`);
   }
   if (state.error) { log(state.error, true); return; }
   render();
@@ -2224,7 +2243,8 @@ window.onerror = (msg, src, line, col, err) => {
 };
 
 document.getElementById("rescan").onclick = async () => {
-  await refresh();
+  // Walk the card now: this is the one request that is allowed to wait for it.
+  await refresh(true, true);
   log(`rescanned ${state.card.path}`);
 };
 
