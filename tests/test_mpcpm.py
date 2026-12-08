@@ -2539,8 +2539,8 @@ def test_a_card_that_is_unplugged_is_reported_not_crashed(tmp_path, card):
     with pytest.raises(card_module.CardError) as exc:
         app.state()
     assert "is not mounted any more" in str(exc.value)
-    # ...and the listing says so rather than offering a dead path silently.
-    assert app.cards()["cards"][0]["mounted"] is False
+    # ...and the panel offers nothing, rather than a row that cannot work.
+    assert app.cards()["cards"] == []
 
 
 # ------------------------------------------------- remembered cards, not just mounted
@@ -2550,7 +2550,7 @@ def test_remembered_cards_are_newest_first_and_unique(tmp_path):
     a, b = tmp_path / "A", tmp_path / "B"
     for path in (a, b, a):
         card_module.remember_card(path)
-    assert card_module.remembered_cards() == [a.resolve(), b.resolve()]
+    assert [e["path"] for e in card_module.remembered_cards()] == [a.resolve(), b.resolve()]
 
 
 def test_a_broken_cards_file_is_no_cards(tmp_path):
@@ -2558,8 +2558,9 @@ def test_a_broken_cards_file_is_no_cards(tmp_path):
 
     card_module.CARDS_FILE.write_text("{not json")
     assert card_module.remembered_cards() == []
+    # The first version of this file held plain paths, and still reads.
     card_module.CARDS_FILE.write_text('{"cards": [1, "/x/y"]}')
-    assert [str(p) for p in card_module.remembered_cards()] == ["/x/y"]
+    assert [str(e["path"]) for e in card_module.remembered_cards()] == ["/x/y"]
 
 
 def test_choosing_a_card_remembers_it_for_next_time(tmp_path, card):
@@ -2573,12 +2574,12 @@ def test_choosing_a_card_remembers_it_for_next_time(tmp_path, card):
     app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
 
     assert app.choose_card(str(other))["ok"] is True
-    assert card_module.remembered_cards()[0] == other.resolve()
+    assert card_module.remembered_cards()[0]["path"] == other.resolve()
 
 
-def test_the_panel_offers_a_remembered_card_that_is_not_plugged_in(tmp_path, card,
-                                                                  monkeypatch):
-    """One card at a time: yesterday's volume is not mounted, and must still be listed."""
+def test_a_card_that_is_not_plugged_in_is_remembered_but_not_offered(tmp_path, card,
+                                                                    monkeypatch):
+    """One card at a time: an unplugged card is not a choice, only a memory for later."""
     from mpcpm import card as card_module
     from mpcpm import server
 
@@ -2591,6 +2592,77 @@ def test_the_panel_offers_a_remembered_card_that_is_not_plugged_in(tmp_path, car
     write_recipe(tmp_path, id="thing")
     app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
 
-    entries = app.cards()["cards"]
-    assert [e["path"] for e in entries] == [str(card.root), str(gone.resolve())]
-    assert entries[1]["mounted"] is False
+    # Not a row, because pressing it could not work...
+    assert [e["path"] for e in app.cards()["cards"]] == [str(card.root)]
+    # ...but the memory survives, so plugging it back in offers it again.
+    gone.mkdir()
+    Card(gone).init("1.3.0.12")
+    assert [e["path"] for e in app.cards()["cards"]] == [str(card.root), str(gone.resolve())]
+
+
+def test_a_remounted_card_is_the_same_card_at_a_new_path(tmp_path, card, monkeypatch):
+    """macOS mounts the same volume as /Volumes/X and later /Volumes/X-1."""
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    first = tmp_path / "MPC4GB"
+    first.mkdir()
+    Card(first).init("1.4.0.8")
+    write_recipe(tmp_path, id="thing")
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [first])
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    assert app.choose_card(str(first))["ok"] is True
+
+    # The volume comes back under another name: same card, same id, new path.
+    moved = tmp_path / "MPC4GB-1"
+    first.rename(moved)
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [moved])
+    paths = [c["path"] for c in app.cards()["cards"]]
+    assert paths.count(str(moved.resolve())) == 1
+    assert str(first.resolve()) not in paths
+    # ...and the memory was re-pointed, not duplicated.
+    assert [e["path"] for e in card_module.remembered_cards()] == [moved.resolve()]
+
+
+def test_a_formatted_card_drops_out_of_the_remembered_list(tmp_path, card, monkeypatch):
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    old = tmp_path / "OLD"
+    old.mkdir()
+    Card(old).init("1.3.0.12")
+    card_module.remember_card(old, "abc123")
+    shutil.rmtree(old)                        # formatted: the volume is there, empty
+    old.mkdir()
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [])
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    paths = [c["path"] for c in app.cards()["cards"]]
+    assert str(old.resolve()) not in paths
+    assert card_module.remembered_cards() == []
+
+
+def test_forgetting_a_card_touches_only_the_list(tmp_path, card):
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    card_module.remember_card(card.root)          # what `serve` does for its own card
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    assert app.choose_card(str(other))["ok"] is True
+
+    # The card being shown is not something to forget, and neither is a stranger.
+    assert app.forget_card(str(other))["ok"] is False
+    assert app.forget_card(str(tmp_path / "nowhere"))["ok"] is False
+    assert app.forget_card(str(card.root))["ok"] is True
+    assert path_of(card_module.remembered_cards())[0] == other.resolve()
+    # Nothing on the card changed: its state still names the same firmware.
+    assert Card(other).firmware == "1.3.0.12"
+
+
+def path_of(entries):
+    return [e["path"] for e in entries]

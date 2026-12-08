@@ -24,7 +24,8 @@ from concurrent.futures import ThreadPoolExecutor, wait
 
 from . import catalog, install, park, recognise, resolve, stock
 from . import __version__
-from .card import STATE_DIR, Card, CardError, find_mounted_cards, remember_card, remembered_cards
+from .card import (STATE_DIR, Card, CardError, find_mounted_cards, forget_card,
+                   remember_card, remembered_cards)
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
@@ -1025,24 +1026,68 @@ class App:
         is where you go to pick it without walking the Finder again.
         """
         current = self.card.root
-        out: list[dict] = []
-        for path in [current, *find_mounted_cards(), *remembered_cards()]:
-            root = Path(path).resolve()
-            if any(entry["path"] == str(root) for entry in out):
+        mounted = [Path(p).resolve() for p in find_mounted_cards()]
+        # The same card under another volume name: the id in its state file says so,
+        # so the memory is re-pointed at the new path instead of growing a dead row
+        # every time macOS mounts it as MPC4GB-1.
+        for root in mounted:
+            try:
+                cid = Card(root).card_id
+            except CardError:
                 continue
-            out.append(self._card_entry(root, current))
+            if not cid:
+                continue
+            for entry in remembered_cards():
+                if entry["id"] == cid and entry["path"] != root:
+                    remember_card(root, cid)
+
+        out: list[dict] = []
+
+        def add(root: Path, remembered: bool) -> None:
+            if any(entry["path"] == str(root) for entry in out):
+                return
+            out.append({**self._card_entry(root, current), "remembered": remembered})
+
+        # Only cards that are actually there are offered. A remembered card that is
+        # unplugged is not a dead row: it simply is not a choice right now, and it
+        # comes back the moment its volume is mounted again.
+        if current.is_dir():
+            add(current, False)
+        for root in mounted:
+            add(root, False)
+        for entry in remembered_cards():
+            path = entry["path"]
+            if not path.is_dir():
+                continue
+            if not any((path / marker).exists() for marker in self.CARD_MARKERS):
+                # The folder is there and holds no autorun/, firmware/ or .mpcpm/:
+                # formatted or emptied, so it is not a card any more.
+                forget_card(path)
+                continue
+            add(path, True)
         return {"cards": out, "current": str(current)}
+
+    def forget_card(self, path: str) -> dict:
+        """Drop one card from the remembered list. Nothing on the card changes."""
+        target = Path(path).expanduser().resolve()
+        if target == self.card.root:
+            return {"ok": False, "errors": ["that is the card being shown"]}
+        if not forget_card(target):
+            return {"ok": False, "errors": [f"{target} is not in the remembered list"]}
+        return {"ok": True, "forgot": str(target)}
 
     def _card_entry(self, root: Path, current: Path) -> dict:
         if not root.is_dir():
             # A card that was unplugged: list it as gone rather than failing the
             # whole listing, so the page can offer the ones that are still there.
             return {"path": str(root), "name": root.name, "current": root == current,
-                    "mounted": False, "firmware": "", "launcher": "",
+                    "mounted": False, "firmware": "", "launcher": "", "id": None,
                     "initialised": False}
         card = Card(root)
         return {"path": str(root), "name": root.name,
                 "current": root == current,
+                # The name the card carries in its own state file, when it has one.
+                "id": card.card_id,
                 # A card that was unmounted while the page was open still lists,
                 # so the page can say so instead of failing on a dead path.
                 "mounted": root.is_dir(),
@@ -1070,7 +1115,9 @@ class App:
                 f"look like a card"]}
         with self._lock:
             self.card = Card(target)
-            remember_card(self.card.root)       # so the page can offer it next time
+            # so the page can offer it next time, and by id so a remount is the
+            # same card rather than a second entry
+            remember_card(self.card.root, self.card.ensure_card_id())
             # A different card is a different reading: drop what was cached about
             # the old one so the next request walks it instead of painting it.
             self._scan_at = None
@@ -1206,6 +1253,8 @@ def make_handler(app: App):
                     self._json(app.start_sync(ids, bool(body.get("dry_run"))))
                 elif self.path == "/api/card":
                     self._json(app.choose_card(str(body.get("path") or "")))
+                elif self.path == "/api/card/forget":
+                    self._json(app.forget_card(str(body.get("path") or "")))
                 elif self.path == "/api/card/ask":
                     self._json(app.ask_for_card())
                 elif self.path == "/api/firmware":
@@ -1328,7 +1377,7 @@ def serve(registry: Registry, card: Card, port: int = 8765,
     app = App(registry, card, github=github)
     # The card the server started on is one to remember too, so the page can offer it
     # after a restart onto a different volume.
-    remember_card(card.root)
+    remember_card(card.root, card.ensure_card_id())
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     url = f"http://127.0.0.1:{port}/"
     print(f"  {url}  - {card.root}")

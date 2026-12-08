@@ -85,6 +85,8 @@
   #cardpanel > div > * + * { margin-top:10px; }
   #cardlist { display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; }
   #cardlist .here { color:var(--fg); font-size:13px; }
+  #cardlist .forget { padding:1px 7px; color:var(--dim); border-color:transparent; }
+  #cardlist .forget:hover { color:var(--fg); }
   #cardpanel .hint { margin-left:8px; }
   #cardpathrow { display:flex; gap:8px; align-items:center; }
   /* Sized to what is in it by script, so the box is never a wall of empty space. */
@@ -2282,7 +2284,9 @@ window.onerror = (msg, src, line, col, err) => {
 
 // Which card. The server keeps acting on one card at a time, so this only swaps
 // which one: nothing is written, and the next state request walks the new one.
-document.getElementById("cardpick").onclick = async () => {
+document.getElementById("cardpick").onclick = () => openCardPanel();
+
+async function openCardPanel() {
   document.getElementById("cardpanel").hidden = false;
   const row = document.getElementById("cardpathrow");
   row.hidden = true;                                   // the path box is the fallback
@@ -2311,18 +2315,35 @@ document.getElementById("cardpick").onclick = async () => {
       box.append(here);
       return;
     }
-    const b = el("button", "", c.name + (c.mounted === false ? " (not mounted)" : ""));
+    // Only cards that are on disk are listed, so every row here is a real choice.
+    const b = el("button", "", c.name);
     b.title = why;
-    if (c.mounted === false) {
-      // Remembered from a previous session, and not plugged in now: offer it, but do
-      // not pretend pressing it would work.
-      b.disabled = true;
-    } else {
-      b.onclick = () => useCard(c.path);
-    }
+    b.onclick = () => useCard(c.path);
     box.append(b);
+    if (c.remembered) {
+      // The row is a memory, not a mount, so it can be dropped. Nothing on the card
+      // is touched; forgetting only stops the page offering it.
+      const x = el("button", "forget", "×");
+      x.title = "forget this card (nothing on it changes)";
+      x.onclick = () => forgetCard(c.path);
+      box.append(x);
+    }
   });
-};
+}
+
+async function forgetCard(path) {
+  const res = await fetch("/api/card/forget", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    log("✗ " + ((data.errors || ["could not forget that card"])[0]), true);
+    return;
+  }
+  log(`forgot ${path}`);
+  await openCardPanel();
+}
 document.getElementById("cardclose").onclick = () =>
   document.getElementById("cardpanel").hidden = true;
 document.getElementById("carduse").onclick = () => {

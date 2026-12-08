@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -129,10 +130,35 @@ class Card:
                 "installed": {},
                 "created": time.time(),
                 "generator": f"mpcpm {__version__}",
+                # A name for this card that survives being remounted under another
+                # volume name, so the page can tell "the same card, new path" from
+                # "another card".
+                "card_id": uuid.uuid4().hex,
             }
         )
         self.save_state(state)
         return state
+
+    @property
+    def card_id(self) -> str | None:
+        """This card's own name, or None for a card mpcpm has not written yet."""
+        return self._state_view().get("card_id")
+
+    def ensure_card_id(self) -> str | None:
+        """Give an already-managed card an id, once. A bare folder gets none.
+
+        The id lives in the state file, so this writes one field on the first switch
+        to a card that predates it. It refuses to create a state file for a folder
+        mpcpm has never managed: that would make it look initialised.
+        """
+        state = self.state()
+        if state.get("card_id"):
+            return state["card_id"]
+        if not self.state_path.is_file():
+            return None
+        state["card_id"] = uuid.uuid4().hex
+        self.save_state(state)
+        return state["card_id"]
 
     def set_firmware(self, firmware: str) -> dict:
         state = self.state()
@@ -292,28 +318,60 @@ CARDS_FILE = Path(os.environ.get("MPCPM_CARDS",
                                  Path.home() / ".config" / "mpcpm" / "cards.json"))
 
 
-def remembered_cards() -> list[Path]:
-    """Paths of cards used before, newest first. Best effort: a bad file is no cards."""
+def remembered_cards() -> list[dict]:
+    """Cards used before, newest first, as {"path": Path, "id": str | None}.
+
+    Best effort: a bad file is no cards, and the first version of this file held
+    plain paths, which still read.
+    """
     try:
         data = json.loads(CARDS_FILE.read_text())
     except (OSError, ValueError):
         return []
-    paths = data.get("cards") if isinstance(data, dict) else None
-    return [Path(p) for p in (paths or []) if isinstance(p, str)]
+    raw = data.get("cards") if isinstance(data, dict) else None
+    out: list[dict] = []
+    for item in raw or []:
+        if isinstance(item, str):
+            out.append({"path": Path(item), "id": None})
+        elif isinstance(item, dict) and isinstance(item.get("path"), str):
+            out.append({"path": Path(item["path"]), "id": item.get("id") or None})
+    return out
 
 
-def remember_card(root: Path) -> None:
-    """Add a card to the remembered list, newest first, without duplicates."""
-    root = Path(root).resolve()
-    paths = [p for p in remembered_cards() if p != root]
-    paths.insert(0, root)
+def _write_cards(entries: list[dict]) -> None:
     try:
         CARDS_FILE.parent.mkdir(parents=True, exist_ok=True)
         tmp = CARDS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"cards": [str(p) for p in paths[:8]]}, indent=1))
+        body = {"cards": [{"path": str(e["path"]), "id": e.get("id")} for e in entries]}
+        tmp.write_text(json.dumps(body, indent=1))
         tmp.replace(CARDS_FILE)
     except OSError:
         pass        # a read-only home costs the shortcut, not the page
+
+
+def remember_card(root: Path, card_id: str | None = None) -> None:
+    """Add a card to the remembered list, newest first, without duplicates.
+
+    `card_id` is the id in the card's own state file. It is what makes a volume that
+    remounts under another name (`/Volumes/MPC4GB-1`) the same card rather than a
+    second one, so it is stored beside the path and replaced whenever either matches.
+    """
+    root = Path(root).resolve()
+    keep = [e for e in remembered_cards()
+            if e["path"] != root and not (card_id and e["id"] == card_id)]
+    keep.insert(0, {"path": root, "id": card_id})
+    _write_cards(keep[:8])
+
+
+def forget_card(root: Path) -> bool:
+    """Drop a card from the remembered list. Nothing on the card is touched."""
+    root = Path(root).resolve()
+    entries = remembered_cards()
+    keep = [e for e in entries if e["path"] != root]
+    if len(keep) == len(entries):
+        return False
+    _write_cards(keep)
+    return True
 
 
 def find_mounted_cards(base: Path | None = None) -> list[Path]:
