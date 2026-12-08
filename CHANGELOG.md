@@ -62,7 +62,8 @@ and the terminal one place each to work in, and takes the network off the paint 
   launchers that cannot be adopted.
 - Updating an adopted package wrote the new folder beside the hand-named old one
   (`SampQOL OS` next to `SampQOL-0.3.0`), so the menu showed the package twice. The old
-  folder is retired into the card's trash and the record carries what was retired.
+  folder is retired into the card's trash, where `trash` lists it and `restore` puts it
+  back, and the record carries what was retired.
 - `newer` was computed only for recorded packages, and computing it asked GitHub once
   per catalogue row. It compares against a recognised version and reads the cache.
 - `Card.state()` was parsed on every access, about a thousand times per page load, and
