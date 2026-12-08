@@ -108,6 +108,16 @@ class Card:
         self._state_cache = None
         self._state_stamp = None
 
+    @property
+    def writes(self) -> int:
+        """How many times the state file has been written in this process.
+
+        A scan reads the state file as well as the card, so a write is a reason to
+        scan again. Comparing this counter is free; stat-ing a card that has gone
+        to sleep to find out the same thing is not.
+        """
+        return _STATE_WRITES[0]
+
     def init(self, firmware: str | None = None, force: bool = False) -> dict:
         state = self.state()
         if state.get("created") and not force:

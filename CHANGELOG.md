@@ -18,9 +18,21 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   read from mpcfirmware.com, which is machine-readable; Akai's page is rendered in
   JavaScript, so it cannot be read here but it is the page that offers the download. The
   URL is sent with the version, so the link and the claim cannot drift.
+- **The page paints the card it last read and rescans behind itself.** A scan walks
+  the card: 609 filesystem calls on a 121-package card here, and each of those is a
+  wake-up behind USB or a volume that has gone to sleep. The reading is kept at
+  `.mpcpm/scan.json` on the card, beside its state file, so a start draws the last
+  known card from one file read and takes a new one in the background. It travels
+  with the card, an install or a remove drops what it invalidated and reconciles the
+  rest in a thread, and **Rescan card** still walks the card on demand. When the
+  reading is over two minutes old the footer says so, with its age.
 
 ### Changed
 
+- **The page logs what a state request cost.** `state loaded in 210 ms (server 96 ms,
+  card read just now)`, on the first paint, on **Rescan** and on anything slower than
+  half a second. `PREFETCH_BUDGET` and the scan timings can be tuned from those
+  numbers instead of by feel.
 - **The catalogue credits Sample Mods.** `mpcpm import` clones their catalogue, which
   is CC BY 4.0: every imported draft carries `catalog: ... CC BY 4.0` in its file, and
   the README, the licence section, `docs/recipes.md` and the page's import hint say

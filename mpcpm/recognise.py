@@ -22,13 +22,15 @@ nearest id. Half a match would make ``remove`` act on the wrong package.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .card import MENU_DIRS, Card, CardError
-from .registry import Recipe, Registry
+from . import __version__
+from .card import MENU_DIRS, STATE_DIR, Card, CardError
+from .registry import Recipe, Registry, RegistryError
 from .source import compare_versions
 
 # What a scan found, and what mpcpm can do about it.
@@ -370,3 +372,132 @@ def mark(rows: list, found: list[Found]) -> list:
         else:
             row.reason = f"on the card ({seen}); {entry.reason}{claim}"
     return rows
+# ------------------------------------------------------------------ snapshot
+# A scan is a walk of the card: a marker check per launcher, one directory listing
+# per menu, one label file per entry, and the state file. On a warm card that is a
+# millisecond. Over USB, or with the volume asleep, every one of those is a wake-up
+# and the page waits for all of them before it paints anything.
+#
+# The answer only changes when the card does, so the last one is kept beside the
+# state file in `.mpcpm/` and drawn while a fresh scan runs behind the page. It lives
+# on the card rather than in this machine's cache for the reason the state file does:
+# it describes this card, it travels with it, and a second machine reading the card
+# starts from what the first one saw. It costs one file read, and every request
+# already reads the state file in the same directory.
+SNAPSHOT_FILE = "scan.json"
+
+# Parsed once per file change: the page asks for the snapshot on every request.
+# Keyed by the file, because one process can be reading a card either side of a
+# card being swapped.
+_snapshot_cache: dict[str, tuple] = {}
+
+
+def snapshot_path(card: Card) -> Path:
+    return card.root / STATE_DIR / SNAPSHOT_FILE
+
+
+def _record(card: Card) -> dict | None:
+    """The stored reading of this card, parsed once per file change."""
+    path = snapshot_path(card)
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    stamp = (info.st_mtime_ns, info.st_size)
+    hit = _snapshot_cache.get(str(path))
+    if hit and hit[0] == stamp:
+        return hit[1]
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    _snapshot_cache[str(path)] = (stamp, data)
+    return data
+
+
+def _entry_dict(entry: Found) -> dict:
+    return {"path": entry.path, "label": entry.label, "status": entry.status,
+            "version": entry.version, "evidence": entry.evidence,
+            "recipe": entry.id, "reason": entry.reason,
+            "adoptable": bool(entry.adoptable)}
+
+
+def _entry_from(data: dict, registry: Registry) -> Found:
+    """A stored entry, with its recipe looked up again.
+
+    A recipe that has left the registry does not delete the folder it described:
+    the entry stays on the card and is reported as unrecognised, because that is
+    what it now is.
+    """
+    rid = data.get("recipe")
+    recipe = None
+    if rid:
+        try:
+            recipe = registry.get(rid)
+        except RegistryError:
+            return Found(path=data.get("path") or "", label=data.get("label") or "",
+                         status=UNRECOGNISED, version=data.get("version"),
+                         evidence=data.get("evidence") or "",
+                         reason=f"'{rid}' is no longer in the registry")
+    return Found(path=data.get("path") or "", label=data.get("label") or "",
+                 status=data.get("status") or UNRECOGNISED,
+                 version=data.get("version"), evidence=data.get("evidence") or "",
+                 recipe=recipe, reason=data.get("reason") or "",
+                 adoptable=bool(data.get("adoptable")))
+
+
+def snapshot(card: Card, registry: Registry) -> tuple[list[Found] | None, float | None]:
+    """The last reading of this card and when it was taken. None means never read."""
+    record = _record(card)
+    if not record:
+        return None, None
+    entries = record.get("entries")
+    if not isinstance(entries, list):
+        return None, None
+    at = record.get("at")
+    return ([_entry_from(e, registry) for e in entries if isinstance(e, dict)],
+            float(at) if isinstance(at, (int, float)) else None)
+
+
+def save_snapshot(card: Card, found: list[Found]) -> float:
+    """Keep this reading on the card. Returns when it was taken."""
+    at = time.time()
+    path = snapshot_path(card)
+    data = {"at": at, "generator": f"mpcpm {__version__}", "entries": [_entry_dict(e) for e in found]}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
+        tmp.replace(path)
+    except OSError:
+        # A card that will not take the file costs the next start a scan, which is
+        # what happened before there was a snapshot at all.
+        pass
+    return at
+
+
+def drop_snapshot(card: Card, ids: set[str]) -> bool:
+    """Take these ids out of the stored reading, keeping when it was taken.
+
+    A write knows what it touched, so the page does not have to wait for a walk to
+    stop showing the old entry. The timestamp is left alone: this is the same
+    reading with one fact removed, and saying it was taken just now would be a lie.
+    """
+    record = _record(card)
+    if not record or not isinstance(record.get("entries"), list):
+        return False
+    kept = [e for e in record["entries"]
+            if not (isinstance(e, dict) and e.get("recipe") in ids)]
+    if len(kept) == len(record["entries"]):
+        return False
+    record = {**record, "entries": kept}
+    path = snapshot_path(card)
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(record, indent=1, sort_keys=True))
+        tmp.replace(path)
+    except OSError:
+        return False
+    return True

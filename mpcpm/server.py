@@ -103,6 +103,19 @@ class App:
         self._prefetch_lock = threading.Lock()
         self._prefetching = False
         self._prefetched_at = 0.0
+        self._scan_lock = threading.Lock()
+        self._scanning = False
+        self._scan_at: float | None = None
+        # None until this process scans something: writes that happened before it
+        # started are already in the snapshot the last run left behind.
+        self._scanned_at_write: int | None = None
+        # The first request of a run refreshes the snapshot behind the page even
+        # when it is young, so a card swapped into the same slot corrects itself.
+        self._scan_fresh = False
+        # A rescan is queued or running: the snapshot is being reconciled, so a
+        # request serves it rather than walking the card a second time.
+        self._scan_pending = False
+        self.last_scan = {"ms": None, "at": None}
         self.started_at = time.time()
         self.import_job = {"running": False, "started": None, "done_at": None,
                            "written": 0, "kept_local": 0, "error": None}
@@ -201,15 +214,95 @@ class App:
             with self._prefetch_lock:
                 self._prefetching = False
 
-    def state(self) -> dict:
+    # A snapshot older than this is refreshed behind the page rather than in front
+    # of it. A scan is one directory and a few files, so redoing it is cheap when
+    # the card is awake, and it is not worth a second of the reader's time to be
+    # sure of it when it is not.
+    SCAN_REFRESH = 30.0
+    # Past this, the page says how old the reading is instead of showing it bare.
+    SCAN_STALE = 120.0
+
+    def _scan(self) -> list:
+        """Walk the card, and keep the reading on the card for the next start.
+
+        The lock spans the walk: a request that decides it must scan and a background
+        refresh can both arrive, and two walks would fight over the same temp file for
+        no gain. The second one waits and finds the snapshot it wanted.
+        """
+        with self._scan_lock:
+            # Taken before the walk: a write that lands mid-scan is not reflected in
+            # what the scan saw, so the counter stays mismatched and the next request
+            # scans again rather than serving a reading that raced it.
+            written = self.card.writes
+            started = time.perf_counter()
+            found = recognise.scan(self.card, self.registry)
+            self._scan_at = recognise.save_snapshot(self.card, found)
+            self._scanned_at_write = written
+            self._scan_fresh = True
+            self.last_scan = {"ms": round((time.perf_counter() - started) * 1000, 1),
+                              "at": self._scan_at}
+        return found
+
+    def _refresh_scan(self) -> None:
+        """Rescan behind the page: one at a time, and never inside a request."""
+        with self._scan_lock:
+            if self._scanning:
+                return
+            self._scanning = True
+        try:
+            self._scan()
+        except Exception:  # noqa: BLE001 - a failed rescan leaves the last one in place
+            pass
+        finally:
+            with self._scan_lock:
+                self._scanning = False
+                self._scan_pending = False
+
+    def _found(self) -> tuple[list, dict]:
+        """What is on the card, from the snapshot, and how old that reading is.
+
+        The snapshot is one small file in `.mpcpm/` beside the state file, so a
+        request reads two files instead of walking the card: a volume that has gone to
+        sleep, or a card behind a slow USB reader, no longer pays for a directory walk
+        on every paint. A stale reading is still a reading, so it is served and
+        labelled with its age while a fresh scan runs behind it.
+        """
+        found, at = recognise.snapshot(self.card, self.registry)
+        # A write by this process is not in the snapshot, and a stale reading would
+        # offer an install on top of something that just landed. A reconciliation
+        # already in flight counts as covered: the write's own entries were dropped
+        # from the snapshot when it happened.
+        wrote = (self._scanned_at_write is not None
+                 and self.card.writes != self._scanned_at_write
+                 and not self._scan_pending)
+        if found is None or wrote:
+            # Either this card has never been scanned, or something wrote to it since
+            # the last scan. There is nothing honest to paint, so this request walks
+            # it once; every later one reads the snapshot.
+            found = self._scan()
+            return found, {"at": self._scan_at, "age": 0.0, "stale": False,
+                           "ms": self.last_scan["ms"]}
+        age = max(0.0, time.time() - (at or 0.0))
+        if age > self.SCAN_REFRESH or not self._scan_fresh:
+            threading.Thread(target=self._refresh_scan, daemon=True).start()
+        return found, {"at": at, "age": round(age, 1), "stale": age > self.SCAN_STALE,
+                       "ms": self.last_scan["ms"]}
+
+    def state(self, fresh_scan: bool = False) -> dict:
         # Everything below reads the cache. A cold cache shows "not read yet" in the
         # spots it has nothing for, and the next fetch fills them in.
+        started = time.perf_counter()
         self._prefetch()
         rows = resolve.evaluate_all(self.registry, self.card, self.github,
                                    cached_only=True)
         # What a launcher left on the card that this tool never installed. Applied
         # before anything is rendered so those rows stop reading as installable.
-        found = recognise.scan(self.card, self.registry)
+        if fresh_scan:
+            found = self._scan()
+            scan = {"at": self._scan_at, "age": 0.0, "stale": False,
+                    "ms": self.last_scan["ms"]}
+        else:
+            found, scan = self._found()
         rows = recognise.mark(rows, found)
         rows = resolve.annotate_reinstalls(rows, self.card)
         for row in rows:
@@ -261,14 +354,22 @@ class App:
             # What is on the card that has no record: the page cannot offer install
             # actions for something that is already there.
             "found": [entry.as_dict() for entry in found],
+            # When the card was last read, and whether the page should say so. A
+            # snapshot is painted at any age: the alternative is a blank page behind
+            # a sleeping volume.
+            "scan": scan,
             "kinds": sorted({r.recipe.kind for r in visible}),
-            "catalogue": self.catalogue(),
+            "catalogue": self.catalogue(found),
             "catalogue_hint": self.catalogue_hint(),
             # What parking would do, computed here and written nowhere: the page
             # shows it and the button acts on it, so both read the same list.
             "park": park_info,
             "build": {
                 "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.started_at)),
+                # How long this request took to answer, measured by the server rather
+                # than by the browser. The page prints it, because the prefetch and
+                # scan constants are guesses until they are tuned against real numbers.
+                "ms": round((time.perf_counter() - started) * 1000, 1),
                 # Which mpcpm this page is being served by. The page draws it in the
                 # header, because a checkout and a wheel look identical otherwise.
                 "version": __version__,
@@ -421,7 +522,7 @@ class App:
         except Exception:  # noqa: BLE001 - a version we cannot order is not an update
             return None
 
-    def catalogue(self) -> list[dict]:
+    def catalogue(self, found: list | None = None) -> list[dict]:
         """Everything known for this card's device family, installable or not."""
         stats = {}
         releases: dict = {}
@@ -441,8 +542,11 @@ class App:
         inventory = self._inventoried()
         staged = (self.card.state().get("staged") or {})
         # What a launcher left on the card without a record. The catalogue has to
-        # know, because "install" over a working copy is the wrong offer.
-        scanned = {e.id: e for e in recognise.scan(self.card, self.registry) if e.id}
+        # know, because "install" over a working copy is the wrong offer. It is the
+        # same reading the rows were marked from: `state()` has already scanned or
+        # read the snapshot, and scanning twice per page load was the old cost.
+        scanned = {e.id: e for e in (found if found is not None else self._found()[0])
+                   if e.id}
         for recipe in self.registry:
             if recipe.is_reference or "mpc-sample" not in recipe.devices:
                 continue
@@ -601,6 +705,21 @@ class App:
                          daemon=True).start()
         return dict(self.sync_job)
 
+    def _card_changed(self, *ids: str) -> None:
+        """A write landed: update the reading now, and reconcile it behind the page.
+
+        The action knows what it touched, so the page does not have to wait for a
+        walk: the entries for those ids are dropped in place (what they said is no
+        longer true, whether the write installed something or took it off), and a
+        real scan reconciles the rest in a background thread. On a warm card that
+        scan is about a tenth of a second; on a slow one it is nobody's problem.
+        """
+        if ids:
+            recognise.drop_snapshot(self.card, set(ids))
+        with self._scan_lock:
+            self._scan_pending = True
+        threading.Thread(target=self._refresh_scan, daemon=True).start()
+
     def _run_sync(self, ids: list[str], dry_run: bool) -> None:
         job = self.sync_job
         try:
@@ -611,6 +730,9 @@ class App:
         except Exception as exc:  # noqa: BLE001 - surfaced to the page
             job["error"] = str(exc)
         finally:
+            if not dry_run:
+                self._card_changed(*[r.get("id") for r in job["results"]
+                                     if r.get("ok") and r.get("id")])
             job["done"] = job["total"]
             job["current"] = ""
             job["running"] = False
@@ -705,6 +827,7 @@ class App:
             # launcher away leaves them on the card but unbootable.
             stranded = install.stranded_by_removing(self.card, recipe)
             entry = install.uninstall(recipe, self.card)
+            self._card_changed(rid)
             return {"ok": True, "id": rid, "removed": entry, "dependents": dependents,
                     "stranded": stranded}
 
@@ -731,6 +854,8 @@ class App:
                 left = recognise.data_left_alone(entry, self.card)
                 if left:
                     kept[rid] = left
+            if done:
+                self._card_changed(*[d["id"] for d in done])
             return {"ok": True, "adopted": done, "refused": refused, "kept": kept,
                     "firmware": self.card.firmware_recorded}
 
@@ -753,6 +878,7 @@ class App:
                 installed.pop(rid, None)
             if dropped:
                 self.card.save_state(state)
+                self._card_changed(*dropped)
             return {"ok": True, "forgotten": dropped, "refused": refused}
 
     def trash_summary(self) -> dict:
@@ -792,6 +918,7 @@ class App:
                 out = install.restore(self.card, rid)
             except install.InstallError as exc:
                 return {"ok": False, "errors": [str(exc)]}
+            self._card_changed(rid)
             return {"ok": True, **out}
 
     def stage(self, rid: str) -> dict:
@@ -812,6 +939,7 @@ class App:
             expect = self.github.published_sha256(release, recipe.sha256_asset, asset)
             path, digest = download(asset, expect)
             entry = install.stage(recipe, path, self.card, release.version, digest)
+            self._card_changed(rid)
             return {"ok": True, "id": rid, "version": release.version,
                     "file": entry["file"], "sha256": digest}
 
@@ -919,9 +1047,12 @@ def make_handler(app: App):
         def do_GET(self) -> None:
             if self.path in ("/", "/index.html"):
                 self._send(UI_PATH.read_bytes(), "text/html; charset=utf-8")
-            elif self.path == "/api/state":
+            elif self.path.split("?")[0] == "/api/state":
+                # ?fresh=1 is the Rescan button: it walks the card instead of reading
+                # the snapshot. Nothing else should, because that is the wait.
+                fresh = "fresh=1" in (self.path.split("?")[1] if "?" in self.path else "")
                 try:
-                    self._json(app.state())
+                    self._json(app.state(fresh_scan=fresh))
                 except Exception as exc:  # noqa: BLE001 - surface it to the page
                     self._json({"error": str(exc)}, 500)
             elif self.path.startswith("/api/report"):
