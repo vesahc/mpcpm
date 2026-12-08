@@ -189,8 +189,15 @@
   .switch button { border:none; border-radius:0; padding:4px 10px; font-size:12.5px;
                    background:transparent; color:var(--dim); }
   .switch button.on { background:var(--fg); color:var(--bg); font-weight:600; }
-  .group { color:var(--dim); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em;
-           padding:16px 2px 6px; border-bottom:1px solid var(--line); }
+  .group, .groupbtn { color:var(--dim); font-size:11.5px; text-transform:uppercase;
+           letter-spacing:.06em; padding:16px 2px 6px; border-bottom:1px solid var(--line); }
+  /* A heading is also the filter for its block, which is the shortest way to move
+     between the groups: click it to see only that one, click again to come back. */
+  .groupbtn { display:block; width:100%; background:none; text-align:left;
+              font-family:inherit; border:0; border-bottom:1px solid var(--line);
+              cursor:pointer; }
+  .groupbtn:hover { color:var(--fg); }
+  .groupbtn.on { color:var(--accent); }
   /* A type heading under a host grouping: quieter than the group, and no rule of
      its own, so the two do not read as sibling sections. */
   .groupkind { text-transform:none; letter-spacing:0; font-size:11.5px;
@@ -306,8 +313,9 @@
     <div class="filters">
     <span id="checks">
     <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
-    <label class="check"><input type="checkbox" id="cardonly"> runs on the SD card</label>
+    <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
+    <label class="check"><input type="checkbox" id="webonly"> opens in a browser</label>
 
     <label class="check"><input type="checkbox" id="hideoncard"> hide installed</label>
     </span>
@@ -405,7 +413,7 @@ const SAVED_UI = (() => {
 // whichever branch happens to be last.
 const SORT_KEYS = ["stars", "released", "kind", "status", "name"];
 const ui = Object.assign(
-  { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false,
+  { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false, webOnly: false,
   showAllFirmware: false,
     cardOnly: false, hideOnCard: false,
     dismissedLauncher: false, q: "", limit: 50 },
@@ -436,7 +444,12 @@ const WHERE = { desktop: "runs on this computer", browser: "runs in a browser",
 // row can even do: a stock-app mod patches the app, a system installs to the card, a
 // tool is carried for the computer. It is the grouping, and the chosen sort applies
 // inside each group.
-const WHERE_RANK = { stock: 0, card: 1, desktop: 2, browser: 3, docs: 4, other: 5 };
+const WHERE_RANK = { card: 0, desktop: 1, stock: 2, browser: 3, docs: 4, other: 5 };
+// The host group each filter narrows to: a heading is a button for its own block.
+const HOST_FILTER = { stock: "stockonly", card: "cardonly", desktop: "deskonly",
+                      browser: "webonly" };
+const HOST_UI = { stock: "stockOnly", card: "cardOnly", desktop: "deskOnly",
+                  browser: "webOnly" };
 const WHERE_GROUP = { stock: "runs in the stock app", card: "installs to the card",
                       desktop: "runs on this computer", browser: "opens in a browser",
                       docs: "documentation", other: "elsewhere" };
@@ -640,9 +653,11 @@ function renderTabs() {
       + "listed underneath. "
       + "“Most starred” and “newest update” come from GitHub; stars are a rough "
       + "popularity signal, not a quality one.";
-  const desk = document.getElementById("deskonly");
-  desk.disabled = ui.view !== "catalogue";
-  if (desk.disabled) desk.checked = false;
+  ["deskonly", "webonly"].forEach(id => {
+    const box = document.getElementById(id);
+    box.disabled = ui.view !== "catalogue";
+    if (box.disabled) box.checked = false;
+  });
   const cardcb = document.getElementById("cardonly");
   cardcb.disabled = ui.view !== "catalogue";
   // The footer's Catalogue link sets `ui.cardOnly` before this runs, so the box has
@@ -710,12 +725,17 @@ function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
     // to do with the card.
     if (!ui.showAllFirmware) rows = rows.filter(r => r.target !== "card" || fitsFirmware(r));
     if (!ignoreKind && ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
-    if (ui.stockOnly) rows = rows.filter(r => r.stock);
-    if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
-    if (ui.cardOnly) rows = rows.filter(r => r.target === "card");
+    // One host at a time, and by the same rule the groups use: "runs on a computer"
+    // is the desktop tools, the sites have their own box, and "installs to the card"
+    // is the card block, so a stock-app patch that also lands on the card is not
+    // counted twice.
+    if (ui.stockOnly) rows = rows.filter(r => whereOf(r) === "stock");
+    if (ui.cardOnly) rows = rows.filter(r => whereOf(r) === "card");
+    if (ui.deskOnly) rows = rows.filter(r => whereOf(r) === "desktop");
+    if (ui.webOnly) rows = rows.filter(r => whereOf(r) === "browser");
     // "hide installed" drops what mpcpm has a record of. There is no separate
-    // "installable" tick: the row's own button already answers whether anything can
-    // be done with it, and for a computer app that button is Carry.
+    // "installable" tick: the row's own button already answers whether anything can be
+    // done with it, and for a computer app that button is Carry.
     if (ui.hideOnCard) rows = rows.filter(r => !r.recorded);
   }
   rows = rows.filter(matchesQuery);
@@ -744,8 +764,9 @@ function renderCatalogue(searching = false) {
     // Name what emptied it. A filter that leaves an empty list looked like a fault
     // ("nothing in this view") rather than like the answer to a question.
     const on = [ui.stockOnly ? "runs in stock app" : "",
-                ui.cardOnly ? "runs on the SD card" : "",
+                ui.cardOnly ? "installs to the card" : "",
                 ui.deskOnly ? "runs on a computer" : "",
+                ui.webOnly ? "opens in a browser" : "",
                 ui.hideOnCard ? "not installed" : ""].filter(Boolean);
     box.append(el("div", "empty", searching
       ? `nothing matches “${ui.q}”`
@@ -761,10 +782,20 @@ function renderCatalogue(searching = false) {
   let lastKind = null;
   const hiddenByFirmware = ui.showAllFirmware || searching ? 0
     : (state.catalogue || []).filter(r => !fitsFirmware(r)).length;
+  const perHost = {};
+  rows.forEach(r => { perHost[whereOf(r)] = (perHost[whereOf(r)] || 0) + 1; });
   rows.forEach(r => {
     const host = whereOf(r);
     if (host !== last) {
-      box.append(el("div", "group", WHERE_GROUP[host] || host));
+      const filter = HOST_FILTER[host];
+      const head = el(filter ? "button" : "div", filter ? "groupbtn" : "group",
+                      (WHERE_GROUP[host] || host) + (filter ? `  ${perHost[host]}` : ""));
+      if (filter) {
+        if (document.getElementById(filter).checked) head.classList.add("on");
+        head.title = `show only these ${perHost[host]}`;
+        head.onclick = () => setHostFilter(host);
+      }
+      box.append(head);
       last = host;
       lastKind = null;
     }
@@ -856,11 +887,9 @@ function renderCatalogue(searching = false) {
         reported.append(src);
       }
     }
-    const where = r.target === "card" ? "runs on the SD card"
-                : r.target === "desktop" ? "runs on this computer"
-                : r.target === "browser" ? "opens in a browser"
-                : r.target === "docs" ? "reference material" : "elsewhere";
-    left.append(name, el("div", "meta where", where),
+    // The row's own location line and the group heading are the same fact, so they
+    // come from the same place: a stock-app patch says so instead of "on the SD card".
+    left.append(name, el("div", "meta where", WHERE_GROUP[whereOf(r)] || "elsewhere"),
                 el("div", "meta", r.summary || ""),
                 workingLine(r) || "",
                 why ? el("div", "meta why", why) : "",
@@ -2259,23 +2288,20 @@ document.getElementById("dry").onclick = () => {
   sync(updatable(shownRows).concat(installable(shownRows)).map(r => r.id), true);
 };
 document.getElementById("sort").onchange = e => { ui.sort = e.target.value; saveUi(); render(); };
-document.getElementById("stockonly").onchange = e => { ui.stockOnly = e.target.checked; saveUi(); render(); };
-document.getElementById("deskonly").onchange = e => {
-  ui.deskOnly = e.target.checked;
-  if (ui.deskOnly) {
-    ui.cardOnly = false;
-    document.getElementById("cardonly").checked = false;
-  }
+// The host filters are one choice, not four: picking a block is how you move to it,
+// from the checkbox or from the heading that names the block.
+function setHostFilter(host) {
+  const on = host && !ui[HOST_UI[host]] ? host : null;   // clicking the live one clears it
+  Object.entries(HOST_UI).forEach(([h, flag]) => { ui[flag] = h === on; });
+  Object.entries(HOST_FILTER).forEach(([h, id]) => {
+    document.getElementById(id).checked = !!ui[HOST_UI[h]];
+  });
   saveUi(); render();
-};
-document.getElementById("cardonly").onchange = e => {
-  ui.cardOnly = e.target.checked;
-  if (ui.cardOnly) {
-    ui.deskOnly = false;
-    document.getElementById("deskonly").checked = false;
-  }
-  saveUi(); render();
-};
+}
+Object.keys(HOST_UI).forEach(host => {
+  document.getElementById(HOST_FILTER[host]).onchange =
+    e => setHostFilter(e.target.checked ? host : null);
+});
 window.onerror = (msg, src, line, col, err) => {
   try { log("✗ page error: " + ((err && err.message) || msg), true); } catch (_) {}
 };
@@ -2552,6 +2578,7 @@ document.getElementById("q").value = ui.q || "";
 document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";
 document.getElementById("deskonly").checked = ui.deskOnly && ui.view === "catalogue";
+document.getElementById("webonly").checked = ui.webOnly && ui.view === "catalogue";
 document.querySelectorAll("#viewswitch button").forEach(
   x => x.classList.toggle("on", x.dataset.view === ui.view));
 
