@@ -80,9 +80,17 @@
   /* The card picker is a choice, not a warning: the page's own line, not the amber. */
   .banner.pick { border-color:var(--line);
                  background:color-mix(in srgb, var(--fg) 4%, transparent); }
+  /* The banner's paragraphs sit flush by default, which is fine for one line and
+     cramped for a panel: give the picker's lines room to breathe. */
+  #cardpanel > div > * + * { margin-top:10px; }
+  #cardlist { display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; }
+  #cardlist .here { color:var(--fg); font-size:13px; }
+  #cardpanel .hint { margin-left:8px; }
+  #cardpathrow { display:flex; gap:8px; align-items:center; }
+  /* Sized to what is in it by script, so the box is never a wall of empty space. */
   #cardpath { font:inherit; font-size:12.5px; padding:5px 8px; border-radius:7px;
               border:1px solid var(--line); background:var(--card); color:var(--fg);
-              width:19em; }
+              width:12em; }
 
   /* Actions write to the card; the checks and the sort only narrow the list. Two
      rows normally, because they are different kinds of control. With the checks
@@ -257,9 +265,10 @@
         to either card, and an install in progress stops it.</p>
       <p id="cardlist"></p>
       <p class="sub"><button id="cardbrowse" class="primary">Browse…</button>
-        <span id="cardhint">opens the Finder's folder dialog</span></p>
-      <p class="sub"><input id="cardpath" placeholder="/Volumes/NAME"
-             aria-label="Path to the card">
+        <span class="hint">opens the Finder's folder dialog</span>
+        <button id="cardtype" class="quiet">or type a path</button></p>
+      <p class="sub" id="cardpathrow" hidden>
+        <input id="cardpath" placeholder="/Volumes/NAME" aria-label="Path to the card">
         <button id="carduse">Use this path</button></p>
     </div>
     <div class="actions"><button id="cardclose" class="quiet">Close</button></div>
@@ -2276,6 +2285,9 @@ window.onerror = (msg, src, line, col, err) => {
 // which one: nothing is written, and the next state request walks the new one.
 document.getElementById("cardpick").onclick = async () => {
   document.getElementById("cardpanel").hidden = false;
+  const row = document.getElementById("cardpathrow");
+  row.hidden = true;                                   // the path box is the fallback
+  document.getElementById("cardpath").value = "";
   const box = document.getElementById("cardlist");
   box.textContent = "";
   let data;
@@ -2288,13 +2300,22 @@ document.getElementById("cardpick").onclick = async () => {
   const cards = data.cards || [];
   if (!cards.length) box.append(el("span", "sub", "nothing mounted that looks like a card"));
   cards.forEach(c => {
-    const b = el("button", c.current ? "primary" : "", c.name);
-    b.title = c.path + (c.firmware ? ` · ${c.firmware}` : " · no firmware recorded") +
+    const why = c.path + (c.firmware ? ` · ${c.firmware}` : " · no firmware recorded") +
       (c.initialised ? "" : " · nothing recorded on it yet") +
-      (c.mounted === false ? " · not mounted any more" : "") +
-      (c.current ? " · the one being shown" : "");
+      (c.mounted === false ? " · not mounted any more" : "");
+    if (c.current) {
+      // The card being shown is not a choice, so it is not a button: a button that
+      // does nothing when pressed reads as broken.
+      const here = el("span", "here", `${c.name} ${c.firmware || ""}`.trim());
+      const note = el("span", "sub hint", "the card being shown");
+      note.title = why;
+      box.append(here, note);
+      return;
+    }
+    const b = el("button", "", c.name + (c.mounted === false ? " (not mounted)" : ""));
+    b.title = why;
     b.onclick = () => useCard(c.path);
-    box.append(b, document.createTextNode(" "));
+    box.append(b);
   });
 };
 document.getElementById("cardclose").onclick = () =>
@@ -2302,6 +2323,17 @@ document.getElementById("cardclose").onclick = () =>
 document.getElementById("carduse").onclick = () => {
   const typed = document.getElementById("cardpath").value.trim();
   if (typed) useCard(typed);
+};
+// A typed path is the fallback, so it stays folded away until asked for.
+document.getElementById("cardtype").onclick = () => {
+  const row = document.getElementById("cardpathrow");
+  row.hidden = !row.hidden;
+  if (!row.hidden) document.getElementById("cardpath").focus();
+};
+document.getElementById("cardpath").oninput = (e) => {
+  // Fit the box to the path being typed instead of a fixed wall of empty space.
+  const n = Math.max(12, Math.min(34, e.target.value.length + 2));
+  e.target.style.width = n + "ch";
 };
 // The Finder dialog is the way in: a card has a volume name, not a path you
 // remember. The request stays open while the dialog does, so the button says so.
