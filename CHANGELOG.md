@@ -84,8 +84,11 @@ and the terminal one place each to work in, and takes the network off the paint 
   no longer hides the package from the card list, which it did: Melodee vanished from
   the list and appeared only in the trash after an update.
 - An install job's result appears on the row it changed (`✓ 0.13.1 - 58 files`),
-  not only in the transcript at the bottom of the page, where a row that goes back to
-  looking idle reads as "nothing happened".
+  at the bottom of the row with the progress line it replaces, not only in the
+  transcript under the list, where a row that goes back to looking idle reads as
+  "nothing happened".
+- Two actions on a row sit side by side always. Which rows wrapped came down to how
+  wide their two labels happened to be, so half of them stacked and half did not.
 - An adopted record claimed what its recipe *would* install rather than where the
   package is, so MPC 600 S claimed the card root and the boot slot while sitting in
   `autorun/mods/`, and the page reported it fighting SampleBoot over a slot neither
