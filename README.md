@@ -94,6 +94,20 @@ Catalogue's job, where `installable` answers it in one tick. A card with nothing
 it yet gets one banner saying to start with a boot menu, with a button into that
 filtered view.
 
+Four words turn up on a row, and they are not four degrees of the same thing: two
+move files, one renames a folder, one only edits a record, and one destroys.
+
+| Verb | On which row | What it does to the card | Way back |
+|---|---|---|---|
+| **Remove** | an installed one, whose files mpcpm wrote | moves them into `.mpcpm/trash/<stamp>-<id>/` and keeps the record that puts them back, so the row becomes a trash row | `restore <id>` |
+| **Park** | a system this firmware refuses, SampleBoot only | renames `autorun/mods/<Name>` to `_<Name>`, so the menu skips it. Nothing is deleted and no file is moved | `unpark` |
+| **Forget** | an adopted one, whose files mpcpm never wrote | drops mpcpm's record of it. The files stay exactly where they are | `adopt` again |
+| **Delete** | a trash row, either kind | deletes that one trash folder for good. A removal keeps its record, so the package still reads as removed rather than becoming installable again | none; `empty-trash --all` is the bulk form |
+
+Park is about the boot menu rather than the files, and Forget is about the record;
+Delete is the only one of the four that destroys anything. `remove --forget` drops a
+removal record without restoring it, which is Forget's half for a tombstone.
+
 The firmware selector filters both tabs, and `all firmware` shows what needs a
 different stock version instead of hiding it. A build the firmware refuses gets a
 warning on its own row and its own **Park** button. Only a boot *menu* that cannot
