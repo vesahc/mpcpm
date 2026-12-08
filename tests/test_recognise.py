@@ -575,4 +575,12 @@ def test_updating_an_adopted_package_retires_the_folder_it_came_from(tmp_path):
     assert (card.root / "autorun/mods/sampqol/autorun/autorun.sh").is_file()
     trashed = [p.name for p in (card.root / ".mpcpm/trash").iterdir()]
     assert len(trashed) == 1 and trashed[0].endswith("-sampqol-old")
-    assert card.installed["sampqol"]["retired"] == "autorun/mods/SampQOL-0.3.0"
+    assert card.installed["sampqol"]["retired"]["path"] == "autorun/mods/SampQOL-0.3.0"
+
+    # The folder is in the trash where a person can see it, and restorable.
+    listed = install.trashed(card)
+    assert [item["kind"] for item in listed] == ["superseded"]
+    install.restore(card, "sampqol")
+    assert (card.root / "autorun/mods/SampQOL-0.3.0/mpcqol.so").is_file()
+    assert not (card.root / ".mpcpm/trash").exists() or not any(
+        (card.root / ".mpcpm/trash").iterdir())
