@@ -5,13 +5,33 @@ pre-1.0: everything ships in the current minor line until a stock firmware lands
 which is when the claims, the gate and the recipes move at once. So 0.4.x carries the
 work, and a firmware is the reason for 0.5.0 rather than a feature being the reason.
 
-## [Unreleased]
+## [0.4.2] - 2026-12-08
+
+A card records the point build it is on (`1.4.0.8`), but the thing that decides what
+runs is the stock line (`1.4.x`): MP Selector's API moves between lines, and Akai
+ships patches inside one. The selector, the rows and the gate all speak in lines now,
+and a card inside the line a recipe names is allowed whichever side of the author's
+build it sits on. Carrier apps came along for the ride: a carried computer installer
+is card content, so it is listed on the Card tab, opened, updated and removed like
+one.
+
+### Added
+
+- **`mpcpm --version`**, and the page's header says which build is serving it
+  (`mpcpm v0.4.2`, linked to the repo). A checkout and a wheel look identical
+  otherwise, and a bug report needs the version.
+- **A carried computer app is a row on the Card tab.** Its installer lives in
+  `_mpcpm/tools` on the card, so it travels with it: the block shows the app's own
+  description, its version, **Show folder** to open where it is, and **Remove** to
+  take the whole folder into the trash, with Restore putting it back.
+- **A carried app says when the project has published since**: the row reads
+  `carried 0.12.0 → 0.13.1` and offers to carry the newer build in place.
 
 ### Changed
 
 - **The firmware selector lists stock lines, not point builds.** `1.4.x` and `1.3.x`
   are the choices; the build a card is on is stated beside them and recorded when a
-  line is picked. Two point builds were two entries for one decision, and the third
+  line is picked. Two point builds were two entries for one decision, and a third
   build of a line would have been a third entry that changed nothing.
 - **The gate judges a card's line, not its point build.** A card inside the family a
   recipe was written for is allowed whichever side of the named build it sits on;
@@ -24,6 +44,30 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   build its author tested, and a firmware entry's `min:` still applies.
 - **Rows name firmware by line** (`targets 1.3.x`, `needs 1.4.x`), so a row and the
   selector no longer describe the same requirement two ways.
+- **The Card view says what a thing is**, not only what state it is in: each row
+  carries the recipe's one-line summary above its state line.
+- **The stock-firmware and sort selects right-align their values**, the sort list's
+  longest label is `by type` rather than a sentence, and "all firmware" is `all fw`.
+  A select is as wide as its widest option, which is most of why those controls looked
+  oversized.
+- **`installable` is gone.** With a per-row action on everything and carried apps on
+  the Card tab, the tick asked a question the list already answered, and combined with
+  "runs on a computer" it emptied the list.
+
+### Fixed
+
+- **Opening a carried installer from the Catalogue unpacks it in place**, and the
+  Card tab's action now opens the folder instead, which is what "where is the thing I
+  carried" means. The Catalogue's button says Run installer.
+- **A carry reports on its own row**: `carrying…` while it downloads, and the failure
+  stays there rather than only in the transcript. A tool listed with a link and no
+  release shows `no download` instead of a button that could only fail.
+- **A computer app is no longer judged by the card's firmware.** A desktop tool was
+  filtered out, or dimmed, by a stock version that says nothing about whether it runs
+  on this computer.
+- **The installed wheel declares its UI.** `mpcpm/ui` was reaching the archive through
+  a `package-data` glob rather than being named, which setuptools warns about on every
+  install.
 
 ## [0.4.1] - 2026-12-08
 
