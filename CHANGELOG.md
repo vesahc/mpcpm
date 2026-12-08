@@ -13,6 +13,11 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   release, and the page's header says `0.5.0 is out` next to the version it is
   running, linking to the releases page. The page reads that from the release cache,
   so it never waits on the network for it.
+- **The stock firmware line links to Akai.** `newer available` is now a link with an
+  arrow, opening Akai's firmware downloads for the MPC Sample. The version beside it is
+  read from mpcfirmware.com, which is machine-readable; Akai's page is rendered in
+  JavaScript, so it cannot be read here but it is the page that offers the download. The
+  URL is sent with the version, so the link and the claim cannot drift.
 
 ### Changed
 

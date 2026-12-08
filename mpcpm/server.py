@@ -240,7 +240,12 @@ class App:
         else:
             sample = models.get("mpc-sample")
             stock_info = ({"version": sample.version,
-                           "relation": stock.relation(self.card.firmware, sample.version)}
+                           "relation": stock.relation(self.card.firmware, sample.version),
+                           # Where to get it, for the "newer available" line to link.
+                           # The page the number is read from is a tracker; this is
+                           # Akai's own, and it is sent with the version so the link
+                           # and the claim beside it cannot drift.
+                           "update_page": stock.UPDATE_PAGE}
                           if sample else None)
 
         return {

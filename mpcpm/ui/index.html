@@ -35,6 +35,8 @@
   .brand b { font-weight:400; opacity:.8; }
   #appnewer a { color:var(--warn); text-decoration:none; font-weight:600; }
   #appnewer a:hover { text-decoration:underline; }
+  #stock a { color:var(--accent); text-decoration:none; }
+  #stock a:hover { text-decoration:underline; }
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
   h1 { font-size:17px; margin:0; letter-spacing:-0.01em; }
   .sub { color:var(--dim); font-size:12.5px; }
@@ -1535,8 +1537,25 @@ function render() {
     const line = seriesOf(s.stock.version);
     st.append("Akai's newest line ", el("b", "", line));
     if (s.card.firmware) {
-      st.append(" · your card ", el("b", "", s.card.firmware),
-                " · " + (s.stock.relation || ""));
+      st.append(" · your card ", el("b", "", s.card.firmware));
+      // The relation is the action, not a label: "newer available" is the one thing
+      // here a reader would want to do something about, so it is the link. When
+      // there is nothing to do, it stays plain text.
+      const relation = s.stock.relation || "";
+      const page = s.stock.update_page;
+      if (relation && page) {
+        const a = el("a", "", `${relation} ↗`);
+        a.href = page;
+        a.target = "_blank";
+        a.rel = "noreferrer";
+        a.title = s.stock.relation === "newer available"
+          ? "Akai's firmware downloads for the MPC Sample"
+          : "Akai's firmware downloads for the MPC Sample; this card is already on "
+            + "that line";
+        st.append(" · ", a);
+      } else if (relation) {
+        st.append(" · " + relation);
+      }
       if (seriesOf(s.card.firmware) !== line) {
         st.title = s.stock.relation === "newer available"
           ? `Akai publishes the line ${line}, not point builds - this card is behind it.`

@@ -19,6 +19,11 @@ import httpx
 from .source import CACHE, DEFAULT_TTL, SourceError, compare_versions
 
 DEFAULT_URL = "https://mpcfirmware.com/firmware/"
+# Where a reader goes to update, which is not where the version above is read from.
+# mpcfirmware.com is machine-readable and covers the MPC Sample; Akai's own page is
+# rendered in JavaScript, so it cannot be read here, but it is the page that offers
+# the download a person actually needs.
+UPDATE_PAGE = "https://www.akaipro.com/downloads-and-support/downloads/firmware/mpc/sample/"
 ENTRY = re.compile(r'"([a-z0-9-]+)":\s*\{"name":"([^"]+)","fw":"([^"]+)"\}')
 
 # The firmware page is one small request; 30 s of it is a frozen first paint.
