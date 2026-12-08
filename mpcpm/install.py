@@ -445,6 +445,63 @@ def purge(recipe: Recipe, card: Card, trash: bool = True) -> dict:
     return {"moved": taken, "skipped": skipped, "trash": trash_rel if trash and taken else None}
 
 
+def uncarry(recipe_id: str, card: Card) -> dict:
+    """Take a carried tool off the card, into the trash like anything else.
+
+    The unit is the tool's folder under `_mpcpm/tools/<id>/`, not the archive inside
+    it: opening an installer unpacks it right there, and taking only the zip would
+    leave that behind with no record naming it. The whole folder moves to
+    `.mpcpm/trash`, is recorded with its version and size, and `restore` puts the
+    folder and the carried record back together.
+    """
+    state = card.state()
+    entry = (state.get("staged") or {}).pop(recipe_id, None)
+    if not entry:
+        raise InstallError(f"{recipe_id} is not carried on this card")
+    rel_file = str(entry.get("file") or "")
+    folder_rel = f"_mpcpm/tools/{recipe_id}"
+    folder = card.root / folder_rel
+    archive = card.root / rel_file
+    if not folder.is_dir() and not archive.is_file():
+        # A record whose file is gone is worse than no record: drop it and say so,
+        # rather than reporting a removal that did not happen.
+        card.save_state(state)
+        raise InstallError(f"{recipe_id}: the carried file is already gone ({rel_file})")
+
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    trash_rel = f".mpcpm/trash/{stamp}-{recipe_id}"
+    trash_root = card.root / trash_rel
+    if folder.is_dir():
+        files = [p for p in folder.rglob("*") if p.is_file()]
+        count, freed = len(files), sum(p.stat().st_size for p in files)
+        dest = trash_root / folder_rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(folder), str(dest))
+    else:
+        count, freed = 1, archive.stat().st_size
+        dest = trash_root / rel_file
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(archive), str(dest))
+
+    tools = card.root / "_mpcpm" / "tools"
+    if tools.is_dir() and not any(tools.iterdir()):
+        tools.rmdir()
+
+    state.setdefault("removed", {})[recipe_id] = {
+        "version": entry.get("version"),
+        "sha256": entry.get("sha256"),
+        "files": count,
+        "removed_at": time.time(),
+        "trash": trash_rel,
+        "bytes": freed,
+        "carried": {"file": rel_file, "folder": folder_rel,
+                    "version": entry.get("version"), "sha256": entry.get("sha256")},
+    }
+    card.save_state(state)
+    return {"id": recipe_id, "version": entry.get("version"), "trash": trash_rel,
+            "files": count}
+
+
 def trashed(card: Card) -> list[dict]:
     """Tombstones that still have their files in the trash.
 
@@ -510,14 +567,33 @@ def restore(card: Card, key: str) -> dict:
     entry = tomb.get("entry")
     if not rel:
         raise InstallError(f"{match} was removed without keeping a copy")
-    if entry is None and not tomb.get("purged"):
+    carried = tomb.get("carried")
+    if entry is None and carried is None and not tomb.get("purged"):
         raise InstallError(f"{match} was removed without keeping a copy")
     root = card.root / rel
     if not root.is_dir():
         raise InstallError(f"trash folder for {match} is gone ({rel})")
 
     restored = 0
-    for file_rel in (entry.get("files", []) if entry else tomb.get("paths", [])):
+    if carried is not None and carried.get("folder"):
+        # A carried tool is a folder, not a list of files: put the whole thing back,
+        # including whatever the installer unpacked there.
+        src_root = root / str(carried["folder"])
+        if not src_root.is_dir():
+            raise InstallError(f"the carried folder for {match} is gone ({src_root})")
+        dest_root = card.root / str(carried["folder"])
+        dest_root.parent.mkdir(parents=True, exist_ok=True)
+        moved = sum(1 for p in src_root.rglob("*") if p.is_file())
+        shutil.move(str(src_root), str(dest_root))
+        restored = moved
+        moving = []
+    elif entry is not None:
+        moving = entry.get("files", [])
+    elif carried is not None:
+        moving = [carried.get("file")]
+    else:
+        moving = tomb.get("paths", [])
+    for file_rel in moving:
         src = root / file_rel
         if not src.is_file():
             continue
@@ -529,6 +605,9 @@ def restore(card: Card, key: str) -> dict:
     state = card.state()
     if entry is not None:
         state["installed"][match] = entry
+    elif carried is not None:
+        # It goes back as a carried tool, not as an installed package.
+        state.setdefault("staged", {})[match] = {**carried, "staged_at": time.time()}
     state["removed"].pop(match, None)
     card.save_state(state)
     if root.is_dir() and not any(root.iterdir()):

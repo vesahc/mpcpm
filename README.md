@@ -90,7 +90,8 @@ The **Card** tab is this card and nothing else: three subcategories, in order.
    the only bulk irreversible step.
 
 Nothing installable is listed here, and asking what could be added is the
-Catalogue's job, where `installable` answers it in one tick. A card with nothing on
+Catalogue's job, where the per-row button is the answer: Install, Update, Adopt, or
+Carry for something that runs on the computer rather than the card. A card with nothing on
 it yet gets one banner saying to start with a boot menu, with a button into that
 filtered view.
 
@@ -118,9 +119,8 @@ The **Catalogue** tab is everything the registry knows, with a per-row action th
 fits the row: **Install** for something verified that is not on the card, **Update**
 when there is a record and a newer release this card can take, **Adopt** for
 something found on the card with no record, and a state badge otherwise. **Carry**
-and **Open** cover the things that do not go on a card. `installable` keeps only what
-could be put on this card right now, `hide installed` drops what mpcpm has a record
-of, and the community import runs as a background job
+and **Show folder** cover the things that do not go on a card. `hide installed`
+drops what mpcpm has a record of, and the community import runs as a background job
 with live counts. **Check app updates** sweeps the tool repos in parallel. Beside the
 firmware dropdown, a small picker and **Submit** open the right GitHub form: hardware
 evidence (with the paste-ready block from `mpcpm report`), a package request, or an
