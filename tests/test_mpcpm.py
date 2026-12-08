@@ -765,6 +765,21 @@ def test_card_and_registry_flags_work_on_either_side_of_the_subcommand():
     assert parser.parse_args(["check"]).card is None
 
 
+def test_the_version_flag_is_the_first_thing_a_report_asks_for(capsys):
+    """`mpcpm --version` answered "the following arguments are required: cmd" until now."""
+    from mpcpm import __version__, cli
+
+    with pytest.raises(SystemExit) as out:
+        cli.main(["--version"])
+    assert out.value.code == 0
+    assert f"mpcpm {__version__}" in capsys.readouterr().out
+
+    # `add --version` is a different flag: the label to record, not the tool's own.
+    parsed = cli.build_parser().parse_args(
+        ["add", "thing", "/tmp/x.zip", "--version", "my-label"])
+    assert parsed.version == "my-label"
+
+
 def test_report_prints_a_pasteable_block_even_when_offline(tmp_path, monkeypatch, capsys):
     """`mpcpm report` is the submission half of the issue template."""
     from mpcpm import cli
