@@ -89,7 +89,7 @@
   /* Sorting stays at the right edge even when the bar wraps. */
   label.sortbox { display:inline-flex; gap:7px; align-items:center; margin-left:auto; }
 
-  .row { display:grid; grid-template-columns: 1fr 118px 104px 108px; gap:12px;
+  .row { display:grid; grid-template-columns: 1fr 118px 128px 116px; gap:12px;
          align-items:center; padding:12px 2px; border-bottom:1px solid var(--line); }
   .row:last-of-type { border-bottom:none; }
   .row.blocked { opacity:.55; }
@@ -134,10 +134,9 @@
 
   .pill { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
           padding:3px 8px; border-radius:999px; border:1px solid var(--line);
-          /* Two short lines beat one that overflows: "needs 1.4.0.8" is the longest
-             a pill gets, and the column is 104px. */
-          white-space:normal; line-height:1.25; text-align:right;
-          justify-self:end; max-width:104px; }
+          /* One line. The longest pill is "not for 1.3.0.12"; the column is sized
+             for it and the pill sits against the version column. */
+          white-space:nowrap; text-align:right; justify-self:end; }
   .pill i { width:6px; height:6px; border-radius:50%; background:currentColor; }
   .p-ok { color:var(--ok); } .p-up { color:var(--warn); } .p-new { color:var(--accent); }
   .p-blk { color:var(--dim); } .p-err { color:var(--err); }
@@ -1468,8 +1467,9 @@ function render() {
 
     const act = el("div", "act");
     if (r.parkable) {
-      const b = el("button", "ghost", "Park");
-      b.title = "Rename its folder to _<name> so SampleBoot skips it. Nothing is deleted";
+      const b = el("button", "ghost", "Hide in menu");
+      b.title = "Renames its folder with a leading _ so SampleBoot skips it. "
+              + "Nothing is deleted, and Unpark puts the name back";
       b.onclick = () => parkOne(r.id, r.name);
       act.append(b);
     } else if (r.state === "found" && r.adoptable) {
@@ -1499,17 +1499,13 @@ function render() {
     // claiming files we never wrote. Forget is the honest way out, and it takes
     // nothing with it.
     if (r.adopted && r.state !== "found") {
-      const b = el("button", "ghost", "Forget");
-      b.title = "Drop the record and leave the files exactly where they are";
+      const b = el("button", "ghost", "Stop tracking");
+      b.title = "Drops mpcpm's record of it and leaves every file where it is. "
+              + "It becomes a found package again, and can be adopted again";
       b.onclick = () => forgetOne(r.id, r.name);
       act.append(b);
     }
-    // Park and Forget are different scopes: the menu versus the record. A tooltip
-    // is not enough when both are on one row, so the row says it in a line.
-    if (r.parkable && r.adopted) {
-      left.append(el("div", "meta why",
-        "Park hides it from the boot menu; Forget drops the record and keeps the files"));
-    }
+
     row.append(left, ver, pill, act);
     box.append(row);
   });
