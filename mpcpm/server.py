@@ -14,6 +14,7 @@ import urllib.parse
 import subprocess
 import threading
 import time
+import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -911,6 +912,10 @@ def make_handler(app: App):
                 else:
                     self._send(b"not found", "text/plain", 404)
             except Exception as exc:  # noqa: BLE001
+                # The page has nowhere to put a traceback, so the terminal is the only
+                # place it can land. Without this a 500 reads as "failed" and the
+                # reason is gone the moment the response is written.
+                traceback.print_exc()
                 self._json({"ok": False, "errors": [str(exc)]}, 500)
 
     return Handler
