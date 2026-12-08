@@ -7,6 +7,16 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-08
+
+Load time was the theme, and the answer turned out not to be a faster walk but not
+doing one: the card's own reading is now kept on the card and painted from there, with
+a fresh scan behind the page and an action updating only the entries it touched. The
+same queue cleared two smaller truths: a carried app is something mpcpm knows about, so
+`hide installed` drops it, and the firmware line now links to the page that actually
+offers the download. The page also prints what a state request cost, which is how the
+next round of tuning stops being guesswork.
+
 ### Added
 
 - **mpcpm says when a newer mpcpm exists.** `check` ends with a line naming the newer
@@ -40,7 +50,6 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 - **Importing skips this tool itself.** samplemods.com lists mpcpm now, and an import
   would otherwise write a draft recipe for it whose asset pattern matches nothing the
   repo publishes.
-
 ## [0.4.2] - 2026-12-08
 
 A card records the point build it is on (`1.4.0.8`), but the thing that decides what

@@ -8,7 +8,7 @@ catalogue in one list where every row carries the state it has on *your* card:
 installed, current, update available, held because your stock firmware refuses
 it, parked. Installing is how it acts on what it finds.
 
-Version **0.4.2**. What changed: [CHANGELOG.md](CHANGELOG.md).
+Version **0.4.3**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 > **Back up your card before any operation in this app.** mpcpm writes files to the
 > card, and some packages it installs add a boot script the MPC runs at power-on, so
@@ -24,7 +24,7 @@ Version **0.4.2**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install mpcpm-0.4.2-py3-none-any.whl      # from the releases page
+pip install mpcpm-0.4.3-py3-none-any.whl      # from the releases page
 ```
 
 From a clone of this repo, `pip install -e .` does the same.
@@ -391,7 +391,7 @@ collide.
 python -m pytest tests -q
 ```
 
-152 tests, no network: archive layout parsing (including archives with no directory
+168 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,
