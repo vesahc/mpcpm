@@ -126,7 +126,13 @@
      longest label is "by type" and not a sentence: a wide box with short values is
      most of what made the firmware selector look oversized. */
   label.sortbox { display:inline-flex; gap:7px; align-items:center; margin-left:auto; }
-  #fwselect, #sort { text-align:right; text-align-last:right; }
+  #fwselect, #sort, #reportpick { text-align:right; text-align-last:right; }
+  /* A select is as wide as its longest option, so the header controls shifted the
+     row's layout whenever the value changed. One width per control, and the value
+     sits against the right edge where the next control begins. */
+  #fwselect { min-width:5.5em; }
+  #sort { min-width:10em; }
+  #reportpick { min-width:12em; }
 
   .row { display:grid; grid-template-columns: 1fr 118px 128px 152px; gap:12px;
          align-items:center; padding:12px 2px; border-bottom:1px solid var(--line); }
@@ -241,7 +247,7 @@
     <input class="q" id="q" placeholder="search everything" title="Press / to focus, Esc to clear">
     <span class="sub">stock firmware</span>
     <select id="fwselect"></select>
-    <span class="sub">launcher <b id="launcher">none</b></span>
+    <span class="sub">boot menu <b id="launcher">none</b></span>
   </header>
   <div class="stockrow">
     <div class="stockline" id="stock"></div>
@@ -1556,7 +1562,10 @@ function render() {
   } else if (!latest) {
     newer.textContent = "";
   }
-  document.getElementById("launcher").textContent = s.card.launcher || "none";
+  // The recipe's name, not its id: the page calls this a boot menu everywhere else,
+  // and "launcher mpselector" was the one place it did not.
+  document.getElementById("launcher").textContent =
+    s.card.launcher_name || s.card.launcher || "none";
 
   const sel = document.getElementById("fwselect");
   // One entry per stock line: the selector picks the line this card is managed as,

@@ -346,6 +346,7 @@ class App:
                            "update_page": stock.UPDATE_PAGE}
                           if sample else None)
 
+        launcher = self.card.detect_launcher() or ""
         return {
             "card": {"path": str(self.card.root), "name": self.card.root.name,
                      "firmware": self.card.firmware,
@@ -353,7 +354,11 @@ class App:
                      # build it is on; the list it is compared against is a series.
                      "series": series_of(self.card.firmware),
                      "firmware_source": self.card.firmware_source,
-                     "launcher": self.card.detect_launcher()},
+                     "launcher": launcher,
+                     # The id is what the code joins on; the page shows the recipe's
+                     # name, because the rest of the page calls this a boot menu.
+                     "launcher_name": (self.registry.get(launcher).name
+                                       if launcher in self.registry else "")},
             "stock": stock_info,
             "firmware_options": self.firmware_options(stock_info),
             # What is on the card that has no record: the page cannot offer install

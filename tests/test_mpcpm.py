@@ -2666,3 +2666,31 @@ def test_forgetting_a_card_touches_only_the_list(tmp_path, card):
 
 def path_of(entries):
     return [e["path"] for e in entries]
+
+
+# --------------------------------------------------- the header's boot-menu label
+def test_the_header_names_the_boot_menu_with_the_recipes_name(tmp_path, card):
+    """The page calls it a boot menu; the header showed the raw id instead."""
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="sampleboot", name="SampleBoot", kind="launcher")
+    (card.root / "autorun" / "sampleboot").mkdir(parents=True)
+    (card.root / "autorun" / "sampleboot" / "sampleboot.sh").write_text("#!/bin/sh\n")
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    state = app.state()["card"]
+    assert state["launcher"] == "sampleboot"
+    assert state["launcher_name"] == "SampleBoot"
+
+
+def test_the_header_has_no_name_for_a_menu_no_recipe_covers(tmp_path, card):
+    from mpcpm import server
+
+    (card.root / "autorun" / "sampleboot").mkdir(parents=True)
+    (card.root / "autorun" / "sampleboot" / "sampleboot.sh").write_text("#!/bin/sh\n")
+    write_recipe(tmp_path, id="other", name="Other")
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    state = app.state()["card"]
+    assert state["launcher"] == "sampleboot"
+    assert state["launcher_name"] == ""
