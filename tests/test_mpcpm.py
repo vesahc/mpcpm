@@ -403,6 +403,31 @@ def test_deleting_a_removal_keeps_the_record_that_it_was_removed(tmp_path, card)
     assert row.state == resolve.REMOVED
 
 
+def test_a_folder_the_card_will_not_give_up_keeps_its_row(tmp_path, card, monkeypatch):
+    """rmtree reports nothing, so a survivor has to be looked for, not assumed."""
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    trash_rel = card.removed["thing"]["trash"]
+
+    # The card refuses every file: a Finder handle, a `._` sidecar, a volume going away.
+    monkeypatch.setattr(install.shutil, "rmtree", lambda *a, **k: None)
+
+    with pytest.raises(install.InstallError) as stuck:
+        install.delete_trashed(card, trash_rel)
+    assert "would not delete" in str(stuck.value)
+    # The row is still the truth: the folder is there and the record still names it.
+    assert (card.root / trash_rel).is_dir()
+    assert card.removed["thing"]["trash"] == trash_rel
+    assert [r["id"] for r in install.trashed(card)] == ["thing"]
+
+    # The bulk path reports it too, instead of claiming a purge that did not happen.
+    out = install.empty_trash(card, everything=True)
+    assert out["purged"] == [] and out["failed"][0]["left"] == 1
+    assert card.removed["thing"]["trash"] == trash_rel
+
+
 def test_deleting_something_that_is_not_in_the_trash_is_refused(tmp_path, card):
     with pytest.raises(install.InstallError) as nothing:
         install.delete_trashed(card, ".mpcpm/trash/nothing-here")

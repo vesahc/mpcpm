@@ -538,16 +538,27 @@ def restore(card: Card, key: str) -> dict:
             "recorded": entry is not None}
 
 
-def _delete_trash_folder(card: Card, rel: str) -> int:
-    """Delete one trash folder and return the bytes it held. Records are the caller's."""
+def _delete_trash_folder(card: Card, rel: str) -> tuple[int, int]:
+    """Delete one trash folder: the bytes it held, and the files that would not go.
+
+    `rmtree(ignore_errors=True)` reports nothing, and an exFAT card on a Mac can refuse
+    one file (an open handle, a `._` sidecar) while every other one goes. A folder half
+    deleted with its record cleared is files nobody can see, so the survivor count comes
+    back to the caller and the record is its decision.
+    """
     if not rel:
-        return 0
+        return 0, 0
     root = card.root / rel
     if not root.is_dir():
-        return 0
+        return 0, 0
     freed = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
     shutil.rmtree(root, ignore_errors=True)
-    return freed
+    left = 0
+    if root.exists():
+        # Files, which is what the message counts; a folder left holding only empty
+        # directories still counts as one thing that would not go.
+        left = sum(1 for p in root.rglob("*") if p.is_file()) or 1
+    return freed, left
 
 
 def delete_trashed(card: Card, key: str) -> dict:
@@ -574,7 +585,26 @@ def delete_trashed(card: Card, key: str) -> dict:
                            + ". Name the whole folder")
     row = match[0]
     state = card.state()
-    freed = _delete_trash_folder(card, row["trash"])
+    freed, left = _delete_trash_folder(card, row["trash"])
+    if left:
+        # Some of it would not go, so the record has to stay: a cleared row leaves
+        # files on the card that nothing lists. The row keeps its place, with the size
+        # it actually still holds.
+        remaining = sum(p.stat().st_size for p in (card.root / row["trash"]).rglob("*")
+                        if p.is_file()) if (card.root / row["trash"]).exists() else 0
+        if row.get("kind") == "superseded":
+            for item in state.get("retired") or []:
+                if item.get("trash") == row["trash"]:
+                    item["bytes"] = remaining
+        else:
+            tomb = (state.get("removed") or {}).get(row["id"])
+            if tomb is not None:
+                tomb["bytes"] = remaining
+        card.save_state(state)
+        raise InstallError(
+            f"{left} files under {row['trash']} would not delete, so the row stays in the "
+            f"trash ({remaining / 1e6:.1f} MB left). Something on the card may be holding "
+            f"them open; try again, or delete the folder yourself")
     if row.get("kind") == "superseded":
         state["retired"] = [i for i in state.get("retired") or []
                             if (i.get("trash") or "") != row["trash"]]
@@ -602,7 +632,7 @@ def empty_trash(card: Card, older_than_days: float | None = None,
     if older_than_days is not None:
         cutoff = time.time() - older_than_days * 86400
     state = card.state()
-    purged, kept, freed = [], [], 0
+    purged, kept, freed, failed = [], [], 0, []
     for rid, tomb in list(state.get("removed", {}).items()):
         rel = tomb.get("trash")
         if not rel:
@@ -615,7 +645,13 @@ def empty_trash(card: Card, older_than_days: float | None = None,
             continue
         root = card.root / rel
         if root.is_dir():
-            freed += _delete_trash_folder(card, rel)
+            got, left = _delete_trash_folder(card, rel)
+            freed += got
+            if left:
+                # The tombstone keeps pointing at the folder: clearing it would leave
+                # files on the card with nothing listing them.
+                failed.append({"id": rid, "trash": rel, "left": left})
+                continue
         tomb["trash"] = None
         tomb.pop("entry", None)
         purged.append(rid)
@@ -629,7 +665,12 @@ def empty_trash(card: Card, older_than_days: float | None = None,
         if not everything and (cutoff is None or (item.get("at") or 0) > cutoff):
             retired_kept.append(item)
             continue
-        freed += _delete_trash_folder(card, rel)
+        got, left = _delete_trash_folder(card, rel)
+        freed += got
+        if left:
+            failed.append({"id": item.get("id"), "trash": rel, "left": left})
+            retired_kept.append(item)
+            continue
         entry = (state.get("installed") or {}).get(item.get("id")) or {}
         if (entry.get("retired") or {}).get("trash") == rel:
             entry["retired"] = None
@@ -637,4 +678,4 @@ def empty_trash(card: Card, older_than_days: float | None = None,
     if state.get("retired") is not None:
         state["retired"] = retired_kept
     card.save_state(state)
-    return {"purged": purged, "kept": kept, "bytes": freed}
+    return {"purged": purged, "kept": kept, "bytes": freed, "failed": failed}
