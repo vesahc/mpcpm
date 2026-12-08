@@ -192,6 +192,9 @@ class App:
                     jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
                                             recipe.watch_pattern))
             jobs.append(pool.submit(_quiet, stock.fetch))
+            # The tool's own release, so the header can say when a newer one exists.
+            # Without this the page reads an empty cache and stays quiet forever.
+            jobs.append(pool.submit(_quiet, self.github.latest_release, catalog.SELF_REPO))
             wait(jobs, timeout=self.PREFETCH_BUDGET)
             pool.shutdown(wait=False)
         finally:
