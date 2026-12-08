@@ -56,13 +56,15 @@ def put(root, rel, content=""):
 
 
 @pytest.fixture(autouse=True)
-def cache(tmp_path, monkeypatch):
-    """Never read or write the machine's real cache from a test."""
-    monkeypatch.setattr(recognise, "CACHE", tmp_path / "cache")
-    monkeypatch.setattr(recognise, "_snapshot_cache", [None, {}])
-    # The prefetch runs on every state request; the firmware page is not a test.
+def no_network(monkeypatch):
+    """The prefetch runs on every state request; the firmware page is not a test."""
     monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
-    return tmp_path / "cache"
+
+
+@pytest.fixture(autouse=True)
+def forget_parses(monkeypatch):
+    """Each test starts without another test's parsed snapshot held in memory."""
+    monkeypatch.setattr(recognise, "_snapshot_cache", {})
 
 
 @pytest.fixture
@@ -108,7 +110,7 @@ def test_a_scan_is_written_where_the_next_start_can_read_it(tmp_path, card):
     state = app.state()
 
     assert [e["id"] for e in state["found"]] == ["thing"]
-    assert (recognise.CACHE / "scan.json").is_file()
+    assert recognise.snapshot_path(card).is_file()
     stored, at = recognise.snapshot(card, app.registry)
     assert [e.id for e in stored] == ["thing"]
     assert at and abs(at - time.time()) < 60
@@ -155,12 +157,11 @@ def test_an_old_snapshot_is_painted_and_refreshed_behind_the_request(tmp_path, c
     app.state()
     # Age the snapshot past the refresh window, as a server left running overnight
     # would find it.
-    data = json.loads((recognise.CACHE / "scan.json").read_text())
-    key = str(card.root)
-    data[key]["at"] = time.time() - 3600
-    data[key]["entries"] = []          # the reading the page should paint first
-    (recognise.CACHE / "scan.json").write_text(json.dumps(data))
-    recognise._snapshot_cache[:] = [None, {}]
+    snap = recognise.snapshot_path(card)
+    data = json.loads(snap.read_text())
+    data["at"] = time.time() - 3600
+    data["entries"] = []               # the reading the page should paint first
+    snap.write_text(json.dumps(data))
 
     real = recognise.scan
     calls = count_scans(monkeypatch, wrap=real)
@@ -207,34 +208,54 @@ def test_a_write_in_this_process_makes_the_next_request_scan_again(tmp_path, car
     assert len(calls) == 1, "a write must not be followed by a stale card view"
 
 
-def test_an_interaction_refreshes_the_snapshot_without_waiting_for_a_request(
+def test_an_interaction_updates_the_reading_and_reconciles_it_behind(
         tmp_path, card, monkeypatch):
-    """The point of _card_changed: what a write did is in the snapshot straight away."""
+    """A write drops what it invalidated, and a real scan follows it in a thread."""
     app = make_app(tmp_path, card)
     app.state()
     # Something appears on the card the way another process would leave it.
     put(card.root, "autorun/mods/Other-2.0/sampleboot.txt", "Other 2.0\n")
     app._card_changed()
 
-    stored, _at = recognise.snapshot(card, app.registry)
+    # The action does not wait for a walk: that is the whole trade.
+    calls = count_scans(monkeypatch)
+    for _ in range(100):
+        stored, _at = recognise.snapshot(card, app.registry)
+        if "Other-2.0" in [e.label for e in stored]:
+            break
+        time.sleep(0.02)
     assert "Other-2.0" in [e.label for e in stored]
-    # The unrecognised folder is in the reading the app now serves...
+    # A page load still walks nothing: the reading is there.
     state = app.state()
     assert any(e["label"] == "Other-2.0" for e in state["found"])
-    # ...and it costs no card walk to serve it.
-    calls = count_scans(monkeypatch)
-    app.state()
     assert calls == []
+
+
+def test_a_write_drops_the_entry_it_invalidated_before_any_walk(tmp_path, card,
+                                                                monkeypatch):
+    """Install or remove: the entry for that id stops claiming what it claimed."""
+    app = make_app(tmp_path, card)
+    assert [e["id"] for e in app.state()["found"]] == ["thing"]
+    realise = recognise.scan
+    monkeypatch.setattr(recognise, "scan", lambda card, registry: [])   # no rescan needed
+    recognise.drop_snapshot(card, {"thing"})
+    monkeypatch.setattr(recognise, "scan", realise)
+
+    stored, at = recognise.snapshot(card, app.registry)
+    assert stored == []
+    # The reading's age is untouched: it is the same reading minus one fact.
+    import json as _json
+    assert at == _json.loads(recognise.snapshot_path(card).read_text())["at"]
 
 
 def test_an_entry_whose_recipe_left_the_registry_is_still_reported(tmp_path, card):
     """The folder is on the card whether or not a recipe still describes it."""
     app = make_app(tmp_path, card)
     app.state()
-    data = __import__("json").loads((recognise.CACHE / "scan.json").read_text())
-    data[str(card.root)]["entries"][0]["recipe"] = "gone"
-    (recognise.CACHE / "scan.json").write_text(json.dumps(data))
-    recognise._snapshot_cache[:] = [None, {}]
+    snap = recognise.snapshot_path(card)
+    data = json.loads(snap.read_text())
+    data["entries"][0]["recipe"] = "gone"
+    snap.write_text(json.dumps(data))
 
     state = make_app(tmp_path, card).state()
     entry = state["found"][0]

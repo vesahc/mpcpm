@@ -112,6 +112,9 @@ class App:
         # The first request of a run refreshes the snapshot behind the page even
         # when it is young, so a card swapped into the same slot corrects itself.
         self._scan_fresh = False
+        # A rescan is queued or running: the snapshot is being reconciled, so a
+        # request serves it rather than walking the card a second time.
+        self._scan_pending = False
         self.last_scan = {"ms": None, "at": None}
         self.started_at = time.time()
         self.import_job = {"running": False, "started": None, "done_at": None,
@@ -220,18 +223,24 @@ class App:
     SCAN_STALE = 120.0
 
     def _scan(self) -> list:
-        """Walk the card, and keep the answer for the next start."""
-        # Taken before the walk: a write that lands mid-scan is not reflected in
-        # what the scan saw, so the counter stays mismatched and the next request
-        # scans again rather than serving a reading that raced it.
-        written = self.card.writes
-        started = time.perf_counter()
-        found = recognise.scan(self.card, self.registry)
-        self._scan_at = recognise.save_snapshot(self.card, found)
-        self._scanned_at_write = written
-        self._scan_fresh = True
-        self.last_scan = {"ms": round((time.perf_counter() - started) * 1000, 1),
-                          "at": self._scan_at}
+        """Walk the card, and keep the reading on the card for the next start.
+
+        The lock spans the walk: a request that decides it must scan and a background
+        refresh can both arrive, and two walks would fight over the same temp file for
+        no gain. The second one waits and finds the snapshot it wanted.
+        """
+        with self._scan_lock:
+            # Taken before the walk: a write that lands mid-scan is not reflected in
+            # what the scan saw, so the counter stays mismatched and the next request
+            # scans again rather than serving a reading that raced it.
+            written = self.card.writes
+            started = time.perf_counter()
+            found = recognise.scan(self.card, self.registry)
+            self._scan_at = recognise.save_snapshot(self.card, found)
+            self._scanned_at_write = written
+            self._scan_fresh = True
+            self.last_scan = {"ms": round((time.perf_counter() - started) * 1000, 1),
+                              "at": self._scan_at}
         return found
 
     def _refresh_scan(self) -> None:
@@ -247,20 +256,25 @@ class App:
         finally:
             with self._scan_lock:
                 self._scanning = False
+                self._scan_pending = False
 
     def _found(self) -> tuple[list, dict]:
         """What is on the card, from the snapshot, and how old that reading is.
 
-        The snapshot is host-side, so this touches no card at all: a volume that has
-        gone to sleep, or a card behind a slow USB reader, no longer decides when the
-        page paints. A stale reading is still a reading, so it is served and labelled
-        with its age while a fresh scan runs behind it.
+        The snapshot is one small file in `.mpcpm/` beside the state file, so a
+        request reads two files instead of walking the card: a volume that has gone to
+        sleep, or a card behind a slow USB reader, no longer pays for a directory walk
+        on every paint. A stale reading is still a reading, so it is served and
+        labelled with its age while a fresh scan runs behind it.
         """
         found, at = recognise.snapshot(self.card, self.registry)
         # A write by this process is not in the snapshot, and a stale reading would
-        # offer an install on top of something that just landed.
+        # offer an install on top of something that just landed. A reconciliation
+        # already in flight counts as covered: the write's own entries were dropped
+        # from the snapshot when it happened.
         wrote = (self._scanned_at_write is not None
-                 and self.card.writes != self._scanned_at_write)
+                 and self.card.writes != self._scanned_at_write
+                 and not self._scan_pending)
         if found is None or wrote:
             # Either this card has never been scanned, or something wrote to it since
             # the last scan. There is nothing honest to paint, so this request walks
@@ -691,14 +705,20 @@ class App:
                          daemon=True).start()
         return dict(self.sync_job)
 
-    def _card_changed(self) -> None:
-        """A write landed: bring the snapshot up to date before any request asks.
+    def _card_changed(self, *ids: str) -> None:
+        """A write landed: update the reading now, and reconcile it behind the page.
 
-        Without this the first request after an install walks the card itself to
-        find out what it now holds, which is the cost this exists to avoid. The card
-        is awake here anyway: this thread just wrote to it.
+        The action knows what it touched, so the page does not have to wait for a
+        walk: the entries for those ids are dropped in place (what they said is no
+        longer true, whether the write installed something or took it off), and a
+        real scan reconciles the rest in a background thread. On a warm card that
+        scan is about a tenth of a second; on a slow one it is nobody's problem.
         """
-        self._refresh_scan()
+        if ids:
+            recognise.drop_snapshot(self.card, set(ids))
+        with self._scan_lock:
+            self._scan_pending = True
+        threading.Thread(target=self._refresh_scan, daemon=True).start()
 
     def _run_sync(self, ids: list[str], dry_run: bool) -> None:
         job = self.sync_job
@@ -711,7 +731,8 @@ class App:
             job["error"] = str(exc)
         finally:
             if not dry_run:
-                self._card_changed()
+                self._card_changed(*[r.get("id") for r in job["results"]
+                                     if r.get("ok") and r.get("id")])
             job["done"] = job["total"]
             job["current"] = ""
             job["running"] = False
@@ -806,7 +827,7 @@ class App:
             # launcher away leaves them on the card but unbootable.
             stranded = install.stranded_by_removing(self.card, recipe)
             entry = install.uninstall(recipe, self.card)
-            self._card_changed()
+            self._card_changed(rid)
             return {"ok": True, "id": rid, "removed": entry, "dependents": dependents,
                     "stranded": stranded}
 
@@ -834,7 +855,7 @@ class App:
                 if left:
                     kept[rid] = left
             if done:
-                self._card_changed()
+                self._card_changed(*[d["id"] for d in done])
             return {"ok": True, "adopted": done, "refused": refused, "kept": kept,
                     "firmware": self.card.firmware_recorded}
 
@@ -857,7 +878,7 @@ class App:
                 installed.pop(rid, None)
             if dropped:
                 self.card.save_state(state)
-                self._card_changed()
+                self._card_changed(*dropped)
             return {"ok": True, "forgotten": dropped, "refused": refused}
 
     def trash_summary(self) -> dict:
@@ -897,7 +918,7 @@ class App:
                 out = install.restore(self.card, rid)
             except install.InstallError as exc:
                 return {"ok": False, "errors": [str(exc)]}
-            self._card_changed()
+            self._card_changed(rid)
             return {"ok": True, **out}
 
     def stage(self, rid: str) -> dict:
@@ -918,7 +939,7 @@ class App:
             expect = self.github.published_sha256(release, recipe.sha256_asset, asset)
             path, digest = download(asset, expect)
             entry = install.stage(recipe, path, self.card, release.version, digest)
-            self._card_changed()
+            self._card_changed(rid)
             return {"ok": True, "id": rid, "version": release.version,
                     "file": entry["file"], "sha256": digest}
 

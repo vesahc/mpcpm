@@ -28,9 +28,10 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .card import MENU_DIRS, Card, CardError
+from . import __version__
+from .card import MENU_DIRS, STATE_DIR, Card, CardError
 from .registry import Recipe, Registry, RegistryError
-from .source import CACHE, compare_versions
+from .source import compare_versions
 
 # What a scan found, and what mpcpm can do about it.
 # The file a 1.4 card boots from, which a launcher installs at the card root.
@@ -377,40 +378,42 @@ def mark(rows: list, found: list[Found]) -> list:
 # millisecond. Over USB, or with the volume asleep, every one of those is a wake-up
 # and the page waits for all of them before it paints anything.
 #
-# The answer only changes when the card does, so the last one is written to the
-# host cache and drawn while a fresh scan runs behind the page. The snapshot is
-# keyed by the card's own path, which is what a mount point is: a different card in
-# the same slot paints the old reading for as long as it takes to rescan, and the
-# caller is told how old that reading is rather than being shown it as current.
+# The answer only changes when the card does, so the last one is kept beside the
+# state file in `.mpcpm/` and drawn while a fresh scan runs behind the page. It lives
+# on the card rather than in this machine's cache for the reason the state file does:
+# it describes this card, it travels with it, and a second machine reading the card
+# starts from what the first one saw. It costs one file read, and every request
+# already reads the state file in the same directory.
 SNAPSHOT_FILE = "scan.json"
-# Cards whose mount point has gone are dead weight; the cache is not a history.
-SNAPSHOT_KEEP = 8
 
 # Parsed once per file change: the page asks for the snapshot on every request.
-_snapshot_cache: list = [None, {}]
+# Keyed by the file, because one process can be reading a card either side of a
+# card being swapped.
+_snapshot_cache: dict[str, tuple] = {}
 
 
-def _snapshot_path() -> Path:
-    return CACHE / SNAPSHOT_FILE
+def snapshot_path(card: Card) -> Path:
+    return card.root / STATE_DIR / SNAPSHOT_FILE
 
 
-def _snapshots() -> dict:
-    """Every card's last scan, keyed by the card path."""
-    path = _snapshot_path()
+def _record(card: Card) -> dict | None:
+    """The stored reading of this card, parsed once per file change."""
+    path = snapshot_path(card)
     try:
         info = path.stat()
     except OSError:
-        return {}
+        return None
     stamp = (info.st_mtime_ns, info.st_size)
-    if _snapshot_cache[0] == stamp:
-        return _snapshot_cache[1]
+    hit = _snapshot_cache.get(str(path))
+    if hit and hit[0] == stamp:
+        return hit[1]
     try:
         data = json.loads(path.read_text())
     except (OSError, ValueError):
-        return {}
+        return None
     if not isinstance(data, dict):
-        return {}
-    _snapshot_cache[:] = [stamp, data]
+        return None
+    _snapshot_cache[str(path)] = (stamp, data)
     return data
 
 
@@ -446,9 +449,9 @@ def _entry_from(data: dict, registry: Registry) -> Found:
 
 
 def snapshot(card: Card, registry: Registry) -> tuple[list[Found] | None, float | None]:
-    """The last scan of this card and when it was taken. None means never scanned."""
-    record = _snapshots().get(str(card.root))
-    if not isinstance(record, dict):
+    """The last reading of this card and when it was taken. None means never read."""
+    record = _record(card)
+    if not record:
         return None, None
     entries = record.get("entries")
     if not isinstance(entries, list):
@@ -459,21 +462,42 @@ def snapshot(card: Card, registry: Registry) -> tuple[list[Found] | None, float 
 
 
 def save_snapshot(card: Card, found: list[Found]) -> float:
-    """Keep this scan for the next start. Returns when it was taken."""
+    """Keep this reading on the card. Returns when it was taken."""
     at = time.time()
-    data = _snapshots()
-    data[str(card.root)] = {"at": at, "entries": [_entry_dict(e) for e in found]}
-    for stale in sorted(data, key=lambda k: (data[k] or {}).get("at") or 0,
-                        reverse=True)[SNAPSHOT_KEEP:]:
-        data.pop(stale, None)
-    path = _snapshot_path()
+    path = snapshot_path(card)
+    data = {"at": at, "generator": f"mpcpm {__version__}", "entries": [_entry_dict(e) for e in found]}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
         tmp.replace(path)
     except OSError:
-        # A snapshot that cannot be written costs the next start a scan, and that
-        # is what happened before there was a snapshot at all.
+        # A card that will not take the file costs the next start a scan, which is
+        # what happened before there was a snapshot at all.
         pass
     return at
+
+
+def drop_snapshot(card: Card, ids: set[str]) -> bool:
+    """Take these ids out of the stored reading, keeping when it was taken.
+
+    A write knows what it touched, so the page does not have to wait for a walk to
+    stop showing the old entry. The timestamp is left alone: this is the same
+    reading with one fact removed, and saying it was taken just now would be a lie.
+    """
+    record = _record(card)
+    if not record or not isinstance(record.get("entries"), list):
+        return False
+    kept = [e for e in record["entries"]
+            if not (isinstance(e, dict) and e.get("recipe") in ids)]
+    if len(kept) == len(record["entries"]):
+        return False
+    record = {**record, "entries": kept}
+    path = snapshot_path(card)
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(record, indent=1, sort_keys=True))
+        tmp.replace(path)
+    except OSError:
+        return False
+    return True

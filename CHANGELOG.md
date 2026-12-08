@@ -20,11 +20,12 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   URL is sent with the version, so the link and the claim cannot drift.
 - **The page paints the card it last read and rescans behind itself.** A scan walks
   the card: 609 filesystem calls on a 121-package card here, and each of those is a
-  wake-up behind USB or a volume that has gone to sleep. The result is written to
-  `scan.json` in the cache directory after every scan, so a start draws the last
-  reading in about a millisecond and takes a new one in the background. It refreshes
-  after any write mpcpm makes, and **Rescan card** still walks the card on demand.
-  When the reading is over two minutes old the footer says so, with its age.
+  wake-up behind USB or a volume that has gone to sleep. The reading is kept at
+  `.mpcpm/scan.json` on the card, beside its state file, so a start draws the last
+  known card from one file read and takes a new one in the background. It travels
+  with the card, an install or a remove drops what it invalidated and reconciles the
+  rest in a thread, and **Rescan card** still walks the card on demand. When the
+  reading is over two minutes old the footer says so, with its age.
 
 ### Changed
 
