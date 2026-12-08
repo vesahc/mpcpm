@@ -198,7 +198,9 @@
           padding:3px 8px; border-radius:999px; border:1px solid var(--line);
           /* One line. The longest pill is "not for 1.3.0.12"; the column is sized
              for it and the pill sits against the version column. */
-          white-space:nowrap; text-align:right; justify-self:end; }
+          /* Next to the version, not against the far edge of its column: the gap
+             between them was the column's leftover width. */
+          white-space:nowrap; text-align:right; justify-self:start; }
   .pill i { width:6px; height:6px; border-radius:50%; background:currentColor; }
   .p-ok { color:var(--ok); } .p-up { color:var(--warn); } .p-new { color:var(--accent); }
   .p-blk { color:var(--dim); } .p-err { color:var(--err); }
@@ -224,7 +226,38 @@
      its own, so the two do not read as sibling sections. */
   .groupkind { text-transform:none; letter-spacing:0; font-size:11.5px;
                padding:8px 2px 2px; border:0; }
-  .row.cat { grid-template-columns: 1fr 190px; }
+  /* Same shape as a Card row: the title block, when it was published, then what is on
+     the card and the action. Kept on one line each so nothing wraps into a ragged
+     second row the way a single wrapping column did. */
+  /* One line, in the Card row's words and order: version, state pill, the date the
+     Card row has no place for, then the action in its own fixed column. The version
+     sits 8px from its pill rather than a grid gap apart. */
+  /* The action keeps a fixed 118px, sized to the widest button (Update), so the pill,
+     version and date sit in the same place on every row. Below 900px the facts wrap with
+     the date first, so the version and its pill drop to a second line instead of the row
+     squeezing until they overlap. */
+  .row.cat { grid-template-columns: 1fr auto 118px; }
+  .row.cat .catfacts { display:flex; gap:8px; align-items:center;
+                       justify-content:flex-end; white-space:nowrap; }
+  .row.cat .catver { display:inline-flex; gap:6px; align-items:baseline; }
+  .row.cat .catpill { display:inline-flex; }
+
+  .row.cat .catdate { color:var(--dim); font-size:11.5px;
+                      font-variant-numeric:tabular-nums; }
+  .row.cat .catact { display:flex; gap:8px; align-items:center;
+                     justify-content:flex-end; white-space:nowrap; }
+  .row.cat .catbadge { display:inline-flex; gap:6px; align-items:center; }
+  /* Narrow: the row leaves the grid, because an `auto` column grows to fit its content
+     and would never wrap. The title takes the whole first line, the date the next, and
+     the pill and version fall under it with the action still in its 118px slot. */
+  @media (max-width: 900px) {
+    .row.cat { display:flex; flex-wrap:wrap; align-items:center; row-gap:6px; }
+    .row.cat > div:first-child { flex:1 1 100%; }
+    .row.cat .catfacts { flex:1 1 auto; flex-wrap:wrap; justify-content:flex-start;
+                         row-gap:4px; }
+    .row.cat .catdate { order:-1; flex:0 0 100%; }
+    .row.cat .catact { flex:0 0 118px; }
+  }
   .badge { border:1px solid var(--line); border-radius:999px; padding:2px 8px;
            font-size:11px; color:var(--dim); white-space:nowrap; }
   .badge.none { border-style:dashed; }
@@ -857,6 +890,19 @@ function renderCatalogue(searching = false) {
       name.append(out);
     }
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
+
+    // verified/draft is a claim about *card install steps*, so it rides with the name
+    // where the Card view puts its state: beside the stars, before the topic tags. A
+    // guide has no install steps and a desktop app never lands on the card, so neither
+    // carries the chip.
+    if (r.target === "card") {
+      const status = el("span", "badge " + (r.verified ? "ok" : "none"),
+                        r.verified ? "verified" : "draft");
+      status.title = r.verified
+        ? "install steps read against the real release, not a boot test"
+        : "no install steps yet: listed for reference";
+      name.append(status);
+    }
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
 
     if (r.paid) name.append(el("span", "tag paid", "paid"));
@@ -876,10 +922,6 @@ function renderCatalogue(searching = false) {
     // and only when this card can actually take it: a 1.4 build is not an update
     // for a 1.3 card, it is a different card.
     const fits = fitsFirmware(r);
-    const haveVersion = r.installed || r.found_version;
-    if (fits && haveVersion && r.newer && r.newer !== haveVersion) {
-      name.append(el("span", "tag paid", `update ${r.newer}`));
-    }
     // Only a card install has a layout to get wrong. A desktop app is carried as
     // its own installer; a guide is a link.
     const why = r.target !== "card" ? ""
@@ -923,41 +965,51 @@ function renderCatalogue(searching = false) {
                 why ? el("div", "meta why", why) : "",
                 reported || "");
 
-    const right = el("div", "ver");
-    // verified/draft is a claim about *card install steps*. A guide has none, and
-    // a desktop app never lands on the card, so neither should carry the chip.
-    if (r.target === "card") {
-      const status = el("span", "badge " + (r.verified ? "ok" : "none"),
-                        r.verified ? "verified" : "draft");
-      status.title = r.verified
-        ? "install steps read against the real release, not a boot test"
-        : "no install steps yet: listed for reference";
-      right.append(status, document.createTextNode(" "));
+    // The right line, in the Card row's words and order: the version, the state pill,
+    // then the date (which the Card row has no place for), with the action in its own
+    // fixed column so it lands in the same place on every row.
+    const have = r.installed || r.found_version || "";
+    const newest = r.latest || "";
+    const upgrading = fits && have && r.newer && r.newer !== have;
+
+    const verCell = el("span", "catver");
+    if (upgrading) {
+      verCell.append(document.createTextNode(have + " \u2192 "), el("b", "", r.newer));
+    } else if (newest) {
+      verCell.append(el("b", "", newest));
     }
-    if (r.latest) right.append(el("span", "meta", "v" + r.latest));
-    if (r.pushed) {
-      const when = el("span", "meta", r.pushed.slice(0, 10));
-      when.title = "last push to the repo";
-      right.append(when);
+
+    const pillCell = el("span", "catpill");
+    const pill = upgrading ? ["p-up", "update"] : r.recorded ? ["p-ok", "current"] : null;
+    if (pill) {
+      const chip = el("span", "pill " + pill[0]);
+      chip.append(el("i"), el("span", "", pill[1]));
+      pillCell.append(chip);
     }
+
+    const badge = el("span", "catbadge");
+    const when = el("span", "catdate");
+    const actCell = el("div", "catact");
+    const action = el("span", "cataction");
+    actCell.append(action);
+
     if (r.staged) {
-      // What is carried, and what is newer. A tool is carried as a file on the
-      // card, so without this the copy ages silently: the three answers a card
-      // package gets, minus nothing.
+      // What is carried, and what is newer. A tool is carried as a file on the card,
+      // so without this the copy ages silently.
       const newer = toolUpdates[r.id] && toolUpdates[r.id].latest
         && verCmp(toolUpdates[r.id].latest, r.staged) > 0 ? toolUpdates[r.id].latest : "";
-      right.append(el("span", "badge", newer ? `carried ${r.staged} → ${newer}` : `carried ${r.staged}`),
-                   document.createTextNode(" "));
+      badge.append(el("span", "badge",
+                      newer ? `carried ${r.staged} → ${newer}` : `carried ${r.staged}`));
       if (newer) {
         const re = el("button", "invite", `Carry ${newer}`);
         re.title = `Replaces the ${r.staged} copy on the card with ${newer}`;
         re.onclick = () => carry(r.id, r.name);
-        right.append(re);
+        action.append(re);
       }
       const b = el("button", "invite", "Run installer");
       b.title = "Run this carried installer on this computer";
       b.onclick = () => openTool(r.id, r.name);
-      right.append(b);
+      action.append(b);
     } else if (r.target === "docs" || r.target === "browser") {
       // Nothing to carry: a guide or a directory is a place to go, not a file.
       if (href) {
@@ -965,67 +1017,67 @@ function renderCatalogue(searching = false) {
         open.href = href;
         open.target = "_blank";
         open.rel = "noreferrer";
-        right.append(open);
+        action.append(open);
       } else {
-        right.append(el("span", "badge none", "no link"));
+        badge.append(el("span", "badge none", "no link"));
       }
     } else if (r.target !== "card") {
       if (carrying.has(r.id)) {
-        right.append(el("span", "meta working", "carrying…"));
+        action.append(el("span", "meta working", "carrying…"));
       } else if (r.repo_url) {
-        const b = el("button", "", "Carry");
+        const b = el("button", "invite", "Carry");
         b.title = "Download the installer and keep it on this card";
         b.onclick = () => carry(r.id, r.name);
-        right.append(b);
+        action.append(b);
       } else {
-        // A manual listing has a page to visit, not a release to fetch.
         const b = el("span", "badge none", "no download");
         b.title = "listed with a link rather than a release, so there is nothing to carry";
-        right.append(b);
+        badge.append(b);
       }
       if (carryError[r.id]) {
         left.append(el("div", "meta why", carryError[r.id]));
       }
-    } else if (r.target === "card" && r.recorded && fits && r.newer &&
-               r.newer !== r.installed) {
-      const b = el("button", "", "Update");
+    } else if (r.target === "card" && upgrading) {
+      const b = el("button", "invite", "Update");
       b.title = `downloads ${r.newer} and installs it over ${r.installed}`;
       b.onclick = () => sync([r.id], false);
-      right.append(b, document.createTextNode(" "),
-                   el("span", "badge ok", `installed ${r.installed}`));
-    } else if (r.target === "card" && r.recorded) {
-      const b = el("span", "badge ok",
-                   `${r.adopted ? "adopted" : "installed"} ${r.installed}`);
-      b.title = r.adopted
-        ? "recorded from what is already on the card; the archive was never seen"
-        : "on this SD card";
-      right.append(b);
+      action.append(b);
     } else if (r.target === "card" && r.on_card && r.adoptable) {
-      // On the card, no record: Adopt is what makes an update possible at all.
-      const b = el("button", "", "Adopt");
+      // On the card, no record: Adopt is what makes an update possible at all. No
+      // "on the card" badge: the version column is the version it found.
+      const b = el("button", "invite", "Adopt");
       b.title = `records the ${r.found_version || ""} already on the card so a newer ` +
                 `release can be tracked. No file is written`;
       b.onclick = () => adoptMany([r.id]);
-      right.append(b, document.createTextNode(" "),
-                   el("span", "badge",
-                      r.found_version ? `on the card ${r.found_version}` : "on the card"));
+      action.append(b);
     } else if (r.target === "card" && r.on_card) {
-      const b = el("span", "badge",
-                   r.found_version ? `on the card ${r.found_version}` : "on the card");
-      b.title = "recognised, but there are no install steps to track it against";
-      right.append(b);
+      // Recognised with nothing to track: the version column names it, and the row's
+      // own line says there are no install steps. No badge repeating the version.
     } else if (r.target === "card" && r.verified && fits) {
-      const b = el("button", "", "Install");
+      const b = el("button", "invite", "Install");
       b.title = `downloads and installs ${r.latest || "the latest release"} to this card`;
       b.onclick = () => sync([r.id], false);
-      right.append(b);
+      action.append(b);
     } else if (r.stock) {
-      right.append(el("span", "badge", "stock app · per maker"));
+      badge.append(el("span", "badge", "stock app · per maker"));
     } else if (r.hosts && r.hosts.length) {
-      right.append(el("span", "badge", "needs " + r.hosts.join(", ")));
+      badge.append(el("span", "badge", "needs " + r.hosts.join(", ")));
     }
+    if (r.pushed) {
+      when.textContent = r.pushed.slice(0, 10);
+      when.title = "last push to the repo";
+    }
+
+    // Built last, so a badge added by any branch above lands on the same line.
+    // The pill leads, so it is the last thing to wrap: it is not on every row, and a row
+    // that loses its version before its pill reads better than the other way round.
+    const facts = el("div", "catfacts");
+    [pillCell, verCell, badge, when].forEach(x => {
+      if (x.childNodes.length || x.textContent) facts.append(x);
+    });
+    if (!action.childNodes.length) action.remove();
     // Nothing else: "where it goes" already has its own line under the title.
-    row.append(left, right);
+    row.append(left, facts, actCell);
     box.append(row);
   });
 
