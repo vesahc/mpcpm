@@ -555,3 +555,24 @@ def test_a_launcher_is_adoptable_and_does_not_claim_its_menu(tmp_path):
 
     left = [item["path"] for item in recognise.data_left_alone(boot, card)]
     assert left == ["autorun/mods"]
+
+
+def test_updating_an_adopted_package_retires_the_folder_it_came_from(tmp_path):
+    """A hand-named folder is not where the recipe writes; the old one must go."""
+    import zipfile
+
+    card = build_card(tmp_path)
+    registry = build_registry(tmp_path)
+    recognise.adopt(entry_for(recognise.scan(card, registry), "SampQOL-0.3.0"), card)
+
+    archive = tmp_path / "sampqol.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("SampQOL-0.5.2/autorun/autorun.sh", "#!/bin/sh\n")
+
+    install.apply(registry.get("sampqol"), archive, "0" * 64, card, "0.5.2")
+
+    assert not (card.root / "autorun/mods/SampQOL-0.3.0").exists()
+    assert (card.root / "autorun/mods/sampqol/autorun/autorun.sh").is_file()
+    trashed = [p.name for p in (card.root / ".mpcpm/trash").iterdir()]
+    assert len(trashed) == 1 and trashed[0].endswith("-sampqol-old")
+    assert card.installed["sampqol"]["retired"] == "autorun/mods/SampQOL-0.3.0"
