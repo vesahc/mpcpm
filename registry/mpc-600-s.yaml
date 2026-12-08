@@ -11,11 +11,28 @@ source:
 requires:
   firmware:
   - 1.4.0.8
+# One build per release, and the line changed between them: v2.1A is the 1.4 build
+# and v1.6D the 1.3 one. The project states no stock firmware for either, so the
+# 1.3 claim is the card's own evidence (see `tested:`) and not an inference from
+# the release order.
+variants:
+- firmware: ['1.4.0.8']
+  asset: ^MPC-600-S-OS-.*\.zip$
+  label: 1.4 build
+- firmware: ['1.3.0.12']
+  release: v1.6D
+  asset: ^MPC-600-S-OS-.*\.zip$
+  label: 1.3 build
 tested:
 - by: vesahc, on a 1.4.0.8 unit
   firmware: 1.4.0.8
   note: 2.1A opened from Cover Flow and ran under MP Selector 1.3.1
   url: https://github.com/fomoPhil/mpselector/releases/tag/v1.3.1
+- by: vesahc, on a 1.3.0.12 unit
+  firmware: 1.3.0.12
+  note: 1.6D was the build on the 1.3.0.12 card; it is the release this recipe pins
+    for that line
+  url: https://github.com/LA-2500/MPC-600-S/releases/tag/v1.6D
 usage: Opens from Cover Flow into the 600 S sequencer and sampler. It is its own OS, so the stock app
   is not behind it.
 hosted:
@@ -23,7 +40,7 @@ hosted:
     base: firmware/{id}
     write:
       name: MPC 600 S
-      akai: 1.4.0.8
+      akai: '{firmware}'
 install:
 - mode: tree
   from: autorun
@@ -32,5 +49,6 @@ install:
   - autorun
 notes: 'Ships a bare `autorun/` holding `autorun.json` and `autorun.sh`, which is the copy-in shape MP
   Selector documents: firmware/{id}/ gets the release''s own autorun folder and the menu runs the script
-  its autorun.json names. The project states no stock firmware version, so what admits 1.4.0.8 here is
-  the card rather than a README: it was opened from Cover Flow under MP Selector 1.3.1 on a 1.4.0.8 unit.'
+  its autorun.json names. The project states no stock firmware version, so what admits each line here is
+  the card rather than a README: 2.1A was opened from Cover Flow under MP Selector 1.3.1 on a 1.4.0.8
+  unit, and 1.6D is the build that ran on the 1.3.0.12 card.'

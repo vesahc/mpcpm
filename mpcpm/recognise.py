@@ -130,7 +130,7 @@ class Found:
 
 def _firmware_list(recipe: Recipe) -> str:
     """The stock firmwares a recipe claims, for a line that has to name them."""
-    return ", ".join(str(req) for req in recipe.firmware) or "no stock firmware"
+    return ", ".join(str(req) for req in recipe.firmware_claims) or "no stock firmware"
 
 
 def _label(folder: Path, label_file: str | None) -> tuple[str, str]:
