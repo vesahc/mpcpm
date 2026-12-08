@@ -306,6 +306,61 @@ def test_the_gate_refuses_only_another_family(tmp_path):
     assert recipe.check_firmware("1.5.0.1")[0] is False
 
 
+def test_the_tool_knows_when_it_is_old():
+    """A tool that reports stale packages should report itself stale too."""
+    from mpcpm import __version__
+    from mpcpm.cli import self_update
+
+    assert self_update(FakeGitHub({"vesahc/mpcpm": "9.9.9"})) == "9.9.9"
+    assert self_update(FakeGitHub({"vesahc/mpcpm": __version__})) == ""
+    assert self_update(FakeGitHub({"vesahc/mpcpm": "0.0.1"})) == ""
+    # No release, no network answer, no line: silence beats a wrong claim.
+    assert self_update(FakeGitHub({})) == ""
+
+
+def test_the_page_reads_a_newer_mpcpm_from_the_cache_only(tmp_path, card):
+    """The header notice comes from the cache: no request, no waiting."""
+    from pathlib import Path
+
+    from mpcpm import server as web
+    from mpcpm.source import Release
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    app = web.App(registry, card, github=FakeGitHub({}))
+
+    class Cached:
+        def cached_release(self, repo):
+            return Release(repo=repo, tag="v9.9.9", version="9.9.9", assets=[])
+
+    app.github = Cached()
+    assert app._self_update() == "9.9.9"
+
+    class Older:
+        def cached_release(self, repo):
+            return Release(repo=repo, tag="v0.0.1", version="0.0.1", assets=[])
+
+    app.github = Older()
+    assert app._self_update() == ""
+
+
+def test_the_import_does_not_list_this_tool_itself(tmp_path):
+    """samplemods lists mpcpm; importing it as a draft package is noise, not a recipe."""
+    from mpcpm import catalog
+
+    entries = [
+        catalog.Entry(id="mpcpm", name="mpcpm", kind="tool", repo="vesahc/mpcpm",
+                      runs_on=["desktop"], price="free"),
+        catalog.Entry(id="some-tool", name="Some Tool", kind="tool", repo="someone/else",
+                      runs_on=["desktop"], price="free"),
+    ]
+    result = catalog.write_drafts(entries, tmp_path, existing_ids=set(),
+                                  existing_repos=set())
+    assert result["skipped_self"] == ["mpcpm"]
+    assert result["written"] == ["some-tool"], "the other entry still lands"
+    assert not (tmp_path / "mpcpm.yaml").exists()
+    assert (tmp_path / "some-tool.yaml").is_file()
+
+
 def test_the_gate_picks_the_newest_stated_build_of_a_line(tmp_path):
     recipe = write_recipe(tmp_path, firmware='{version: "1.3.0.12", min: "0.2"}, '
                                           '"1.3.0.13"')

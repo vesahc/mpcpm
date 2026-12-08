@@ -134,6 +134,12 @@ def load_compat(root: Path) -> dict[str, dict]:
             for launcher, body in raw.items() if isinstance(body, dict)}
 
 
+# The catalogue is a list of what goes on a card. This tool is the thing reading it,
+# and since samplemods.com lists mpcpm itself, importing would otherwise write a draft
+# recipe for mpcpm whose only asset pattern matches nothing it publishes.
+SELF_REPO = "vesahc/mpcpm"
+
+
 def to_recipe(entry: Entry, compat: dict | None = None) -> dict:
     firmware = entry.firmware or []
     doc = {
@@ -256,9 +262,12 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
     out_dir.mkdir(parents=True, exist_ok=True)
     existing_ids = existing_ids or set()
     existing_repos = set(existing_repos or set())
-    written, kept, no_repo, local = [], [], [], []
+    written, kept, no_repo, local, myself = [], [], [], [], []
     for entry in entries:
         if only and entry.id not in only:
+            continue
+        if entry.repo == SELF_REPO:
+            myself.append(entry.id)
             continue
         if entry.id in existing_ids:
             # A verified (or hand-written) recipe always wins over the catalogue.
@@ -315,7 +324,7 @@ def write_drafts(entries: list[Entry], out_dir: Path, only: set[str] | None = No
             # progress bar that sits still.
             progress(len(written), entry.id)
     return {"written": written, "skipped_existing": kept, "no_repo": no_repo,
-            "skipped_local": local, "total": len(entries)}
+            "skipped_local": local, "skipped_self": myself, "total": len(entries)}
 
 
 # ---------------------------------------------------------------- runmpc.com
