@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 
 from . import catalog, install, park, recognise, resolve, stock
 from . import __version__
-from .card import Card
+from .card import STATE_DIR, Card, find_mounted_cards
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
@@ -974,6 +974,58 @@ class App:
         return {"ok": True, "id": rid, "how": _reveal(target),
                 "file": entry.get("file"), "version": entry.get("version")}
 
+    # ---- which card ---------------------------------------------------
+    # A folder is offered as a card when it carries one of these. The same test
+    # `find_mounted_cards` uses, so the list and a typed path agree.
+    CARD_MARKERS = ("autorun", "firmware", STATE_DIR)
+
+    def cards(self) -> dict:
+        """The cards this server can act on, and which one it is showing."""
+        current = self.card.root
+        out: list[dict] = []
+        for path in [current, *find_mounted_cards()]:
+            root = Path(path).resolve()
+            if any(entry["path"] == str(root) for entry in out):
+                continue
+            out.append(self._card_entry(root, current))
+        return {"cards": out, "current": str(current)}
+
+    def _card_entry(self, root: Path, current: Path) -> dict:
+        card = Card(root)
+        return {"path": str(root), "name": root.name,
+                "current": root == current,
+                "firmware": card.firmware or "",
+                "launcher": card.detect_launcher() or "",
+                "initialised": card.state_path.is_file()}
+
+    def choose_card(self, path: str) -> dict:
+        """Point the page at another card, without restarting the server.
+
+        Swapping the slot and restarting was the only way to manage a second card,
+        which reads as a crash to anyone who has not memorised the command line.
+        No record is touched here. The next state request scans the card it finds,
+        and that scan writes the card's own `.mpcpm/scan.json` the way every scan
+        does, so switching costs one write on the card being switched to.
+        """
+        if self.sync_job.get("running"):
+            return {"ok": False, "errors": ["an install is running; wait for it to finish"]}
+        target = Path(path).expanduser()
+        if not target.is_dir():
+            return {"ok": False, "errors": [f"no folder at {target}"]}
+        if not any((target / marker).exists() for marker in self.CARD_MARKERS):
+            return {"ok": False, "errors": [
+                f"{target} holds no autorun/, firmware/ or {STATE_DIR}/, so it does not "
+                f"look like a card"]}
+        with self._lock:
+            self.card = Card(target)
+            # A different card is a different reading: drop what was cached about
+            # the old one so the next request walks it instead of painting it.
+            self._scan_at = None
+            self._scan_fresh = True
+            self._scanned_at_write = None
+            self.last_scan = {"ms": None, "at": None}
+        return {"ok": True, "card": self._card_entry(self.card.root, self.card.root)}
+
     def set_firmware(self, firmware: str) -> dict:
         value = self.resolve_firmware(firmware.strip())
         # The selector is the control that starts a card being managed, so it has to
@@ -1069,6 +1121,11 @@ def make_handler(app: App):
                     self._json({"id": rid, "block": block, "url": url})
                 except RegistryError as exc:
                     self._json({"error": str(exc)}, 404)
+            elif self.path.split("?")[0] == "/api/cards":
+                try:
+                    self._json(app.cards())
+                except Exception as exc:  # noqa: BLE001
+                    self._json({"error": str(exc)}, 500)
             elif self.path.startswith("/api/tools"):
                 # ?scope=carried checks only what is already on this card: the
                 # full sweep is ~33 repos, which is not what you want every time.
@@ -1094,6 +1151,8 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no ids"]}, 400)
                         return
                     self._json(app.start_sync(ids, bool(body.get("dry_run"))))
+                elif self.path == "/api/card":
+                    self._json(app.choose_card(str(body.get("path") or "")))
                 elif self.path == "/api/firmware":
                     value = str(body.get("firmware") or "")
                     if not value:

@@ -7,6 +7,14 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ## [Unreleased]
 
+### Added
+
+- **The page can point at another card.** A `change` button next to the card's path lists
+  the cards that look mounted, with their firmware, and a path field covers anything the
+  scan does not find; picking one switches the page to it without restarting the server,
+  which used to be the only way to manage a second card. Switching writes nothing: it
+  changes what the page reads, and it refuses while an install is running.
+
 ## [0.4.3] - 2026-12-08
 
 Load time was the theme, and the answer turned out not to be a faster walk but not

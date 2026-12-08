@@ -2396,3 +2396,76 @@ def test_picking_a_line_records_the_build_this_card_is_on(tmp_path, card):
     assert card.firmware == "1.3.0.13"
     # A point build is still accepted as itself - the CLI and old links do that.
     assert app.set_firmware("1.4.0.8")["firmware"] == "1.4.0.8"
+
+
+# ------------------------------------------------------ which card is the page on
+def test_the_page_lists_the_mounted_cards_and_marks_the_current_one(tmp_path, card,
+                                                                  monkeypatch):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    # The helper is what decides "looks like a card"; the endpoint adds the card
+    # being served and removes the duplicate when it is mounted too.
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [other, card.root])
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    data = app.cards()
+    assert data["current"] == str(card.root)
+    assert [c["path"] for c in data["cards"]] == [str(card.root), str(other.resolve())]
+    assert [c["current"] for c in data["cards"]] == [True, False]
+    assert data["cards"][1]["firmware"] == "1.3.0.12"
+    assert data["cards"][1]["initialised"] is True
+
+
+def test_switching_cards_reads_the_other_one_without_a_restart(tmp_path, card):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    (other / "autorun" / "mods").mkdir(parents=True)
+    write_recipe(tmp_path, id="thing")
+    github = FakeGitHub({})
+    app = server.App(Registry.load(tmp_path), card, github=github)
+
+    answer = app.choose_card(str(other))
+    assert answer["ok"] is True
+    assert app.card.root == other.resolve()
+    # The next state request is about the new card, not the old reading.
+    assert app.state()["card"]["path"] == str(other.resolve())
+    assert app.state()["card"]["firmware"] == "1.3.0.12"
+
+
+def test_switching_cards_refuses_what_is_not_a_card(tmp_path, card):
+    from mpcpm import server
+
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    empty = tmp_path / "Downloads"
+    empty.mkdir()
+
+    assert app.choose_card(str(tmp_path / "nope"))["ok"] is False
+    answer = app.choose_card(str(empty))
+    assert answer["ok"] is False
+    assert "does not look like a card" in answer["errors"][0]
+    # Still on the card it started with.
+    assert app.card.root == card.root
+
+
+def test_switching_cards_waits_for_an_install_to_finish(tmp_path, card):
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    app.sync_job["running"] = True
+
+    answer = app.choose_card(str(other))
+    assert answer["ok"] is False
+    assert "install is running" in answer["errors"][0]
+    assert app.card.root == card.root

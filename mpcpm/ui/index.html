@@ -77,6 +77,12 @@
   .banner p { margin:0; color:var(--dim); font-size:12.5px; }
   .banner .actions { display:flex; gap:8px; margin-left:auto; align-items:center; }
   .banner button.quiet { border-color:transparent; color:var(--dim); }
+  /* The card picker is a choice, not a warning: the page's own line, not the amber. */
+  .banner.pick { border-color:var(--line);
+                 background:color-mix(in srgb, var(--fg) 4%, transparent); }
+  #cardpath { font:inherit; font-size:12.5px; padding:5px 8px; border-radius:7px;
+              border:1px solid var(--line); background:var(--card); color:var(--fg);
+              width:19em; }
 
   /* Actions write to the card; the checks and the sort only narrow the list. Two
      rows normally, because they are different kinds of control. With the checks
@@ -204,6 +210,8 @@
     </span>
     <h1 id="cardname">card</h1>
     <span class="sub" id="cardpath"></span>
+    <button id="cardpick" class="quiet"
+            title="Point the page at another card, without restarting the server">change</button>
     <span class="spacer"></span>
     <span class="switch" id="viewswitch">
       <button data-view="card" class="on">Card</button>
@@ -240,6 +248,19 @@
       <a id="sublink" target="_blank" rel="noreferrer">or open the form yourself ↗</a>
       <button id="subclose" class="quiet">Close</button>
     </div>
+  </div>
+
+  <div class="banner pick" id="cardpanel" hidden>
+    <div>
+      <h2>Which card?</h2>
+      <p class="sub">Switching only changes what the page reads. Nothing is written
+        to either card, and an install in progress stops it.</p>
+      <p id="cardlist"></p>
+      <p class="sub"><input id="cardpath" placeholder="/Volumes/NAME"
+             aria-label="Path to the card">
+        <button id="carduse">Use this folder</button></p>
+    </div>
+    <div class="actions"><button id="cardclose" class="quiet">Close</button></div>
   </div>
 
   <div class="modes" id="modes"></div>
@@ -2241,6 +2262,53 @@ document.getElementById("cardonly").onchange = e => {
 window.onerror = (msg, src, line, col, err) => {
   try { log("✗ page error: " + ((err && err.message) || msg), true); } catch (_) {}
 };
+
+// Which card. The server keeps acting on one card at a time, so this only swaps
+// which one: nothing is written, and the next state request walks the new one.
+document.getElementById("cardpick").onclick = async () => {
+  document.getElementById("cardpanel").hidden = false;
+  const box = document.getElementById("cardlist");
+  box.textContent = "";
+  let data;
+  try {
+    data = await (await fetch("/api/cards")).json();
+  } catch (e) {
+    log("✗ could not list the cards (" + e + ")", true);
+    return;
+  }
+  const cards = data.cards || [];
+  if (!cards.length) box.append(el("span", "sub", "nothing mounted that looks like a card"));
+  cards.forEach(c => {
+    const b = el("button", c.current ? "primary" : "", c.name);
+    b.title = c.path + (c.firmware ? ` · ${c.firmware}` : " · no firmware recorded") +
+      (c.initialised ? "" : " · nothing recorded on it yet") +
+      (c.current ? " · the one being shown" : "");
+    b.onclick = () => useCard(c.path);
+    box.append(b, document.createTextNode(" "));
+  });
+};
+document.getElementById("cardclose").onclick = () =>
+  document.getElementById("cardpanel").hidden = true;
+document.getElementById("carduse").onclick = () => {
+  const typed = document.getElementById("cardpath").value.trim();
+  if (typed) useCard(typed);
+};
+
+async function useCard(path) {
+  const res = await fetch("/api/card", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    log("✗ " + ((data.errors || ["could not switch cards"])[0]), true);
+    return;
+  }
+  document.getElementById("cardpanel").hidden = true;
+  log(`now reading ${data.card.path}` +
+      (data.card.firmware ? ` on ${data.card.firmware}` : ""));
+  await refresh(true, true);
+}
 
 document.getElementById("rescan").onclick = async () => {
   // Walk the card now: this is the one request that is allowed to wait for it.
