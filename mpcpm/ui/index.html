@@ -467,71 +467,11 @@ function limitRows(rows) {
   return shown;
 }
 
-// Search spans the whole Sample catalogue, not the tab you happen to be on, so it
-// merges card rows (which know install state) with catalogue-only entries.
-function searchRows() {
-  const byId = new Map();
-  (state.catalogue || []).forEach(c => byId.set(c.id, {
-    id: c.id, name: c.name, kind: c.kind, tags: c.tags || [], stars: c.stars || 0,
-    summary: c.summary || "", target: c.target, stock: c.stock,
-    homepage: c.homepage || "", repo_url: c.repo_url || "",
-    state: "review", installed: null, clash: false, claims: [],
-    reason: c.verified ? "in the card list" : "draft, cannot be installed yet",
-    hosts: c.hosts || [],
-  }));
-  (state.rows || []).forEach(r => byId.set(r.id, { ...(byId.get(r.id) || {}), ...r }));
-  return [...byId.values()].filter(matchesQuery)
-    .sort((a, b) => (b.stars || 0) - (a.stars || 0) || a.name.localeCompare(b.name));
-}
-
 function renderSearch() {
-  // The search view acts on the whole catalogue, so the install control comes back.
-  document.getElementById("installall").hidden = false;
-  const rows = limitRows(searchRows());
-  shownRows = rows;
-  document.getElementById("legend").textContent =
-    `Searching all ${(state.catalogue || []).length} MPC Sample projects - tabs and ` +
-    `filters are ignored while searching.`;
-  const box = document.getElementById("rows");
-  box.textContent = "";
-  if (!rows.length) {
-    box.append(el("div", "empty", `nothing matches “${ui.q}”`));
-  }
-  rows.forEach(r => {
-    const row = el("div", "row");
-    const left = el("div");
-    const name = el("div", "name");
-    name.append(document.createTextNode(r.name + (r.paid ? " $" : "")));
-    if (r.stars) name.append(el("span", "stars", "★" + r.stars));
-    if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
-    (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
-    left.append(name, el("div", "meta", r.reason || r.summary || ""));
-
-    const ver = el("div", "ver");
-    ver.textContent = r.installed || r.latest || "";
-
-    const [cls, label] = PILL[r.state] || ["p-blk", r.state];
-    const pill = el("span", "pill " + cls);
-    pill.append(el("i"), el("span", "", label));
-
-    const act = el("div", "act");
-    if ((r.state === "new" || r.state === "update") && !r.clash) {
-      const b = el("button", "", r.state === "update" ? "Update" : "Install");
-      b.onclick = () => sync([r.id], false);
-      act.append(b);
-    }
-    row.append(left, ver, pill, act);
-    box.append(row);
-  });
-
-  for (const id of ["update", "installall", "dry"]) {
-    const b = document.getElementById(id);
-    b.disabled = true;
-  }
-  document.getElementById("update").textContent = "Clear search to act";
-  document.getElementById("installall").textContent = "Install";
-  document.getElementById("foot").textContent =
-    `${rows.length} match “${ui.q}” across the whole catalogue - Esc clears the search`;
+  // Search is the whole catalogue with the tab's filters off, drawn by the same
+  // function: a second row shape is how the search list ended up without the tags, the
+  // location line and the description that the catalogue row has.
+  renderCatalogue(true);
 }
 
 function workingLine(r) {
@@ -739,20 +679,22 @@ function fitsFirmware(r) {
   return claims.some(v => seriesOf(v) === line);
 }
 
-function catalogueRows({ ignoreKind = false } = {}) {
+function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
   let rows = (state.catalogue || []).slice();
-  // A desktop or browser app does not run on the MPC, so the card's firmware says
-  // nothing about it: filtering those by it hid or dimmed tools that have nothing
-  // to do with the card.
-  if (!ui.showAllFirmware) rows = rows.filter(r => r.target !== "card" || fitsFirmware(r));
-  if (!ignoreKind && ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
-  if (ui.stockOnly) rows = rows.filter(r => r.stock);
-  if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
-  if (ui.cardOnly) rows = rows.filter(r => r.target === "card");
-  // "hide installed" drops what mpcpm has a record of. There is no separate
-  // "installable" tick: the row's own button already answers whether anything can be
-  // done with it, and for a computer app that button is Carry.
-  if (ui.hideOnCard) rows = rows.filter(r => !r.recorded);
+  if (!ignoreFilters) {
+    // A desktop or browser app does not run on the MPC, so the card's firmware says
+    // nothing about it: filtering those by it hid or dimmed tools that have nothing
+    // to do with the card.
+    if (!ui.showAllFirmware) rows = rows.filter(r => r.target !== "card" || fitsFirmware(r));
+    if (!ignoreKind && ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
+    if (ui.stockOnly) rows = rows.filter(r => r.stock);
+    if (ui.deskOnly) rows = rows.filter(r => r.target !== "card");
+    if (ui.cardOnly) rows = rows.filter(r => r.target === "card");
+    // "hide installed" drops what mpcpm has a record of. There is no separate
+    // "installable" tick: the row's own button already answers whether anything can
+    // be done with it, and for a computer app that button is Carry.
+    if (ui.hideOnCard) rows = rows.filter(r => !r.recorded);
+  }
   rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
@@ -764,17 +706,28 @@ function catalogueRows({ ignoreKind = false } = {}) {
   return rows;
 }
 
-function renderCatalogue() {
+// `searching` renders the whole catalogue with the tab's filters off, and it is the
+// same function on purpose: the search list used to be a second, poorer row (no
+// location, no summary, no tags worth reading), and the fix is one row anatomy.
+function renderCatalogue(searching = false) {
   // Installing happens here now: the Card view is a record of what is on the card.
   document.getElementById("installall").hidden = false;
   const box = document.getElementById("rows");
   box.textContent = "";
-  const rows = limitRows(catalogueRows());
+  const rows = limitRows(catalogueRows({ ignoreFilters: searching }));
   shownRows = rows;
-  if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
+  if (!rows.length) {
+    box.append(el("div", "empty", searching
+      ? `nothing matches “${ui.q}”` : "nothing in this view"));
+  }
+  if (searching) {
+    document.getElementById("legend").textContent =
+      `Searching all ${(state.catalogue || []).length} MPC Sample projects - tabs and ` +
+      `filters are ignored while searching.`;
+  }
 
   let last = null;
-  const hiddenByFirmware = ui.showAllFirmware ? 0
+  const hiddenByFirmware = ui.showAllFirmware || searching ? 0
     : (state.catalogue || []).filter(r => !fitsFirmware(r)).length;
   rows.forEach(r => {
     if (r.kind !== last) {
@@ -984,6 +937,11 @@ function renderCatalogue() {
   }
   const newer = (state.catalogue || []).filter(r => r.installed && r.newer &&
                                                    r.newer !== r.installed).length;
+  if (searching) {
+    document.getElementById("foot").textContent =
+      `${rows.length} match “${ui.q}” across the whole catalogue - Esc clears the search`;
+    return;
+  }
   document.getElementById("foot").textContent =
     `${rows.length} projects for the MPC Sample · ` +
     `${(state.catalogue || []).filter(r => r.verified).length} installable today` +
