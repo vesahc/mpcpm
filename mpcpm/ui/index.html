@@ -38,6 +38,14 @@
   #stock a { color:var(--accent); text-decoration:none; }
   #stock a:hover { text-decoration:underline; }
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:4px; }
+  /* Three zones: what is being read on the left, the two ways to read it in the
+     middle, the card's own facts on the right. The sides share the spare width, so
+     the switch and the search box sit in the centre of the row rather than after
+     whatever the card's name happens to be. */
+  .headside { display:flex; gap:12px; align-items:center; flex:1 1 0; min-width:0; }
+  .headside.right { justify-content:flex-end; }
+  .headside h1 { margin:0; }
+  .headmid { display:flex; gap:10px; align-items:center; flex:0 0 auto; }
   h1 { font-size:17px; margin:0; letter-spacing:-0.01em; }
   .sub { color:var(--dim); font-size:12.5px; }
   .stockline { color:var(--dim); font-size:12.5px; margin-bottom:16px; }
@@ -232,22 +240,28 @@
 <body>
 <div class="wrap">
   <header>
-    <span class="brand" title="mpcpm, the MPC Sample package manager">
-      <a id="brandlink" href="https://github.com/vesahc/mpcpm" target="_blank" rel="noreferrer">mpcpm</a><b id="appver"></b><span id="appnewer"></span>
-    </span>
-    <h1 id="cardname">card</h1>
-    <span class="sub" id="cardpath"></span>
-    <button id="cardpick" class="quiet"
-            title="Point the page at another card, without restarting the server">change</button>
-    <span class="spacer"></span>
-    <span class="switch" id="viewswitch">
-      <button data-view="card" class="on">Card</button>
-      <button data-view="catalogue">Catalogue</button>
-    </span>
-    <input class="q" id="q" placeholder="search everything" title="Press / to focus, Esc to clear">
-    <span class="sub">stock firmware</span>
-    <select id="fwselect"></select>
-    <span class="sub">boot menu <b id="launcher">none</b></span>
+    <div class="headside">
+      <span class="brand" title="mpcpm, the MPC Sample package manager">
+        <a id="brandlink" href="https://github.com/vesahc/mpcpm" target="_blank" rel="noreferrer">mpcpm</a><b id="appver"></b><span id="appnewer"></span>
+      </span>
+      <h1 id="cardname">card</h1>
+      <span class="sub" id="cardpath"></span>
+      <button id="cardpick" class="quiet"
+              title="Point the page at another card, without restarting the server">change</button>
+    </div>
+    <div class="headmid">
+      <span class="switch" id="viewswitch">
+        <button data-view="card" class="on">Card</button>
+        <button data-view="catalogue">Catalogue</button>
+      </span>
+      <input class="q" id="q" placeholder="search everything"
+             title="Press / to focus, Esc to clear">
+    </div>
+    <div class="headside right">
+      <span class="sub">stock firmware</span>
+      <select id="fwselect"></select>
+      <span class="sub">boot menu <b id="launcher">none</b></span>
+    </div>
   </header>
   <div class="stockrow">
     <div class="stockline" id="stock"></div>
