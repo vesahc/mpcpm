@@ -671,7 +671,21 @@ class App:
                              "bytes": i["bytes"],
                              "removed_at": i.get("removed_at") or 0,
                              "kind": i.get("kind") or "removed",
+                             "trash": i["trash"],
                              "path": i.get("path") or ""} for i in items]}
+
+    def trash_delete(self, key: str) -> dict:
+        """Delete one row of the trash for good, by the folder it lists.
+
+        One row, named: `empty-trash --all` stays the only bulk irreversible step, so
+        nothing here takes a list or a wildcard.
+        """
+        with self._lock:
+            try:
+                out = install.delete_trashed(self.card, key)
+            except install.InstallError as exc:
+                return {"ok": False, "errors": [str(exc)]}
+            return {"ok": True, **out}
 
     def restore(self, rid: str) -> dict:
         """Put a removed package back from the trash - the undo for `remove`."""
@@ -874,6 +888,12 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no id"]}, 400)
                         return
                     self._json(app.restore(rid))
+                elif self.path == "/api/trash-delete":
+                    key = str(body.get("trash") or "").strip()
+                    if not key:
+                        self._json({"ok": False, "errors": ["no trash folder"]}, 400)
+                        return
+                    self._json(app.trash_delete(key))
                 elif self.path == "/api/open":
                     rid = str(body.get("id") or "")
                     if not rid:

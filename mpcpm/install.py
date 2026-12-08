@@ -478,7 +478,7 @@ def trashed(card: Card) -> list[dict]:
             missing = True
         out.append({"id": rid, "trash": rel, "files": tomb.get("files", 0),
                     "bytes": size, "removed_at": tomb.get("removed_at", 0),
-                    "version": tomb.get("version")})
+                    "version": tomb.get("version"), "kind": "removed"})
     if missing:
         card.save_state(state)
     out.sort(key=lambda r: r["removed_at"], reverse=True)
@@ -538,6 +538,58 @@ def restore(card: Card, key: str) -> dict:
             "recorded": entry is not None}
 
 
+def _delete_trash_folder(card: Card, rel: str) -> int:
+    """Delete one trash folder and return the bytes it held. Records are the caller's."""
+    if not rel:
+        return 0
+    root = card.root / rel
+    if not root.is_dir():
+        return 0
+    freed = sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+    shutil.rmtree(root, ignore_errors=True)
+    return freed
+
+
+def delete_trashed(card: Card, key: str) -> dict:
+    """Delete one row of the trash for good, by the folder `mpcpm trash` prints.
+
+    A package can sit in the trash twice: Remove leaves a tombstone, and an update of
+    an adopted package leaves the folder it came from beside it. An id therefore names
+    two rows or none, so the key is the trash folder, matched the way `restore` matches
+    an id: the whole folder, or its own name, or its tail. One row at a time, because
+    `empty-trash --all` stays the only bulk irreversible step.
+    """
+    rows = trashed(card)
+    key = (key or "").strip().rstrip("/")
+    match = [r for r in rows
+             if r["trash"] == key
+             or (r["trash"] or "").rsplit("/", 1)[-1] == key
+             or (r["trash"] or "").endswith("-" + key)
+             or (r["trash"] or "").endswith("-" + key + "-old")]
+    if not match:
+        raise InstallError(f"nothing in the trash called '{key}'")
+    if len(match) > 1:
+        raise InstallError("that names more than one thing in the trash: "
+                           + ", ".join(r["trash"] for r in match)
+                           + ". Name the whole folder")
+    row = match[0]
+    state = card.state()
+    freed = _delete_trash_folder(card, row["trash"])
+    if row.get("kind") == "superseded":
+        state["retired"] = [i for i in state.get("retired") or []
+                            if (i.get("trash") or "") != row["trash"]]
+    else:
+        tomb = (state.get("removed") or {}).get(row["id"])
+        if tomb is not None:
+            # The record stays: the package is still removed from this card, it just
+            # has nothing left in the trash to put back.
+            tomb["trash"] = None
+            tomb.pop("entry", None)
+    card.save_state(state)
+    return {"deleted": row["id"], "kind": row.get("kind") or "removed",
+            "trash": row["trash"], "bytes": freed}
+
+
 def empty_trash(card: Card, older_than_days: float | None = None,
                 everything: bool = False) -> dict:
     """Delete what is in the trash. Without arguments nothing older is required."""
@@ -558,8 +610,7 @@ def empty_trash(card: Card, older_than_days: float | None = None,
             continue
         root = card.root / rel
         if root.is_dir():
-            freed += sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
-            shutil.rmtree(root, ignore_errors=True)
+            freed += _delete_trash_folder(card, rel)
         tomb["trash"] = None
         tomb.pop("entry", None)
         purged.append(rid)
@@ -573,8 +624,7 @@ def empty_trash(card: Card, older_than_days: float | None = None,
         if not everything and (cutoff is None or (item.get("at") or 0) > cutoff):
             retired_kept.append(item)
             continue
-        freed += sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
-        shutil.rmtree(root, ignore_errors=True)
+        freed += _delete_trash_folder(card, rel)
         purged.append(f"{item.get('id')} (old folder)")
     if state.get("retired") is not None:
         state["retired"] = retired_kept
