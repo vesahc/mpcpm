@@ -640,43 +640,21 @@ function seriesOf(v) {
 }
 function isSeries(v) { return /^\d+\.\d+\.x$/.test(String(v || "")); }
 
-// Firmware as the page talks about it: the line, unless a claim inside the card's
-// own line names a different point build - that difference is exactly the point.
+// Firmware as the page talks about it: the stock line, because that is the unit the
+// gate judges and the selector offers. A row never argues about a point build.
 function fwLabel(list) {
-  const claims = (list || []).filter(Boolean);
-  if (!claims.length) return "";
-  const mine = (state.card && state.card.firmware) || "";
-  const near = claims.filter(v => seriesOf(v) === seriesOf(mine) && v !== mine);
-  return (near.length ? claims : [...new Set(claims.map(seriesOf))]).join(", ");
-}
-
-// Build order inside a line, for the one comparison the gate makes: is the card's
-// build newer than the one the author tested.
-function buildNum(v) {
-  const m = String(v || "").match(/\d+(\.\d+)*/);
-  return m ? m[0].split(".").map(Number) : [];
-}
-function buildCmp(a, b) {
-  const x = buildNum(a), y = buildNum(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const d = (x[i] || 0) - (y[i] || 0);
-    if (d) return d;
-  }
-  return 0;
+  return [...new Set((list || []).filter(Boolean).map(seriesOf))].join(", ");
 }
 
 function fitsFirmware(r) {
   const fw = state.card && state.card.firmware;
   const claims = r.firmware || [];
   if (!fw || !claims.length) return true;
-  if (claims.includes(fw)) return true;
-  // A line is one API: a card newer than the build an author tested is covered, and
-  // a card older than every claim in that line is not - nothing says that build
-  // works. A card that records only a line has no build to order, so the line is
-  // all there is to compare.
-  if (isSeries(fw)) return claims.some(v => seriesOf(v) === fw);
-  const line = seriesOf(fw);
-  return claims.some(v => seriesOf(v) === line && buildCmp(fw, v) >= 0);
+  // Same family is never refused, however the point builds compare; only another
+  // line is. The page mirrors the gate's rule so a row and `check` never disagree.
+  // Reasoning: "Why the gate reads a line, not a build" in docs/recipes.md.
+  const line = isSeries(fw) ? fw : seriesOf(fw);
+  return claims.some(v => seriesOf(v) === line);
 }
 
 // Verified, built for this card's firmware, and not already on it: the rows that

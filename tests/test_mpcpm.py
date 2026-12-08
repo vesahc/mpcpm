@@ -278,26 +278,32 @@ def test_the_gate_answers_for_a_stock_line_and_stays_strict_about_point_builds(t
     assert recipe.check_firmware("1.3.x", "0.1.5")[0] is True
     assert recipe.check_firmware("1.3.x", "0.1.1")[0] is False
     assert recipe.requirement_for("1.3.x").version == "1.3.0.12"
-    # A card older than every build the recipe states is not covered: nothing says
-    # an older build of the line runs it, and the refusal says which direction.
-    ok, why = recipe.check_firmware("1.3.0.9")
-    assert ok is False and "and newer on the 1.3.x line" in why and "1.3.0.9" in why
     ok, why = recipe.check_firmware("2.1.x")
     assert ok is False and "built for 1.3.0.12" in why and "2.1.x" in why
 
 
-def test_a_card_newer_than_the_tested_build_is_covered_by_its_line(tmp_path):
-    """Akai ships patches inside a line and the API does not move, so a card ahead of
-    the build an author tested is covered; only being behind is a refusal."""
-    recipe = write_recipe(tmp_path, firmware='"1.4.0.8"')
-    assert recipe.check_firmware("1.4.0.9")[0] is True
-    assert recipe.check_firmware("1.4.1")[0] is True
-    # One line up is a different question and still refused.
-    assert recipe.check_firmware("1.5.0.1")[0] is False
+def test_the_gate_never_blocks_a_build_inside_the_family(tmp_path):
+    """His call: a build in the family a recipe was written for is never refused,
+    whichever side of the tested build it is on, until someone reports it broken."""
+    recipe = write_recipe(
+        tmp_path, firmware='{version: "1.3.0.12", min: "0.1.2"}, "1.4.0.8"')
 
-    ahead = write_recipe(tmp_path, id="ahead", firmware='"1.4.0.9"')
-    ok, why = ahead.check_firmware("1.4.0.8")
-    assert ok is False and "and newer" in why
+    # Older than the claim, and far ahead of it, in both lines.
+    assert recipe.check_firmware("1.3.0.9")[0] is True
+    assert recipe.check_firmware("1.3.0.99")[0] is True
+    assert recipe.check_firmware("1.4.0.1")[0] is True
+    assert recipe.check_firmware("1.4.0.9")[0] is True
+    # The minimum release on the entry it lands on still applies: that is a claim
+    # about our release, not about the card's build.
+    assert recipe.check_firmware("1.3.0.9", "0.1.1")[0] is False
+
+
+def test_the_gate_refuses_only_another_family(tmp_path):
+    recipe = write_recipe(tmp_path, firmware='"1.4.0.8"')
+
+    ok, why = recipe.check_firmware("1.3.0.12")
+    assert ok is False and "built for 1.4.0.8" in why and "1.3.0.12" in why
+    assert recipe.check_firmware("1.5.0.1")[0] is False
 
 
 def test_the_gate_picks_the_newest_stated_build_of_a_line(tmp_path):

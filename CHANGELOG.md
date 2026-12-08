@@ -5,6 +5,26 @@ pre-1.0: everything ships in the current minor line until a stock firmware lands
 which is when the claims, the gate and the recipes move at once. So 0.4.x carries the
 work, and a firmware is the reason for 0.5.0 rather than a feature being the reason.
 
+## [Unreleased]
+
+### Changed
+
+- **The firmware selector lists stock lines, not point builds.** `1.4.x` and `1.3.x`
+  are the choices; the build a card is on is stated beside them and recorded when a
+  line is picked. Two point builds were two entries for one decision, and the third
+  build of a line would have been a third entry that changed nothing.
+- **The gate judges a card's line, not its point build.** A card inside the family a
+  recipe was written for is allowed whichever side of the named build it sits on;
+  only another line is refused. Akai ships patches inside a line without moving MP
+  Selector's API, and `1.3.0.12` is the only 1.3 build anyone is on, so a refusal
+  there would be a claim nobody has evidence for. The cost is stated where the rule
+  lives (`docs/recipes.md`, "Why the gate reads a line, not a build"): a genuine
+  incompatibility inside a line is not caught by the gate, and narrowing a recipe is
+  the only thing that refuses a family member today. A recipe still states the exact
+  build its author tested, and a firmware entry's `min:` still applies.
+- **Rows name firmware by line** (`targets 1.3.x`, `needs 1.4.x`), so a row and the
+  selector no longer describe the same requirement two ways.
+
 ## [0.4.1] - 2026-12-08
 
 The trash could be filled from the page but not emptied. An old copy left by an update
