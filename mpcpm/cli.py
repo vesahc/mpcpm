@@ -429,9 +429,9 @@ def cmd_sync(args) -> int:
                   f"{result['files']} files"
                   f"  {c('previous version kept in .mpcpm/backup', DIM)}")
             if result.get("retired"):
-                print(c(f"  moved {result['retired']}/ to the card's trash: the adopted "
-                        f"folder was named differently from where this recipe writes",
-                        YELLOW))
+                print(c(f"  moved {result['retired']['path']}/ to the card's trash: the "
+                        f"adopted folder was named differently from where this recipe "
+                        f"writes. 'mpcpm restore {result['id']}' puts it back", YELLOW))
             if result["device_action"]:
                 print(c(f"  on the MPC: {result['device_action']}", CYAN))
             if recipe.usage:

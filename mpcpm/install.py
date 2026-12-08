@@ -123,12 +123,19 @@ def _retire_adopted(card: Card, previous: dict | None, steps: list, rid: str) ->
     if dest.exists():
         dest = dest.with_name(dest.name + "-1")
     dest.parent.mkdir(parents=True, exist_ok=True)
+    files = sum(1 for p in folder.rglob("*") if p.is_file())
+    size = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
     shutil.move(str(folder), str(dest))
     parent = folder.parent
     while parent != card.root and parent.is_dir() and not any(parent.iterdir()):
         parent.rmdir()
         parent = parent.parent
-    return rel
+    # A folder nobody can see is not "kept in the trash": record it, so `trash` lists
+    # it and `restore` can put it back where it was.
+    return {"path": rel, "trash": str(dest.relative_to(card.root)),
+            "files": files, "bytes": size,
+            "version": ((previous or {}).get("found") or {}).get("version")
+                       or (previous or {}).get("version")}
 
 
 def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
@@ -227,6 +234,9 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
     # switch produced on a real card.
     state.get("removed", {}).pop(recipe.id, None)
     state.get("parked", {}).pop(recipe.id, None)
+    if retired:
+        state.setdefault("retired", []).append({**retired, "id": recipe.id,
+                                                "at": time.time()})
     card.save_state(state)
     return state["installed"][recipe.id]
 
@@ -447,6 +457,14 @@ def trashed(card: Card) -> list[dict]:
     state = card.state()
     tombs = state.setdefault("removed", {})
     out, missing = [], False
+    for item in state.get("retired") or []:
+        rel = item.get("trash")
+        if not rel:
+            continue
+        out.append({"id": item.get("id", ""), "trash": rel, "files": item.get("files", 0),
+                    "bytes": item.get("bytes", 0), "removed_at": item.get("at", 0),
+                    "version": item.get("version"), "kind": "superseded",
+                    "path": item.get("path", "")})
     for rid, tomb in tombs.items():
         rel = tomb.get("trash")
         if not rel:
@@ -469,6 +487,28 @@ def trashed(card: Card) -> list[dict]:
 
 def restore(card: Card, key: str) -> dict:
     """Put a removed package back, from its trash folder, with its old state."""
+    superseded = (card.state().get("retired") or [])
+    hit = next((item for item in superseded
+                if item.get("id") == key
+                or (item.get("trash") or "").endswith(f"-{key}")
+                or (item.get("trash") or "").endswith(f"-{key}-old")), None)
+    if hit:
+        src = card.root / hit["trash"]
+        if not src.is_dir():
+            raise InstallError(f"the superseded folder is gone ({hit['trash']})")
+        dest = card.root / hit.get("path", "")
+        if dest.exists():
+            raise InstallError(f"{hit['path']} is occupied again; move it aside first")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dest))
+        state = card.state()
+        state["retired"] = [i for i in state.get("retired", []) if i is not hit
+                            and i.get("trash") != hit.get("trash")]
+        card.save_state(state)
+        return {"id": hit.get("id"), "restored": hit.get("files", 0),
+                "version": hit.get("version"), "recorded": False,
+                "path": hit.get("path")}
+
     tombs = card.removed
     match = key if key in tombs else next(
         (rid for rid, t in tombs.items() if (t.get("trash") or "").endswith(f"-{key}")), None)
