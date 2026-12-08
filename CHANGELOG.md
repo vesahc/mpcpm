@@ -3,6 +3,70 @@
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`; this tool is
 pre-1.0, so minor versions may change behaviour.
 
+## [0.4.0] - 2026-12-07
+
+A card built by hand was invisible: `mpcpm` read its own records and nothing else, so
+a SampleBoot card with eight systems on it reported as empty and every one of them
+was offered for install on top of itself. This release reads the card, gives the page
+and the terminal one place each to work in, and takes the network off the paint path.
+
+### Added
+
+- **Recognition.** `card status` and `check` read what the launcher wrote: the marker,
+  `autorun/sampleboot/firmware.txt` (the firmware the device reported, as a shasum
+  line) and each entry's `sampleboot.txt`, whose first line is `<name> <version>`.
+  Where that line has no version the folder name usually does; where neither does, the
+  version is unknown rather than guessed. Names match a recipe's new `names:` field,
+  so `SampQOL OS` is recognised from a menu that calls it `SampQOL 0.3.0`, and a
+  folder matching no recipe is reported unrecognised instead of guessed.
+- **`mpcpm adopt <ids>`** records what a launcher already put there, and **`forget`**
+  drops that record without touching a file. Both are on the page. A launcher can be
+  adopted too: its own folder and the entry beside it, never the menu directory, which
+  is other packages' folders.
+- **Per-row actions in the Catalogue**: Install, Update, Adopt, or a state badge,
+  depending on what the row can actually do. Two filters come with them: `installable`
+  and `hide installed`.
+- **A `found` state**, which is not actionable: install cannot write over a package
+  that is already on the card.
+- **`docs/recipes.md`**, where the recipe format, the archive shapes and the evidence
+  rules now live, so the README can be short.
+
+### Changed
+
+- **The Card tab is the card; the Catalogue is where installing happens.** It listed
+  what is on the card and what could be put on it, which on a 1.3.0.12 card put seven
+  1.4-only builds next to systems that were running. The card tab now carries no
+  Install control and no catalogue controls at all.
+- **A page load never waits on the network.** Releases, watched pages and Akai's
+  firmware list come from disk; the lookups go out together on the first request with
+  a 2.5 s budget, and a row with nothing cached says `not read yet` while the page
+  retries by itself. `check` still waits, because a terminal can afford the truth.
+- **The firmware selector works on a card that was never initialised**, which was the
+  one control that made a card managed and refused on exactly those cards.
+- `Row.hint` carries a command for the terminal; `/api/state` does not send it, so a
+  row no longer tells you to run what its button does.
+- Sorting: `recently pushed` is gone. Of 42 card rows with both dates, 26 have release
+  and push on the same day and `newest release` already falls back to the push.
+- The page uses the window: a 900 px column became 1560 px with side padding.
+- Safety wording is one sentence in all four places: back up your card before any
+  operation in this app.
+
+### Fixed
+
+- A package on the card was labelled `not compatible` with its own presence, because
+  the gate judges the newest release. A found row now states the claim instead, and an
+  installed one reads `update needs 1.4.0.8`.
+- A tombstone offered Reinstall for a reinstall that would be refused: the obstacle is
+  a path claim (boot slot, card root), so the row names it and the button is not drawn.
+- Remove was offered for packages mpcpm has no record of, and Adopt for drafts and
+  launchers that cannot be adopted.
+- `newer` was computed only for recorded packages, and computing it asked GitHub once
+  per catalogue row. It compares against a recognised version and reads the cache.
+- `Card.state()` was parsed on every access, about a thousand times per page load, and
+  two writers inside one mtime tick could serve a stale read.
+- A removal record plus a folder still on disk flipped back to `found`; the record
+  keeps the row and names the leftover.
+
 ## [0.3.0] - 2026-12-07
 
 MP Selector became the launcher to install on a 1.4.0.8 card, and nine packages that

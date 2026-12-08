@@ -1,0 +1,115 @@
+# Recipes, shapes and evidence
+
+How a recipe is written, what `mpcpm classify` can name, and what a report is worth.
+The README covers using the tool; this is the reference for its data.
+
+The catalogue knows the repo, the firmware matrix, what each item runs inside, and
+whether it is free, for every MPC Sample project it lists. It does not know what an
+archive looks like inside, which is why imported entries land as drafts and why
+`mpcpm recipes --drafts` is the work queue.
+
+**What `verified` means, and what it does not.** A verified recipe has install steps
+a maintainer checked against the real release: archive layout, checksum, firmware
+gate. It does **not** mean anyone watched it boot. That gap is the one other people
+can close:
+
+```sh
+mpcpm report melodee
+```
+
+prints a paste-ready block (release, asset, published checksum, firmware gate, path
+claims) and the blanks only someone holding the machine can fill. Paste it into the
+[verification form](.github/ISSUE_TEMPLATE/verification.yml) with what the device
+did. A report is evidence, not a merge: a maintainer still writes the recipe and
+credits the report. The page's **Submit** runs the same function, so the two cannot
+produce different text, and it offers every package on the card, drafts included,
+because a draft is what most needs a report.
+
+Evidence from someone else's hardware lives in the recipe's `tested:` list with who
+reported it and a link, and shows only on the firmware it is about.
+
+**Layouts, not verification.** `mpcpm classify` reads a draft's archive listing over
+range requests and names its shape: `autorun-fragment`, `autorun-root`, `app-dir`,
+`mpselector-firmware`, `stock-plugin`, `melodee-plugin`, `plugin-installer` or
+`card-folder`. `--json registry/layouts.json` writes a tracked inventory instead of
+touching the recipe, which is what [the scheduled
+workflow](.github/workflows/classify.yml) opens a PR with. A layout means "the files
+go here", never "this build runs": `verified` still needs an install on hardware.
+
+The shapes keep the awkward class honest. `stock-plugin` claims each `.clap` on its
+own, so two plug-ins share `Plugins/` instead of fighting over the folder.
+`melodee-plugin` copies the vendor folder for the app it belongs to.
+`plugin-installer` ships its own `install.sh` and expects root: it gets a shape and
+**no steps**, because copying its files leaves a plug-in the app never registered.
+`card-folder` is data with nothing that runs.
+
+Recipe shape (`verified` installs; `draft` is shown and refused):
+
+```yaml
+id: melodee
+name: Melodee
+kind: os                     # launcher | os | mod | tool
+status: verified
+source:
+  type: github
+  repo: keremimo/melodee-sample
+  asset: '^Melodee-MPC-Sample-.*\.zip$'
+  sha256_asset: '\.sha256$'  # use the author's own checksum file when published
+requires:
+  firmware:
+    - "1.3.0.12"
+    - version: "1.4.0.8"
+      min: "0.8.0"           # needs Melodee 0.8.0+ on this stock firmware
+hosted:                      # where it goes when a launcher owns the card root
+  mpselector:
+    base: 'firmware/{id}'
+  sampleboot:
+    base: 'autorun/mods/{name}'
+    write:
+      sampleboot.txt: '{name} {version}'
+install:
+  - mode: file
+    from: 'autorun.sh'
+    to: 'autorun.sh'
+    claims: ["autorun.sh"]
+  - mode: tree
+    from: 'autorun'
+    to: 'autorun'
+    claims: ["autorun"]
+```
+
+Step modes: `tree` (a directory out of the archive), `file` (one file), `text`
+(write a template, `{name}`/`{version}` substituted), `touch` (empty marker, for
+example `sampleboot.inplace`). `from` is a glob against archive paths, so
+`*/WaveGrid` matches both `WaveGrid/…` and `PROJECT-1.0/WaveGrid/…`. `claims` are
+card-relative paths the package owns; identical claims across two packages is a
+conflict.
+
+Three more fields answer "will this even run here":
+
+```yaml
+hosts: ["melodee-sample"]   # it runs *inside* this software, so that must be on the card
+runs_on: ["device"]         # device | desktop | browser: desktop tools are never card installs
+price: pay-what-you-want    # free | paid | pay-what-you-want; paid items are tagged $
+device: mpc-sample          # hardware family
+```
+
+Two more say what to do once it is on the card, because a mod that patches the stock
+app draws nothing until you are on the screen it patches, and that is indistinguishable
+from a failed install:
+
+```yaml
+usage: '16 Levels, hold SHIFT: the B1/B2/B3 captions appear, B2 is the mod version.'
+hazards:
+  - 'When it restarts the Akai app from a menu, the MPC asks about the card script again; answer No.'
+```
+
+`usage` prints as `to see it:` at the end of an install, and both fields ride in
+`/api/state` so the page can show them on an installed row.
+
+**Manual and paid items.** A project with no public repo (`source: type: manual`)
+is still tracked through a page that changes when a build lands (`watch:`). Install
+a hand-downloaded archive with `mpcpm add <id> <file>` and the same page is compared
+against what you installed, so a change shows up as an update, with the archive's
+sha256 recorded either way. EMBER-8 is the worked example: its watch URL is the
+shop's WordPress endpoint, so `check` prints the product's last-modified date.
