@@ -1126,6 +1126,28 @@ def test_the_page_reads_the_checked_in_layout_inventory(tmp_path, card, monkeypa
     assert row["layout"] == "autorun-fragment"
 
 
+def test_a_carried_app_is_already_known_to_the_catalogue(tmp_path, card, monkeypatch):
+    """`hide installed` drops it, and the row stops offering to carry it again.
+
+    A carried installer has no entry under `installed` (nothing was unpacked on the
+    card), so testing only that list left the row in the catalogue with a Carry
+    button for something already carried.
+    """
+    from mpcpm import server
+
+    monkeypatch.setattr(server.stock, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="tool", name="Tool", extra="runs_on: [desktop]")
+    state = card.state()
+    state.setdefault("staged", {})["tool"] = {"version": "1.2.0",
+                                              "file": "_mpcpm/tools/tool.zip"}
+    card.save_state(state)
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+    row = next(c for c in app.state()["catalogue"] if c["id"] == "tool")
+    assert row["staged"] == "1.2.0"
+    assert row["recorded"] is True
+
+
 def test_the_report_block_is_one_function_shared_by_cli_and_page(tmp_path):
     """`mpcpm report` and the page's Report button must not drift apart."""
     from mpcpm import cli, server

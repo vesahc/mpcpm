@@ -470,7 +470,11 @@ class App:
                 "layout": recipe.layout or inventory.get(recipe.id, ""),
                 "tested": recipe.tested,
                 "parked": recipe.id in self.card.parked,
-                "recorded": recipe.id in self.card.installed,
+                # A carried installer is a record too: mpcpm put it on the card, so
+                # "hide installed" ("the catalogue already knows about this") has
+                # nothing to tell you about it. Leaving it out offered Carry again
+                # for something already carried, and kept the row in the list.
+                "recorded": recipe.id in self.card.installed or recipe.id in staged,
                 "adopted": bool((self.card.installed.get(recipe.id) or {}).get("found")),
                 "on_card": bool(recipe.id in self.card.installed or recipe.id in scanned),
                 "adoptable": bool(scanned.get(recipe.id) and scanned[recipe.id].adoptable),
