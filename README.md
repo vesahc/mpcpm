@@ -393,7 +393,7 @@ collide.
 python -m pytest tests -q
 ```
 
-176 tests, no network: archive layout parsing (including archives with no directory
+180 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,

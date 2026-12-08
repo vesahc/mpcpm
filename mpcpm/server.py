@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 
 from . import catalog, install, park, recognise, resolve, stock
 from . import __version__
-from .card import STATE_DIR, Card, CardError, find_mounted_cards
+from .card import STATE_DIR, Card, CardError, find_mounted_cards, remember_card, remembered_cards
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
@@ -1017,10 +1017,16 @@ class App:
         return {"ok": True, **self.choose_card(path)}
 
     def cards(self) -> dict:
-        """The cards this server can act on, and which one it is showing."""
+        """The cards this server can act on, and which one it is showing.
+
+        The card being served, then whatever is mounted, then the cards used before.
+        The last group is the point: a volume has a name while it is mounted and none
+        while it is not, so yesterday's card cannot be found by scanning, and the page
+        is where you go to pick it without walking the Finder again.
+        """
         current = self.card.root
         out: list[dict] = []
-        for path in [current, *find_mounted_cards()]:
+        for path in [current, *find_mounted_cards(), *remembered_cards()]:
             root = Path(path).resolve()
             if any(entry["path"] == str(root) for entry in out):
                 continue
@@ -1064,6 +1070,7 @@ class App:
                 f"look like a card"]}
         with self._lock:
             self.card = Card(target)
+            remember_card(self.card.root)       # so the page can offer it next time
             # A different card is a different reading: drop what was cached about
             # the old one so the next request walks it instead of painting it.
             self._scan_at = None
@@ -1319,6 +1326,9 @@ def _warm_caches(app: "App") -> None:
 def serve(registry: Registry, card: Card, port: int = 8765,
           open_browser: bool = True, github=None) -> None:
     app = App(registry, card, github=github)
+    # The card the server started on is one to remember too, so the page can offer it
+    # after a restart onto a different volume.
+    remember_card(card.root)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     url = f"http://127.0.0.1:{port}/"
     print(f"  {url}  - {card.root}")

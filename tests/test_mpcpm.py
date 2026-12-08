@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import time
 import zipfile
 
 import yaml
@@ -13,6 +15,14 @@ from mpcpm import install, park, resolve
 from mpcpm.card import Card
 from mpcpm.registry import Recipe, Registry, RegistryError, tree_entries
 from mpcpm.source import Release, compare_versions
+
+
+@pytest.fixture(autouse=True)
+def _remembered_cards_stay_in_tmp(tmp_path, monkeypatch):
+    """The suite must never write the user's real remembered-card list."""
+    from mpcpm import card as card_module
+
+    monkeypatch.setattr(card_module, "CARDS_FILE", tmp_path / "cards.json")
 
 RECIPE = """
 id: {id}
@@ -2531,3 +2541,56 @@ def test_a_card_that_is_unplugged_is_reported_not_crashed(tmp_path, card):
     assert "is not mounted any more" in str(exc.value)
     # ...and the listing says so rather than offering a dead path silently.
     assert app.cards()["cards"][0]["mounted"] is False
+
+
+# ------------------------------------------------- remembered cards, not just mounted
+def test_remembered_cards_are_newest_first_and_unique(tmp_path):
+    from mpcpm import card as card_module
+
+    a, b = tmp_path / "A", tmp_path / "B"
+    for path in (a, b, a):
+        card_module.remember_card(path)
+    assert card_module.remembered_cards() == [a.resolve(), b.resolve()]
+
+
+def test_a_broken_cards_file_is_no_cards(tmp_path):
+    from mpcpm import card as card_module
+
+    card_module.CARDS_FILE.write_text("{not json")
+    assert card_module.remembered_cards() == []
+    card_module.CARDS_FILE.write_text('{"cards": [1, "/x/y"]}')
+    assert [str(p) for p in card_module.remembered_cards()] == ["/x/y"]
+
+
+def test_choosing_a_card_remembers_it_for_next_time(tmp_path, card):
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    other = tmp_path / "OTHER"
+    other.mkdir()
+    Card(other).init("1.3.0.12")
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    assert app.choose_card(str(other))["ok"] is True
+    assert card_module.remembered_cards()[0] == other.resolve()
+
+
+def test_the_panel_offers_a_remembered_card_that_is_not_plugged_in(tmp_path, card,
+                                                                  monkeypatch):
+    """One card at a time: yesterday's volume is not mounted, and must still be listed."""
+    from mpcpm import card as card_module
+    from mpcpm import server
+
+    gone = tmp_path / "OLD"
+    gone.mkdir()
+    Card(gone).init("1.3.0.12")
+    card_module.remember_card(gone)
+    shutil.rmtree(gone)
+    monkeypatch.setattr(server, "find_mounted_cards", lambda: [])
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    entries = app.cards()["cards"]
+    assert [e["path"] for e in entries] == [str(card.root), str(gone.resolve())]
+    assert entries[1]["mounted"] is False

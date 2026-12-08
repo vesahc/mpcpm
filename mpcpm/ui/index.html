@@ -265,7 +265,6 @@
         to either card, and an install in progress stops it.</p>
       <p id="cardlist"></p>
       <p class="sub"><button id="cardbrowse" class="primary">Browse…</button>
-        <span class="hint">opens the Finder's folder dialog</span>
         <button id="cardtype" class="quiet">or type a path</button></p>
       <p class="sub" id="cardpathrow" hidden>
         <input id="cardpath" placeholder="/Volumes/NAME" aria-label="Path to the card">
@@ -2314,7 +2313,13 @@ document.getElementById("cardpick").onclick = async () => {
     }
     const b = el("button", "", c.name + (c.mounted === false ? " (not mounted)" : ""));
     b.title = why;
-    b.onclick = () => useCard(c.path);
+    if (c.mounted === false) {
+      // Remembered from a previous session, and not plugged in now: offer it, but do
+      // not pretend pressing it would work.
+      b.disabled = true;
+    } else {
+      b.onclick = () => useCard(c.path);
+    }
     box.append(b);
   });
 };

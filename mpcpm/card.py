@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -282,6 +283,37 @@ class Card:
             if self.has(marker):
                 present.add(host)
         return present
+
+
+# Cards this machine has already opened. A volume has one name while it is mounted
+# and none while it is not, so the page cannot find yesterday's card by scanning;
+# remembering the paths is what makes "click the card you used last time" work.
+CARDS_FILE = Path(os.environ.get("MPCPM_CARDS",
+                                 Path.home() / ".config" / "mpcpm" / "cards.json"))
+
+
+def remembered_cards() -> list[Path]:
+    """Paths of cards used before, newest first. Best effort: a bad file is no cards."""
+    try:
+        data = json.loads(CARDS_FILE.read_text())
+    except (OSError, ValueError):
+        return []
+    paths = data.get("cards") if isinstance(data, dict) else None
+    return [Path(p) for p in (paths or []) if isinstance(p, str)]
+
+
+def remember_card(root: Path) -> None:
+    """Add a card to the remembered list, newest first, without duplicates."""
+    root = Path(root).resolve()
+    paths = [p for p in remembered_cards() if p != root]
+    paths.insert(0, root)
+    try:
+        CARDS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CARDS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"cards": [str(p) for p in paths[:8]]}, indent=1))
+        tmp.replace(CARDS_FILE)
+    except OSError:
+        pass        # a read-only home costs the shortcut, not the page
 
 
 def find_mounted_cards(base: Path | None = None) -> list[Path]:
