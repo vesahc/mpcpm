@@ -209,6 +209,52 @@ class GitHub:
             return {}
         return cache.get(repo) or {}
 
+    # One package can pin a build per firmware line (MPC 600 S: 1.6D for 1.3,
+    # 2.1A for 1.4), so a tag is a second cache key beside the repo. `repo@tag`
+    # cannot collide with a repo entry, which never contains '@'.
+    def cached_release_at(self, repo: str, tag: str) -> "Release | None":
+        """A named release from the cache. Never makes a request."""
+        hit = self._cache_read().get(f"{repo}@{tag}")
+        if hit and not hit.get("degraded"):
+            return Release.from_cache(repo, hit)
+        return None
+
+    def release_at(self, repo: str, tag: str, refresh: bool = False) -> Release:
+        """One named release, for a package that pins a build per firmware line.
+
+        `GET /releases/tags/{tag}` asks for exactly that release, so the gate is
+        answered by the build a card can actually run rather than by the newest
+        one. The tag is tried as written and then in its other spelling, because
+        recipes name it the way the release page does and GitHub is exact.
+        """
+        key = f"{repo}@{tag}"
+        cache = self._cache_read()
+        hit = cache.get(key)
+        if hit and not refresh and not hit.get("degraded") and \
+                time.time() - hit.get("at", 0) < self.ttl:
+            return Release.from_cache(repo, hit)
+        try:
+            release = self._api_release_at(repo, tag)
+        except SourceError:
+            alternate = tag[1:] if tag[:1] in "vV" else f"v{tag}"
+            release = self._api_release_at(repo, alternate)
+        cache[key] = release.as_cache()
+        self._cache_write(cache)
+        return release
+
+    def _api_release_at(self, repo: str, tag: str) -> Release:
+        rel = self._get(f"{API}/repos/{repo}/releases/tags/{tag}").json()
+        return Release(
+            repo=repo,
+            tag=rel.get("tag_name") or tag,
+            version=normalize_version(rel.get("tag_name") or tag),
+            assets=[
+                Asset(name=a["name"], url=a["browser_download_url"], size=a["size"])
+                for a in rel.get("assets", [])
+            ],
+            published=rel.get("published_at"),
+        )
+
     def latest_release(self, repo: str, refresh: bool = False) -> Release:
         cache = self._cache_read()
         hit = cache.get(repo)

@@ -48,6 +48,7 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   read as current. Every release lookup now records the time it was read, the rows
   carry it, and the page says `release read 3 h ago` on hover and prints the age in
   the row once the reading is a day old. `check` says the same in the row's note.
+
 - **A package can ship a build per firmware line.** `variants:` names the build that
   belongs to each stock line, with an optional `release:` pin for packages that
   publish a whole release per line. MINIMOD uses it to pick `-1.3-standard` or
@@ -71,6 +72,7 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   the tree. CI now builds the wheel, checks the recipes are inside it, installs it
   into a venv with an empty `HOME` and asserts `mpcpm recipes` answers with the
   verified set.
+
 
 ## [0.4.3] - 2026-12-08
 

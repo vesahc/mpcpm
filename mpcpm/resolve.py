@@ -8,7 +8,7 @@ import time
 
 from .card import Card
 from .registry import Recipe, Registry
-from .source import SourceError, cached_watch, compare_versions, watch_token
+from .source import Release, SourceError, cached_watch, compare_versions, watch_token
 
 CURRENT = "current"
 UPDATE = "update"
@@ -65,6 +65,14 @@ class Row:
     # The command that does what this row needs, for the CLI. The page has the
     # button, so it must not be pasted into the row's own sentence.
     hint: str = ""
+    # Which build of this package the card can run: the asset pattern and, when
+    # the recipe pins one, the release tag. Carried on the row because install
+    # has to fetch the same build the resolver judged, including for a preview
+    # (`--firmware`) where the card's own firmware is not the one being asked about.
+    asset: str = ""
+    release_tag: str | None = None
+    # What that build is called by the recipe ("1.3 build"), when it says.
+    variant: str | None = None
 
     @property
     def actionable(self) -> bool:
@@ -146,6 +154,33 @@ def evaluate(recipe: Recipe, card: Card, github, firmware: str | None = None,
     return row
 
 
+def release_for(row: Row, github) -> Release:
+    """The release the row was judged against.
+
+    A recipe with `variants:` can pin a tag per firmware line, and install has to
+    fetch that same build; without a pin this is the newest release, as before.
+    """
+    tag = getattr(row, "release_tag", None)
+    if tag:
+        getter = getattr(github, "release_at", None)
+        if not callable(getter):
+            raise SourceError(f"{row.recipe.repo}: this client cannot read the "
+                              f"pinned release {tag}")
+        return getter(row.recipe.repo, tag)
+    return github.latest_release(row.recipe.repo)
+
+
+def cached_release_for(row: Row, github) -> Release | None:
+    """`release_for` without a request: whatever is already on disk, or None."""
+    tag = getattr(row, "release_tag", None)
+    if tag:
+        getter = getattr(github, "cached_release_at", None)
+        return getter(row.recipe.repo, tag) if callable(getter) else None
+    cached = getattr(github, "cached_release", None)
+    return cached(row.recipe.repo) if callable(cached) else \
+        github.latest_release(row.recipe.repo)
+
+
 def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
               preview: bool = False, cached_only: bool = False) -> Row:
     installed = card.installed.get(recipe.id)
@@ -191,26 +226,39 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     if not recipe.repo:
         return _manual_row(recipe, installed, installed_version, cached_only)
 
+    # Which build this card can run. A `variants:` recipe names one per firmware
+    # line, and MPC 600 S pins a whole release per line, so the gate has to be
+    # answered by that build rather than by the newest release - otherwise a 1.3
+    # card is told the newest release is a 1.4 build and that is the end of it.
+    variant = recipe.variant_for(firmware)
+    row = Row(
+        recipe, State.UNKNOWN, installed_version, None,
+        asset=recipe.asset_for(firmware),
+        release_tag=variant.release if variant else None,
+        variant=variant.label if variant else None,
+    )
+
     if cached_only:
-        cached = getattr(github, "cached_release", None)
         try:
-            # No cache notion on this object (a test double): its answer is already
-            # local, so use it. A real GitHub always has the cached path.
-            release = cached(recipe.repo) if callable(cached) else \
-                github.latest_release(recipe.repo)
+            release = cached_release_for(row, github)
         except SourceError as exc:
-            return Row(recipe, State.ERROR, installed_version, None, str(exc))
-        if release is None:
-            return Row(recipe, State.UNKNOWN, installed_version, None,
-                       "release not read yet; it fills in on the next refresh")
+            row.state = State.ERROR
+            row.reason = str(exc)
+            return row
     else:
         try:
-            release = github.latest_release(recipe.repo)
+            release = release_for(row, github)
         except SourceError as exc:
-            return Row(recipe, State.ERROR, installed_version, None, str(exc))
+            row.state = State.ERROR
+            row.reason = str(exc)
+            return row
+    if release is None:
+        # Only a cache read can answer None: nothing has been fetched yet.
+        row.reason = "release not read yet; it fills in on the next refresh"
+        return row
     latest = release.version
 
-    row = Row(recipe, State.UNKNOWN, installed_version, latest)
+    row.latest = latest
     row.released = release.published
     row.cached_at = release.cached_at
     if cached_only:
@@ -238,7 +286,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         # that the copy on the card is not it. "built for 1.4.0.8; 1.6D is on the card
         # anyway" read as "your 1.6D does not work here", which is the opposite.
         if installed_version:
-            allowed = ", ".join(str(req) for req in recipe.firmware) or "another firmware"
+            allowed = ", ".join(str(req) for req in recipe.firmware_claims) or "another firmware"
             row.reason = f"{latest} needs {allowed}; your {installed_version} stays"
         else:
             row.reason = why
@@ -276,7 +324,8 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
 
     if installed_version is None:
         row.state = State.NEW
-        row.reason = (f"not installed "
+        build = f"{row.variant} - " if row.variant else ""
+        row.reason = (f"{build}not installed "
                       f"({len(recipe.claims_for(card.detect_launcher()))} path claim(s))")
         return row
 

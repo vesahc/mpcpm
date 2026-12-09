@@ -47,8 +47,13 @@ def _try_chmod(path: Path, mode: int) -> None:
         pass
 
 
-def _render(template: str, recipe: Recipe, version: str) -> str:
-    return template.replace("{name}", recipe.name).replace("{version}", version or "")
+def _render(template: str, recipe: Recipe, version: str, firmware: str = "") -> str:
+    """Fill a host file template. `{firmware}` is the card's own build, which is
+    what a menu entry (MP Selector's `akai`) has to name when one package ships a
+    build per firmware line."""
+    return (template.replace("{name}", recipe.name)
+            .replace("{version}", version or "")
+            .replace("{firmware}", firmware or ""))
 
 
 def plan(recipe: Recipe, archive: Path, card: Card, version: str = "") -> list[Change]:
@@ -59,7 +64,7 @@ def plan(recipe: Recipe, archive: Path, card: Card, version: str = "") -> list[C
             if step.mode == "text":
                 target = step.dst
                 _safe(target)
-                body = _render(step.content, recipe, version)
+                body = _render(step.content, recipe, version, card.firmware or "")
                 action = "replace" if card.has(target) else "add"
                 changes.append(Change(action, target, len(body.encode())))
             elif step.mode == "touch":
@@ -165,7 +170,7 @@ def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
             if step.mode == "text":
                 target = card.root / step.dst
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(_render(step.content, recipe, version) + "\n")
+                target.write_text(_render(step.content, recipe, version, card.firmware or "") + "\n")
                 files.append(str(target.relative_to(card.root)))
             elif step.mode == "touch":
                 target = card.root / step.dst
