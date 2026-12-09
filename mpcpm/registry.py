@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import fnmatch
 import os
+import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -468,11 +470,68 @@ def default_registry_dir() -> Path:
     env = os.environ.get("MPCPM_REGISTRY")
     if env:
         return Path(env).expanduser()
+    checkout = checkout_registry_dir()
+    if checkout is not None:
+        return checkout
+    user = user_registry_dir()
+    if not user.exists():
+        # A wheel install has no checkout to read, so the recipes it shipped with
+        # are copied out once. Without this a fresh install answered `mpcpm recipes`
+        # with the imported drafts and nothing installable.
+        shipped = shipped_registry_dir()
+        if shipped is not None:
+            seed_registry(shipped, user)
+    return user
+
+
+def checkout_registry_dir() -> Path | None:
+    """The recipe directory beside a source checkout, when this is one."""
     here = Path(__file__).resolve().parent
     checkout = here.parent / "registry"
-    if checkout.is_dir():
-        return checkout
+    return checkout if checkout.is_dir() else None
+
+
+def user_registry_dir() -> Path:
+    """Where an installed mpcpm keeps recipes it may write to, and does."""
     return Path.home() / ".config" / "mpcpm" / "registry"
+
+
+def shipped_registry_dir() -> Path | None:
+    """The recipes the installed wheel carries, if there are any.
+
+    `pyproject.toml` ships `registry/*.yaml` and `registry/compat/` as data files
+    under `share/mpcpm/`, which is a sibling of the interpreter the wheel was
+    installed into. A checkout has no such directory and does not need one.
+    """
+    share = Path(sys.prefix) / "share" / "mpcpm" / "registry"
+    return share if share.is_dir() else None
+
+
+def seed_registry(source: Path, target: Path) -> bool:
+    """Copy the shipped recipes into the user's registry, once.
+
+    Never overwrites: an existing directory is the user's, and `mpcpm import` and
+    hand-written recipes live in it. The copy is staged beside it and renamed into
+    place, so a failure part way through leaves no half-populated registry that a
+    later run would then refuse to fill.
+    """
+    if target.exists():
+        return False
+    stage = target.parent / f".{target.name}.seed-{os.getpid()}"
+    try:
+        shutil.rmtree(stage, ignore_errors=True)
+        for path in sorted(source.rglob("*")):
+            rel = path.relative_to(source)
+            if path.is_dir():
+                (stage / rel).mkdir(parents=True, exist_ok=True)
+            else:
+                (stage / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, stage / rel)
+        stage.rename(target)
+    except OSError:
+        shutil.rmtree(stage, ignore_errors=True)
+        return False
+    return True
 
 
 def tree_entries(namelist: list[str], pattern: str) -> tuple[str, list[str]]:

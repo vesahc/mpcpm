@@ -27,7 +27,10 @@ python -m venv .venv && . .venv/bin/activate
 pip install mpcpm-0.4.3-py3-none-any.whl      # from the releases page
 ```
 
-From a clone of this repo, `pip install -e .` does the same.
+From a clone of this repo, `pip install -e .` does the same. The wheel carries the
+thirteen verified recipes: the first run copies them to `~/.config/mpcpm/registry`,
+which is then the directory `import` and your own recipes live in. A clone reads
+`registry/` in the tree instead, and `MPCPM_REGISTRY` overrides either.
 
 ## Quick start
 
@@ -393,7 +396,7 @@ collide.
 python -m pytest tests -q
 ```
 
-188 tests, no network: archive layout parsing (including archives with no directory
+191 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,

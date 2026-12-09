@@ -40,6 +40,51 @@ jobs:
       - name: cli smoke test
         run: mpcpm --help > /dev/null
 
+  # The wheel is what people install, and for its whole life it shipped no recipes:
+  # the suite reads `registry/` from the checkout, so a checkout-only test could never
+  # notice. This builds the wheel, checks the recipes are inside it, then installs it
+  # into a fresh venv with an empty HOME and asks it what it has.
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: build the wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+
+      - name: the archive carries the recipes
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          wheel = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          shipped = [n for n in names if "/share/mpcpm/registry/" in n and n.endswith(".yaml")]
+          assert not any("/drafts" in n for n in names), "generated drafts leaked into the wheel"
+          # The README states the verified count; this is the wheel half of it.
+          assert len(shipped) >= 13, f"only {len(shipped)} recipes in {wheel}"
+          print(wheel, len(shipped), "recipes")
+          PY
+
+      - name: a fresh install knows the verified recipes
+        run: |
+          python -m venv /tmp/wheel-venv
+          /tmp/wheel-venv/bin/pip install -q dist/*.whl
+          cd /tmp && HOME=/tmp/wheel-home /tmp/wheel-venv/bin/mpcpm recipes > /tmp/recipes.txt
+          cat /tmp/recipes.txt
+          python - <<'PY'
+          text = open("/tmp/recipes.txt").read()
+          assert "13 verified, 0 draft" in text, text[-600:]
+          assert "/tmp/wheel-home/.config/mpcpm/registry" in text, text[-600:]
+          PY
+
   # A commit is credited by the account that owns its author email, so one wrong
   # GitHub id credits a stranger while everything else stays green. The check is
   # narrow: it only fails addresses that claim to be this account with a foreign id,
