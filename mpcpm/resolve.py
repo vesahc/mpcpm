@@ -51,6 +51,9 @@ class Row:
     # release publishes one), "none" (it does not, so the bytes were accepted
     # unverified), or None for anything installed before this was recorded.
     checksum: str | None = None
+    # When the release this row names was read from the network. The page says how
+    # old that reading is rather than painting a cached value as current.
+    cached_at: float | None = None
     # The firmware gate refused this build. For a launcher that is critical (no
     # boot menu); for anything else it is a warning: the build will not start and
     # the menu falls back to stock, which is a nuisance, not a broken card.
@@ -209,6 +212,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
 
     row = Row(recipe, State.UNKNOWN, installed_version, latest)
     row.released = release.published
+    row.cached_at = release.cached_at
     if cached_only:
         stats_of = getattr(github, "cached_stats", None) or getattr(
             github, "repo_stats", lambda r: {})

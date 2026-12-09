@@ -975,6 +975,11 @@ function renderCatalogue(searching = false) {
     } else if (newest) {
       verCell.append(el("b", "", newest));
     }
+    if (r.latest_read_at) {
+      // A version is only as fresh as the last read (see #30): say how old the reading is.
+      const age = Math.max(0, Date.now() / 1000 - r.latest_read_at);
+      if (age > 60) verCell.title = `release read ${ago(age)}`;
+    }
 
     const pillCell = el("span", "catpill");
     const pill = upgrading ? ["p-up", "update"] : r.recorded ? ["p-ok", "current"] : null;
@@ -1892,6 +1897,16 @@ function render() {
     } else {
       ver.textContent = r.installed || r.latest || "";
     }
+
+    if (r.release_read_at) {
+      // The release cache outlives the request that filled it, so a version is only
+      // as fresh as the last read. Past a day, say so instead of painting it current.
+      const age = Math.max(0, Date.now() / 1000 - r.release_read_at);
+      const read = `release read ${ago(age)}`;
+      ver.title = ver.title ? `${ver.title} · ${read}` : read;
+      if (age > 24 * 3600) ver.append(el("div", "meta", read));
+    }
+
 
     let [cls, label] = PILL[r.state] || ["p-blk", r.state];
     if (softBlocked) {
