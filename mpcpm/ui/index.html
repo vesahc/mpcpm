@@ -74,6 +74,7 @@
   .mode.on { border-color:var(--accent); color:var(--fg);
              box-shadow: inset 0 0 0 1px var(--accent); }
   .legend { color:var(--dim); font-size:11.5px; margin:8px 0 0; }
+  .legend[hidden] { display:none; }
 
   .row.required { background: color-mix(in srgb, var(--accent) 7%, transparent);
                   border-left: 2px solid var(--accent); border-radius: 6px;
@@ -701,19 +702,16 @@ function renderTabs() {
     b.onclick = () => { ui.kind = key; saveUi(); render(); };
     box.append(b);
   });
-  document.getElementById("legend").textContent = ui.view === "catalogue"
-    ? "Kinds say what a thing does. “Runs on the SD card” is software the MPC boots "
-      + "or loads; “runs on this computer”, “opens in a browser” and “reference "
-      + "material” live on the machine, and this tool can still carry those onto the "
-      + "card. “Stock app” is the maker's claim, not something tested here. "
-      + "“Newest release” uses the release date where one is known, and the repo's last "
-      + "push otherwise."
-    : "Card view: what is on this card, and what it says about itself. "
-      + "Packages that could be installed here are in the Catalogue, filtered to "
-      + "this firmware. Parked systems, carried installers and the trash are "
-      + "listed underneath. "
-      + "“Most starred” and “newest update” come from GitHub; stars are a rough "
-      + "popularity signal, not a quality one.";
+  // The Catalogue explains itself in place: every label the paragraph used to gloss
+  // ("runs in stock app", "installs to the card", "newest release") says what it means
+  // where it is, and a second telling above the list was read once and skipped after.
+  setLegend(ui.view === "catalogue" ? "" :
+    "Card view: what is on this card, and what it says about itself. "
+    + "Packages that could be installed here are in the Catalogue, filtered to "
+    + "this firmware. Parked systems, carried installers and the trash are "
+    + "listed underneath. "
+    + "“Most starred” and “newest update” come from GitHub; stars are a rough "
+    + "popularity signal, not a quality one.");
   ["deskonly", "webonly"].forEach(id => {
     const box = document.getElementById(id);
     box.disabled = ui.view !== "catalogue";
@@ -834,9 +832,8 @@ function renderCatalogue(searching = false) {
       : on.length ? `nothing here matches ${on.join(" + ")}` : "nothing in this view"));
   }
   if (searching) {
-    document.getElementById("legend").textContent =
-      `Searching all ${(state.catalogue || []).length} MPC Sample projects - tabs and ` +
-      `filters are ignored while searching.`;
+    setLegend(`Searching all ${(state.catalogue || []).length} MPC Sample projects - ` +
+              `tabs and filters are ignored while searching.`);
   }
 
   let last = null;
@@ -1596,6 +1593,14 @@ async function parkOne(id, name) {
     log("✗ " + e, true);
   }
   await refresh();
+}
+
+// One line of explanation under the tabs, or nothing: hidden when there is nothing
+// to say, so the list does not sit under an empty paragraph.
+function setLegend(text) {
+  const box = document.getElementById("legend");
+  box.textContent = text || "";
+  box.hidden = !text;
 }
 
 function render() {
