@@ -15,6 +15,17 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   written to `~/.config/mpcpm/token` (mode 0600, `MPCPM_TOKEN_FILE` overrides) and read by
   every command, after the environment variables so an explicit export still wins. `mpcpm
   auth` with no argument reports which source is in use, never the token.
+### Fixed
+
+- **A card mounted read-only is a sentence, not a traceback.** macOS mounts a card
+  read-only after an unclean eject, and the first write raised `OSError: [Errno 30]
+  Read-only file system` from inside the backup step. The install probes the card first
+  (`cannot be written to - please check the write protection on the card`, with the unclean-eject
+  hint after it), and a volume that goes away or fills mid-copy is caught the same way instead
+  of surfacing a stack trace.
+- **An installed version of `unknown` no longer reads `unknown -> 1.0.7`.** An adopted
+  package whose version was never read has nothing to compare, so the catalogue names the
+  release on offer and marks it an update, without inventing a left-hand side.
 
 ### Changed
 

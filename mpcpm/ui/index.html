@@ -979,15 +979,18 @@ function renderCatalogue(searching = false) {
     // The right line, in the Card row's words and order: the version, the state pill,
     // then the date (which the Card row has no place for), with the action in its own
     // fixed column so it lands in the same place on every row.
-    const have = r.installed || r.found_version || "";
+    const raw = r.installed || r.found_version || "";
+    // "unknown" is an adopted package whose version was never read. It cannot be the
+    // left side of an arrow, because there is nothing to compare it with.
+    const have = raw && raw !== "unknown" ? raw : "";
     const newest = r.latest || "";
-    const upgrading = fits && have && r.newer && r.newer !== have;
+    const upgrading = fits && !!r.newer && (!have || r.newer !== have);
 
     const verCell = el("span", "catver");
-    if (upgrading) {
+    if (upgrading && have) {
       verCell.append(document.createTextNode(have + " \u2192 "), el("b", "", r.newer));
-    } else if (newest) {
-      verCell.append(el("b", "", newest));
+    } else if (upgrading || newest) {
+      verCell.append(el("b", "", upgrading ? r.newer : newest));
     }
     if (r.latest_read_at) {
       // A version is only as fresh as the last read (see #30): say how old the reading is.

@@ -2877,3 +2877,25 @@ def test_the_page_can_save_a_token_and_reports_where_it_came_from(tmp_path, monk
     assert app.token_info() == {"source": str(store)}
     # The answer carries the path, never the token.
     assert "ghp_from_the_page" not in str(answer)
+# ------------------------------------------------- a card mounted read-only
+def test_a_read_only_card_is_a_sentence_not_a_traceback(tmp_path, card):
+    """macOS mounts a card read-only after an unclean eject; the first write used to
+    raise OSError from the middle of the backup."""
+    import os
+
+    from mpcpm import install as install_module
+
+    archive = make_zip(tmp_path / "thing.zip", {"thing/autorun/app.bin": "x"})
+    recipe = write_recipe(tmp_path, id="thing")
+    # `.mpcpm` is where the probe writes: making it read-only stands in for the whole
+    # volume being mounted that way, which is what macOS does after an unclean eject.
+    state_dir = card.root / ".mpcpm"
+    state_dir.chmod(0o555)
+    try:
+        with pytest.raises(install_module.InstallError) as exc:
+            install_module.apply(recipe, archive, "sha", card, "1.0")
+        message = str(exc.value)
+        assert "cannot be written to" in message
+        assert "write protection" in message
+    finally:
+        state_dir.chmod(0o755)
