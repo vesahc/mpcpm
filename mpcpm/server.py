@@ -29,7 +29,7 @@ from .card import (STATE_DIR, Card, CardError, find_mounted_cards, forget_card,
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
-from .source import (GitHub, SourceError, compare_versions, download, version_key,
+from .source import (TOKEN_FILE, GitHub, SourceError, compare_versions, download, version_key,
                      watch_token)
 
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
@@ -1084,6 +1084,28 @@ class App:
             add(path, True)
         return {"cards": out, "current": str(current)}
 
+    def token_info(self) -> dict:
+        """Where a GitHub token is coming from, never the token itself."""
+        from .source import token_source
+        return {"source": token_source()}
+
+    def save_token(self, token: str) -> dict:
+        """Keep a GitHub token for every command, the same file `mpcpm auth` writes."""
+        token = (token or "").strip()
+        if not token:
+            return {"ok": False, "errors": ["no token given"]}
+        TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+        TOKEN_FILE.write_text(token + "\n")
+        try:
+            TOKEN_FILE.chmod(0o600)
+        except OSError:
+            pass
+        # This server keeps running with what it had; pick the new token up now so the
+        # next request does not need a restart. A test double is left alone.
+        if hasattr(self.github, "token"):
+            self.github = GitHub()
+        return {"ok": True, "source": str(TOKEN_FILE)}
+
     def forget_card(self, path: str) -> dict:
         """Drop one card from the remembered list. Nothing on the card changes."""
         target = Path(path).expanduser().resolve()
@@ -1238,6 +1260,8 @@ def make_handler(app: App):
                     self._json({"id": rid, "block": block, "url": url})
                 except RegistryError as exc:
                     self._json({"error": str(exc)}, 404)
+            elif self.path.split("?")[0] == "/api/token":
+                self._json(app.token_info())
             elif self.path.split("?")[0] == "/api/cards":
                 try:
                     self._json(app.cards())
@@ -1272,6 +1296,8 @@ def make_handler(app: App):
                     self._json(app.choose_card(str(body.get("path") or "")))
                 elif self.path == "/api/card/forget":
                     self._json(app.forget_card(str(body.get("path") or "")))
+                elif self.path == "/api/token":
+                    self._json(app.save_token(str(body.get("token") or "")))
                 elif self.path == "/api/card/ask":
                     self._json(app.ask_for_card())
                 elif self.path == "/api/firmware":

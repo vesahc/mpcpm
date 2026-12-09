@@ -100,9 +100,36 @@ class Release:
         )
 
 
+# A token kept for mpcpm alone. The anonymous limit is 60 requests an hour, which one
+# `serve` session of prefetched releases can spend, so every command needs one; an
+# environment variable only lasts as long as the shell that exported it.
+TOKEN_FILE = Path(os.environ.get("MPCPM_TOKEN_FILE",
+                                 Path.home() / ".config" / "mpcpm" / "token"))
+
+
+def token_from_file() -> str | None:
+    try:
+        text = TOKEN_FILE.read_text().strip()
+    except OSError:
+        return None
+    return text or None
+
+
+def token_source() -> str:
+    """Where a token would come from, for `mpcpm auth` to report. Never the token."""
+    if os.environ.get("GITHUB_TOKEN"):
+        return "GITHUB_TOKEN"
+    if os.environ.get("GH_TOKEN"):
+        return "GH_TOKEN"
+    if token_from_file():
+        return str(TOKEN_FILE)
+    return ""
+
+
 class GitHub:
     def __init__(self, token: str | None = None, timeout: float = 30.0, ttl: int | None = None):
-        self.token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        self.token = (token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+                      or token_from_file())
         self.timeout = timeout
         self.ttl = DEFAULT_TTL if ttl is None else ttl
         headers = {"Accept": "application/vnd.github+json", "User-Agent": "mpcpm/0.1"}

@@ -333,6 +333,20 @@
     </div>
   </div>
 
+  <div class="banner pick" id="tokenpanel" hidden>
+    <div>
+      <h2>GitHub token</h2>
+      <p class="sub">Anonymous GitHub allows 60 requests an hour, which one page load can
+        spend. A token raises that to 5000 and is kept in <code>~/.config/mpcpm/token</code>
+        (mode 0600). It is never shown again.</p>
+      <p class="sub"><input id="tokenvalue" type="password" placeholder="ghp_…"
+             aria-label="GitHub token" autocomplete="off">
+        <button id="tokensave">Save</button></p>
+      <p class="sub" id="tokenstate"></p>
+    </div>
+    <div class="actions"><button id="tokenclose" class="quiet">Close</button></div>
+  </div>
+
   <div class="banner pick" id="cardpanel" hidden>
     <div>
       <h2>Which card?</h2>
@@ -2108,8 +2122,50 @@ async function refresh(retry = true, fresh = false) {
 
 function log(msg, isErr) {
   const line = el("div", isErr ? "err" : "ok", msg);
+  // The rate limit is the one error with something to do about it, so the line
+  // carries the fix rather than only naming it.
+  if (/rate limit/i.test(msg)) {
+    const fix = el("button", "invite", "Add a GitHub token");
+    fix.title = "Raises the limit from 60 requests an hour to 5000";
+    fix.onclick = () => openTokenPanel();
+    line.append(" ", fix);
+  }
   document.getElementById("log").prepend(line);
 }
+
+async function openTokenPanel() {
+  document.getElementById("tokenpanel").hidden = false;
+  const box = document.getElementById("tokenstate");
+  box.textContent = "";
+  try {
+    const data = await (await fetch("/api/token")).json();
+    box.textContent = data.source ? `a token is set, from ${data.source}`
+                                  : "no token set";
+  } catch (e) {
+    box.textContent = "could not ask what is in use";
+  }
+  document.getElementById("tokenvalue").focus();
+}
+
+document.getElementById("tokenclose").onclick = () =>
+  document.getElementById("tokenpanel").hidden = true;
+document.getElementById("tokensave").onclick = async () => {
+  const field = document.getElementById("tokenvalue");
+  const token = field.value.trim();
+  if (!token) return;
+  const res = await fetch("/api/token", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    log("\u2717 " + ((data.errors || ["could not save the token"])[0]), true);
+    return;
+  }
+  field.value = "";
+  document.getElementById("tokenpanel").hidden = true;
+  log(`token saved to ${data.source} - retry what failed`);
+};
 
 async function sync(ids, dryRun) {
   if (busy) return;
