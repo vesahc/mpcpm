@@ -8,7 +8,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .card import Card
+from .card import STATE_DIR, Card
 from .registry import Recipe, file_entry, tree_entries
 
 
@@ -138,9 +138,51 @@ def _retire_adopted(card: Card, previous: dict | None, steps: list, rid: str) ->
                        or (previous or {}).get("version")}
 
 
+def _ensure_writable(card: Card) -> None:
+    """Fail with a sentence instead of a traceback when the card is mounted read-only.
+
+    macOS mounts a card read-only when the volume was not ejected cleanly, and the
+    first write then raised `OSError: [Errno 30] Read-only file system` from the
+    middle of a backup, which reads as a crash rather than as a card that is not
+    writable. The probe is the smallest write this tool can make.
+    """
+    probe = card.root / STATE_DIR / ".write-test"
+    try:
+        probe.parent.mkdir(parents=True, exist_ok=True)
+        probe.write_text("")
+        probe.unlink()
+    except OSError as exc:
+        raise InstallError(
+            f"{card.root} cannot be written to - please check the write protection on "
+            f"the card ({exc.strerror or exc}). macOS mounts a card read-only after an "
+            f"unclean eject; eject it properly and plug it back in, then retry."
+        ) from None
+
+
 def apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
           source_url: str | None = None, backup: bool = True,
           checksum_source: str | None = None) -> dict:
+    """Write an install, turning a filesystem refusal into a sentence.
+
+    A probe catches a card that is read-only everywhere (macOS does this after an
+    unclean eject). The wrapper catches the rest: a volume can go away, or fill, in
+    the middle of the backup or the copy, and a traceback from there says nothing.
+    """
+    _ensure_writable(card)
+    try:
+        return _apply(recipe, archive, sha256, card, version, source_url=source_url,
+                      backup=backup, checksum_source=checksum_source)
+    except OSError as exc:
+        raise InstallError(
+            f"writing to {card.root} failed part way through ({exc.strerror or exc}). "
+            f"The card may have been unplugged, gone read-only or filled up; check it "
+            f"before retrying."
+        ) from None
+
+
+def _apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
+           source_url: str | None = None, backup: bool = True,
+           checksum_source: str | None = None) -> dict:
     changes = plan(recipe, archive, card, version)
     files: list[str] = []
     previous = (card.installed.get(recipe.id) or {})
