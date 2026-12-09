@@ -7,6 +7,14 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ## [Unreleased]
 
+### Changed
+
+- **The README is a front page again.** 487 lines became 176: what the tool is, install,
+  a token, the three commands to start, what the page does, a command table, and how it
+  decides. The behaviour that was buried in it (verbs in full, recognition of hand-built
+  cards, firmware detection, moving a card between firmwares, the launcher comparison, the
+  rate-limit story) moved to `docs/guide.md`, linked where it is needed.
+
 ### Added
 
 - **`mpcpm auth` keeps a GitHub token.** Anonymous GitHub allows 60 requests an hour, and
