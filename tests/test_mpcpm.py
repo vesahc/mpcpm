@@ -2802,3 +2802,78 @@ def test_the_seeded_copy_is_the_verified_set_and_no_drafts(tmp_path):
     assert not (target / "drafts").exists()
     # Never overwrites: the second call is a no-op.
     assert reg.seed_registry(source, target) is False
+
+
+# ------------------------------------------------------- a token mpcpm keeps
+def test_a_token_file_is_read_and_environment_wins(tmp_path, monkeypatch):
+    from mpcpm import source as src
+
+    store = tmp_path / "token"
+    store.write_text("from-file\n")
+    monkeypatch.setattr(src, "TOKEN_FILE", store)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    assert src.token_from_file() == "from-file"
+    assert src.GitHub().token == "from-file"
+    monkeypatch.setenv("GITHUB_TOKEN", "from-env")
+    assert src.GitHub().token == "from-env"
+
+
+def test_a_missing_token_file_is_not_an_error(tmp_path, monkeypatch):
+    from mpcpm import source as src
+
+    monkeypatch.setattr(src, "TOKEN_FILE", tmp_path / "nope")
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    assert src.token_from_file() is None
+    assert src.GitHub().token is None
+
+
+def test_mpcpm_auth_writes_a_private_file_and_never_echoes_it(tmp_path, monkeypatch,
+                                                             capsys):
+    from mpcpm import cli
+    from mpcpm import source as src
+
+    store = tmp_path / "token"
+    monkeypatch.setattr(src, "TOKEN_FILE", store)
+    monkeypatch.setattr(cli, "TOKEN_FILE", store)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+
+    assert cli.main(["auth"]) == 0
+    assert "no token" in capsys.readouterr().out
+
+    assert cli.main(["auth", "ghp_secret_value"]) == 0
+    out = capsys.readouterr().out
+    assert "ghp_secret_value" not in out
+    assert store.read_text().strip() == "ghp_secret_value"
+    assert store.stat().st_mode & 0o777 == 0o600
+
+    assert cli.main(["auth"]) == 0
+    out = capsys.readouterr().out
+    assert str(store) in out and "ghp_secret_value" not in out
+
+
+# ----------------------------------------------------- a token from the page
+def test_the_page_can_save_a_token_and_reports_where_it_came_from(tmp_path, monkeypatch):
+    from mpcpm import server
+    from mpcpm import source as src
+
+    store = tmp_path / "token"
+    monkeypatch.setattr(src, "TOKEN_FILE", store)
+    monkeypatch.setattr(server, "TOKEN_FILE", store)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    write_recipe(tmp_path, id="thing")
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    assert app.token_info() == {"source": ""}
+    assert app.save_token("   ")["ok"] is False
+
+    answer = app.save_token("ghp_from_the_page")
+    assert answer["ok"] is True
+    assert store.read_text().strip() == "ghp_from_the_page"
+    assert store.stat().st_mode & 0o777 == 0o600
+    assert app.token_info() == {"source": str(store)}
+    # The answer carries the path, never the token.
+    assert "ghp_from_the_page" not in str(answer)

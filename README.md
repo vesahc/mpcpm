@@ -32,6 +32,21 @@ thirteen verified recipes: the first run copies them to `~/.config/mpcpm/registr
 which is then the directory `import` and your own recipes live in. A clone reads
 `registry/` in the tree instead, and `MPCPM_REGISTRY` overrides either.
 
+### GitHub token
+
+Anonymous GitHub allows 60 requests an hour, and one page load can spend that. Make a
+*fine-grained* personal access token with **Public Repositories (read-only)** and nothing
+else, then:
+
+```sh
+mpcpm auth <token>          # writes ~/.config/mpcpm/token, mode 0600
+```
+
+Every command uses it (5000 requests an hour instead of 60). `GITHUB_TOKEN` and `GH_TOKEN`
+are read first if you would rather export one; `mpcpm auth` alone says which source is in
+use, never the token. The page can save the same token from the log line that reports the
+rate limit.
+
 ## Quick start
 
 ```sh
@@ -396,7 +411,7 @@ collide.
 python -m pytest tests -q
 ```
 
-191 tests, no network: archive layout parsing (including archives with no directory
+194 tests, no network: archive layout parsing (including archives with no directory
 entries), hosted remaps and generated name files, the firmware gate including
 per-release floors, user-data preservation, symlink refusal, conflict detection,
 version ordering, catalogue import, purge of files no record accounts for,

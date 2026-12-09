@@ -7,6 +7,15 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ## [Unreleased]
 
+### Added
+
+- **`mpcpm auth` keeps a GitHub token.** Anonymous GitHub allows 60 requests an hour, and
+  one page load of prefetched releases can spend that: installing a pinned build failed with
+  "rate limit hit" unless `GITHUB_TOKEN` happened to be exported in that shell. The token is
+  written to `~/.config/mpcpm/token` (mode 0600, `MPCPM_TOKEN_FILE` overrides) and read by
+  every command, after the environment variables so an explicit export still wins. `mpcpm
+  auth` with no argument reports which source is in use, never the token.
+
 ### Changed
 
 - **The Catalogue stops explaining itself above the list.** The paragraph under the tabs

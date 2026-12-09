@@ -14,7 +14,7 @@ from . import (__version__, catalog, compat, emulate, inspect, install, park, re
                resolve, shapes, stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Registry, RegistryError
-from .source import (CACHE, GitHub, SourceError, compare_versions, download,
+from .source import (CACHE, GitHub, SourceError, TOKEN_FILE, compare_versions, download,
                      peek_namelist, sha256_file, watch_token)
 
 TTY = sys.stdout.isatty()
@@ -1258,6 +1258,35 @@ def _cached_stats() -> dict:
         return {}
 
 
+def cmd_auth(args) -> int:
+    """Keep a GitHub token where every mpcpm command finds it.
+
+    Anonymous GitHub allows 60 requests an hour, which one `serve` session of
+    prefetched releases can spend; a token raised that to 5000, and an exported
+    variable only lasts as long as the shell that exported it. This writes the token
+    to a file, mode 0600, and never prints it back.
+    """
+    from . import source as source_module
+
+    token = (getattr(args, "token", "") or "").strip()
+    if not token:
+        where = source_module.token_source()
+        if where:
+            print(f"  a token is set, from {where}")
+        else:
+            print("  no token: GitHub allows 60 requests an hour, which a page load")
+            print("  can spend. 'mpcpm auth <token>' keeps one for every command")
+        return 0
+    TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    TOKEN_FILE.write_text(token + "\n")
+    try:
+        TOKEN_FILE.chmod(0o600)
+    except OSError:
+        pass        # a filesystem without permissions is not a failure to store it
+    print(f"  wrote {TOKEN_FILE} (mode 0600, {len(token)} characters)")
+    return 0
+
+
 def cmd_recipes(args) -> int:
     registry = Registry.load(Path(args.registry) if args.registry else None)
     keep = []
@@ -1408,6 +1437,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--firmware")
     s.add_argument("--force", action="store_true")
     s.set_defaults(func=cmd_card)
+
+    s = sub.add_parser("auth", help="keep a GitHub token for every command to use")
+    s.add_argument("token", nargs="?", help="the token; omit to see what is in use")
+    s.set_defaults(func=cmd_auth)
 
     s = sub.add_parser("recipes", help="list the registry")
     s.add_argument("--drafts", action="store_true", help="only drafts awaiting layout work")
