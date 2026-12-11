@@ -8,6 +8,7 @@ the launcher's `firmware.txt` stamp.
 from __future__ import annotations
 
 from types import SimpleNamespace as Namespace
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -540,8 +541,9 @@ def test_the_stock_strip_carries_where_to_get_the_firmware(tmp_path, monkeypatch
     state = server.App(registry, card, Cold()).state()
     assert state["stock"]["version"] == "1.4.0.8"
     assert state["stock"]["update_page"] == stock.UPDATE_PAGE
-    # Akai's own page, not the tracker this version is read from.
-    assert "akaipro.com" in state["stock"]["update_page"]
+    # Akai's own page, not the tracker this version is read from. The host is
+    # compared whole: `"akaipro.com" in url` passes for akai pro.com.example.
+    assert urlsplit(state["stock"]["update_page"]).hostname == "www.akaipro.com"
     assert stock.UPDATE_PAGE != stock.DEFAULT_URL
 
 
