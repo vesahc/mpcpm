@@ -14,3 +14,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: ci
+    groups:
+      # init and analyze refuse to run as different versions, so bump them
+      # together instead of opening one failing PR per subaction.
+      codeql-action:
+        patterns:
+          - "github/codeql-action/init"
+          - "github/codeql-action/analyze"
