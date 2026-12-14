@@ -8,7 +8,9 @@ mpcpm did not put there.
 Everything here is read from files the launcher itself writes, never inferred
 from the registry:
 
-- ``autorun/sampleboot/firmware.txt``, the stock firmware the device reported.
+- ``autorun/sampleboot/detected-firmware.txt``, the stock firmware the device reported
+  (SampleBoot 1.0.7 and newer), or the boot log's ``stock binary sha256 ..., firmware
+  <version>`` line on older releases.
 - ``<menu folder>/sampleboot.txt``, the one line the menu shows for an entry,
   ``<name> <version>``.
 - the folder name, which by SampleBoot's convention often ends in the version

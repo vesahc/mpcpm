@@ -50,12 +50,13 @@ and comes back without a record.
 ## A card made by hand
 
 Recognition reads what the launcher wrote and nothing else: its own folder,
-`autorun/sampleboot/firmware.txt` for the firmware the device reported, and each
-entry's `sampleboot.txt`, whose first line is `<name> <version>`. Where that line has no
-version the folder name usually does (`Melodee-0.5.1`); where neither does, the version
-is unknown rather than guessed. Names match a recipe's `names:` (or its `name:`); a
-folder matching none is reported unrecognised instead of attached to the closest id,
-because half a match would make `remove` act on the wrong package.
+`autorun/sampleboot/detected-firmware.txt` or the boot log for the firmware the device
+reported, and each entry's `sampleboot.txt`, whose first line is `<name> <version>`.
+Where that line has no version the folder name usually does (`Melodee-0.5.1`); where
+neither does, the version is unknown rather than guessed. Names match a recipe's
+`names:` (or its `name:`); a folder matching none is reported unrecognised instead of
+attached to the closest id, because half a match would make `remove` act on the wrong
+package.
 
 `card status` prints all of it as JSON. `check` lists what it found, keeps it out of
 every install path, and carries `mpcpm adopt <ids>` as a hint:
@@ -88,10 +89,13 @@ download page is JS-rendered and covers the MPC 3 line, not the Sample. Versions
 by series: a card on `1.4.0.8` counts as the published `1.4.0`.
 
 **Detection is one card deep.** The card carries no firmware image; that lives in the
-machine. A `card init --firmware` declaration wins, and failing that SampleBoot writes
-what the device reported into `autorun/sampleboot/firmware.txt` as a shasum line
-(`b6584cba… 1.3.0.12`), so `check` and the page read it and say where it came from. MP
-Selector records nothing a PC can read, so those cards still have to be told.
+machine. A `card init --firmware` declaration wins, and failing that SampleBoot records
+what it detected: `autorun/sampleboot/detected-firmware.txt` on 1.0.7 and newer, or the
+`stock binary sha256 ..., firmware 1.3.0.12` line in `last-boot.log` on older releases
+(with `boot-history.log` as a fallback). SampleBoot's `firmware.txt` is not read: it is
+the launcher's list of known firmwares, not this card's. `check` and the page say where
+the reading came from. MP Selector records nothing a PC can read, so those cards still
+have to be told.
 
 ## Moving a card between firmwares
 
