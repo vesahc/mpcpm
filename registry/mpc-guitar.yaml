@@ -1,0 +1,41 @@
+id: mpc-guitar
+name: MPC Guitar
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- guitar
+- convolution
+- knob-fx
+summary: A zero-latency stereo guitar cabinet convolver with Touch Wah, drive, tremolo, echo and tone,
+  run as a Knob FX.
+homepage: https://github.com/jbrisbin/mpc-guitar
+source:
+  type: github
+  repo: jbrisbin/mpc-guitar
+  asset: ^mpc-guitar-.*-mpc\.zip$
+catalog_id: mpc-guitar
+requires:
+  firmware: &id001
+  - 1.4.0.8
+variants:
+- firmware: *id001
+  release: v1.8.1
+  asset: ^mpc-guitar-.*-mpc\.zip$
+  label: MPC Sample build
+hosts:
+- stock
+usage: 'Knob FX: knobs 1 to 3 are Gain, Tone and Mix; SHIFT and knob 1 selects the cab. Your own IRs go
+  in Content/IRs/ inside the plugin folder.'
+notes: The README's MPC Sample section says the effect targets Knob FX on firmware 1.4.0+, with Custom
+  Plug-In Support on. Pinned to the v1.8.1 release because the newer v1.9.1 release carries no assets,
+  with the MPC Sample zip last published on v1.8.1. The archive also carries INSTALL.txt and README.md
+  at the top level, not installed.
+install:
+- mode: tree
+  from: MPC Guitar Project - VST - MPC Guitar
+  to: VST2 Plugins/MPC Guitar Project - VST - MPC Guitar
+  claims:
+  - VST2 Plugins/MPC Guitar Project - VST - MPC Guitar

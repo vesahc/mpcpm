@@ -1,0 +1,33 @@
+id: fleet-warzone-neve88rclean
+name: Fleet Warzone Neve88RClean
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- compressor
+- mastering
+- knob-fx
+summary: A Neve 88R-style mastering chain, the Modern R&B Clean board, as a stereo insert.
+homepage: https://github.com/billbiggah-sudo/top-10-boards-mpc
+source:
+  type: github
+  repo: billbiggah-sudo/top-10-boards-mpc
+  asset: ^neve88rclean-[\d.]+-mpc\.zip$
+requires:
+  firmware:
+  - 1.4.0.8
+hosts:
+- stock
+usage: 'Knob FX: SHIFT and KNOB FX opens FX Select; choose Neve88RClean.'
+notes: One of twelve separate plugin zips published in one release by top-10-boards-mpc; one recipe installs
+  one asset. The README says the effects run on the MPC Sample as Knob FX on firmware 1.4.0+ with Custom
+  Plug-In Support, copied into `VST2 Plugins`. The archive also carries INSTALL.txt and README.md at the
+  top level, not installed.
+install:
+- mode: tree
+  from: Fleet Warzone - VST - Neve88RClean
+  to: VST2 Plugins/Fleet Warzone - VST - Neve88RClean
+  claims:
+  - VST2 Plugins/Fleet Warzone - VST - Neve88RClean

@@ -1,0 +1,32 @@
+id: fleet-warzone-mastersuite
+name: Fleet Warzone MasterSuite
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- mastering
+- knob-fx
+summary: An Ozone-style all-in-one mastering suite as a stereo insert.
+homepage: https://github.com/billbiggah-sudo/top-10-boards-mpc
+source:
+  type: github
+  repo: billbiggah-sudo/top-10-boards-mpc
+  asset: ^mastersuite-[\d.]+-mpc\.zip$
+requires:
+  firmware:
+  - 1.4.0.8
+hosts:
+- stock
+usage: 'Knob FX: SHIFT and KNOB FX opens FX Select; choose MasterSuite.'
+notes: One of twelve separate plugin zips published in one release by top-10-boards-mpc; one recipe installs
+  one asset. The README says the effects run on the MPC Sample as Knob FX on firmware 1.4.0+ with Custom
+  Plug-In Support, copied into `VST2 Plugins`. The archive also carries INSTALL.txt and README.md at the
+  top level, not installed.
+install:
+- mode: tree
+  from: Fleet Warzone - VST - MasterSuite
+  to: VST2 Plugins/Fleet Warzone - VST - MasterSuite
+  claims:
+  - VST2 Plugins/Fleet Warzone - VST - MasterSuite

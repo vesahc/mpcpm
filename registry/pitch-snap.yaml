@@ -1,0 +1,35 @@
+id: pitch-snap
+name: Pitch Snap
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- pitch
+- autotune
+- vocal
+- knob-fx
+summary: A real-time auto-tune Knob FX that snaps monophonic sources to 12 keys and 18 scales, with formant
+  shift.
+homepage: https://github.com/justinknight93/pitchsnap
+source:
+  type: github
+  repo: justinknight93/pitchsnap
+  asset: ^pitch-snap-.*-mpc\.zip$
+catalog_id: pitch-snap
+requires:
+  firmware:
+  - 1.4.0.8
+hosts:
+- stock
+usage: 'Knob FX: 1 Scale, 2 Key, 3 Formant; SHIFT gives Thresh, Speed and Input.'
+notes: The README does not state a firmware number; it documents MPC Sample Knob FX and the `VST2 Plugins`
+  folder, which is the 1.4 Custom Plug-In Support path, so the claim is 1.4.0.8. INSTALL.txt's folder
+  copy is the step this recipe makes; its README.md and INSTALL.txt at the archive top level are not installed.
+install:
+- mode: tree
+  from: Justin Knight - VST - Pitch Snap
+  to: VST2 Plugins/Justin Knight - VST - Pitch Snap
+  claims:
+  - VST2 Plugins/Justin Knight - VST - Pitch Snap

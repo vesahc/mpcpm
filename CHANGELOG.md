@@ -32,6 +32,13 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+- **Eighteen stock MPC VST2 plug-ins verified.** `1604 Drive`, `Disco Pole`, `MPC Guitar`,
+  `NAM Player`, `DJ Effects` and `Pitch Snap` plus the twelve Fleet Warzone effects from
+  `top-10-boards-mpc`, which publishes one zip per plug-in and so becomes twelve recipes. Each
+  installs its folder under `VST2 Plugins/`. The READMEs that state firmware say 1.4.0 or later
+  with Custom Plug-In Support, so the claims are `1.4.0.8`; `mpc-guitar` pins `v1.8.1` because its
+  newest release has no assets. `mpc-plugins` pins the aarch64 zip, skipping the armv7, SDK and
+  macOS builds in the same release, and installs only the zip's portable plug-in folder.
 - **README badges.** The README carries a row of badges under the version line: the
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;

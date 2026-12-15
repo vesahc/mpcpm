@@ -1,0 +1,33 @@
+id: mpc-plugins
+name: DJ Effects
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- knob-fx
+summary: 'One-knob DJ effects: eleven modes from DJ Filter and Dub Echo to Crush, Roll, Jet and Tape Stop,
+  as a stock Knob FX.'
+homepage: https://github.com/jnehring/mpc-plugins
+source:
+  type: github
+  repo: jnehring/mpc-plugins
+  asset: -mpc-aarch64\.zip$
+catalog_id: mpc-plugins
+requires:
+  firmware:
+  - 1.4.0.8
+hosts:
+- stock
+usage: 'Knob FX: knob 1 is the Macro knob, centre is off and either end drives the effect.'
+notes: The release publishes armv7, aarch64, SDK and macOS zips; the aarch64 build is the MPC Sample one.
+  The README says MPC Sample effects run as Knob FX on firmware 1.4.0 or later with Custom Plug-In Support,
+  copied to `VST2 Plugins`. Only the zip's `portable/Jan Nehring - VST - DJ Effects/` folder is installed;
+  its install.sh and mpc-plugin.json serve the older root-shell MPC OS path.
+install:
+- mode: tree
+  from: '*/portable/Jan Nehring - VST - DJ Effects'
+  to: VST2 Plugins/Jan Nehring - VST - DJ Effects
+  claims:
+  - VST2 Plugins/Jan Nehring - VST - DJ Effects

@@ -1,0 +1,36 @@
+id: 1604-drive
+name: 1604 Drive
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- drive
+- eq
+- knob-fx
+summary: A CR-1604-inspired channel overdrive and three-band EQ, run as a stock Custom Plug-In / Knob
+  FX insert.
+homepage: https://github.com/baktagurk/1604-drive
+source:
+  type: github
+  repo: baktagurk/1604-drive
+  asset: ^1604-Drive-.*\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+catalog_id: 1604-drive
+requires:
+  firmware:
+  - 1.4.0.8
+hosts:
+- stock
+usage: 'MIDI Config: enable Dev Enhancements (Beta) and Custom Plug-In Support. SHIFT and KNOB FX opens
+  FX Select; choose 1604 Drive.'
+notes: 'Copy-in shape: the archive''s `Clark F - VST - 1604 Drive/` folder goes under `VST2 Plugins/`;
+  the top-level user guide is not installed. The README and user guide require firmware 1.4.0 or later
+  with Custom Plug-In Support, and the guide''s install steps are the folder copy this recipe makes.'
+install:
+- mode: tree
+  from: Clark F - VST - 1604 Drive
+  to: VST2 Plugins/Clark F - VST - 1604 Drive
+  claims:
+  - VST2 Plugins/Clark F - VST - 1604 Drive
