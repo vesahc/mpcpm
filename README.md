@@ -101,8 +101,9 @@ no-network-on-first-paint rule and the rest.
 
 `--firmware` is the stock firmware the card is running (SHIFT + PAD 8 → Dev
 Enhancements). It is a declaration, not a guess from a directory listing. If SampleBoot
-is on the card it writes what the device reported into `autorun/sampleboot/firmware.txt`
-and `check` uses that, saying where it came from.
+is on the card it records what the device reported in
+`autorun/sampleboot/detected-firmware.txt` (1.0.7 and newer) or `last-boot.log` (older
+releases), and `check` uses that, saying where it came from.
 
 ## How it decides what you can install
 
@@ -125,8 +126,9 @@ firmware detection, moving a card between firmwares, and the launcher comparison
 - **JJOS-era hardware is out of scope** (CF cards, OS images). `mpcpm compat` answers the
   question that survives: which current software reads those project files.
 - **Extra root folders** some systems ship are not modelled, so those recipes stay drafts.
-- **Firmware detection is one card deep:** a declaration wins, then SampleBoot's stamp.
-  MP Selector records nothing a PC can read.
+- **Firmware detection is one card deep:** a declaration wins, then SampleBoot's
+  detected-firmware file (or boot log on older releases). MP Selector records nothing
+  a PC can read.
 - **In-app updaters** (Melodee and friends) are replaced folder-wise, not coordinated with.
 - **Windows** runs `serve`, but the emulator preflight and `open` assume a POSIX host.
 
@@ -136,10 +138,10 @@ firmware detection, moving a card between firmwares, and the launcher comparison
 python -m pytest tests -q
 ```
 
-204 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
-per-line firmware variants, user data, symlink refusal, conflict detection, version
-ordering, catalogue import, purge, recognition of a hand-built card, and the read-only
-card that used to traceback.
+209 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
+per-line firmware variants, firmware detection from SampleBoot's detected file and boot
+log, user data, symlink refusal, conflict detection, version ordering, catalogue import,
+purge, recognition of a hand-built card, and the read-only card that used to traceback.
 
 A separate CI job reads the author email of every new commit, because that is what GitHub
 credits a commit to, and a wrong account id puts a stranger's name on the work while

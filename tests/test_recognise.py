@@ -2,7 +2,7 @@
 
 The card under test is shaped like a real one: SampleBoot in `autorun/sampleboot/`,
 systems in `autorun/mods/<Name-version>/`, their own `sampleboot.txt` labels, and
-the launcher's `firmware.txt` stamp.
+the launcher's detected-firmware stamp or boot log.
 """
 
 from __future__ import annotations
@@ -69,8 +69,13 @@ def build_card(tmp_path, firmware="b6584cba 1.3.0.12"):
     root.mkdir()
     put(root, "autorun/autorun.sh", "#!/bin/sh\n")
     put(root, "autorun/sampleboot/sampleboot.sh", "#!/bin/sh\n")
+    # SampleBoot ships this lookup table in every release; it names every
+    # firmware the launcher knows, not the one this card is running.
+    put(root, "autorun/sampleboot/firmware.txt",
+        "b6584cba76e416e432ad202509099d34373dc2c3d6a8fb625f5678bf0193b508 1.3.0.12\n"
+        "473fb7260e597e61cc55d9d30595eb9d9aa1304ff1b88960e633ad19457dc91a 1.4.0.8\n")
     if firmware:
-        put(root, "autorun/sampleboot/firmware.txt", firmware + "\n")
+        put(root, "autorun/sampleboot/detected-firmware.txt", firmware + "\n")
     put(root, "autorun/mods/_template/sampleboot.txt", "template\n")
     put(root, "autorun/mods/README.txt", "readme\n")
     put(root, "autorun/mods/SampQOL-0.3.0/sampleboot.txt", "SampQOL 0.3.0\n")
@@ -112,7 +117,7 @@ def test_firmware_is_read_from_the_launcher_stamp(tmp_path):
     card = build_card(tmp_path)
     assert card.firmware_recorded is None
     assert card.firmware == "1.3.0.12"
-    assert card.firmware_source == "autorun/sampleboot/firmware.txt"
+    assert card.firmware_source == "autorun/sampleboot/detected-firmware.txt"
 
 
 def test_a_recorded_firmware_wins_over_the_stamp(tmp_path):
@@ -122,10 +127,53 @@ def test_a_recorded_firmware_wins_over_the_stamp(tmp_path):
     assert card.firmware_source == "recorded"
 
 
+def test_the_lookup_table_is_not_the_cards_firmware(tmp_path):
+    """`firmware.txt` names every firmware SampleBoot knows, both stock builds."""
+    card = build_card(tmp_path, firmware=None)
+    table = (card.root / "autorun/sampleboot/firmware.txt").read_text()
+    assert "1.4.0.8" in table
+    assert card.detect_firmware() == (None, None)
+    assert card.firmware is None
+
+
 def test_a_stamp_that_is_not_a_version_is_ignored(tmp_path):
     card = build_card(tmp_path, firmware="no version here")
     assert card.detect_firmware() == (None, None)
     assert card.firmware is None
+
+
+def test_an_older_sampleboot_firmware_is_read_from_the_boot_log(tmp_path):
+    card = build_card(tmp_path, firmware=None)
+    put(card.root, "autorun/sampleboot/last-boot.log",
+        "sampleboot-ui: stock binary sha256 (unreadable), firmware unknown\n"
+        "sampleboot-ui: stock binary sha256 b6584cba, firmware 1.3.0.12\n")
+    assert card.firmware == "1.3.0.12"
+    assert card.firmware_source == "autorun/sampleboot/last-boot.log"
+
+
+def test_a_boot_log_with_unknown_firmware_is_ignored(tmp_path):
+    card = build_card(tmp_path, firmware=None)
+    put(card.root, "autorun/sampleboot/last-boot.log",
+        "sampleboot-ui: stock binary sha256 b6584cba, firmware unknown\n")
+    assert card.detect_firmware() == (None, None)
+
+
+def test_boot_history_is_the_last_resort_for_an_older_card(tmp_path):
+    card = build_card(tmp_path, firmware=None)
+    put(card.root, "autorun/sampleboot/boot-history.log",
+        "===== boot 1\n"
+        "sampleboot-ui: stock binary sha256 aaa, firmware 1.3.0.12\n"
+        "===== boot 2\n"
+        "sampleboot-ui: stock binary sha256 bbb, firmware 1.4.0.8\n")
+    assert card.firmware == "1.4.0.8"
+    assert card.firmware_source == "autorun/sampleboot/boot-history.log"
+
+
+def test_an_unknown_reading_does_not_fall_back_to_an_older_boot(tmp_path):
+    card = build_card(tmp_path, firmware="b6584cba unknown")
+    put(card.root, "autorun/sampleboot/boot-history.log",
+        "sampleboot-ui: stock binary sha256 aaa, firmware 1.3.0.12\n")
+    assert card.detect_firmware() == (None, None)
 
 
 def test_no_stamp_means_no_detected_firmware(tmp_path):

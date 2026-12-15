@@ -30,6 +30,14 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   auth` with no argument reports which source is in use, never the token.
 ### Fixed
 
+- **SampleBoot's firmware lookup table is no longer read as the card's firmware.**
+  `autorun/sampleboot/firmware.txt` lists every stock build SampleBoot knows, both
+  `1.3.0.12` and `1.4.0.8` since 1.0.4, so reading its last field reported every
+  SampleBoot card as `1.4.0.8` (and earlier releases as `1.3.0.12`) whatever the
+  MPC was running. Detection now reads what SampleBoot actually found:
+  `detected-firmware.txt` on 1.0.7 and newer, or the `stock binary sha256 ...,
+  firmware ...` line in `last-boot.log` on older builds, with `boot-history.log`
+  as a fallback.
 - **A card mounted read-only is a sentence, not a traceback.** macOS mounts a card
   read-only after an unclean eject, and the first write raised `OSError: [Errno 30]
   Read-only file system` from inside the backup step. The install probes the card first

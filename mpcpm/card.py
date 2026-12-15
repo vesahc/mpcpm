@@ -28,7 +28,14 @@ MENU_DIRS = {"sampleboot": "autorun/mods", "mpselector": "firmware"}
 # A launcher's own record of the stock firmware the device reported. The card
 # carries no firmware image (that lives in the machine), but SampleBoot writes
 # what it saw at boot, which is the closest thing to a detector that exists.
-FIRMWARE_STAMPS = ("autorun/sampleboot/firmware.txt",)
+# 1.0.7 and newer write `detected-firmware.txt`; older releases only log the
+# reading in `last-boot.log`, with earlier boots in `boot-history.log`.
+# `firmware.txt` is deliberately absent: it is SampleBoot's list of known
+# firmwares, not the one this MPC is running.
+FIRMWARE_STAMPS = ("autorun/sampleboot/detected-firmware.txt",)
+FIRMWARE_LOGS = ("autorun/sampleboot/last-boot.log",
+                 "autorun/sampleboot/boot-history.log")
+_FIRMWARE_LOG_LINE = re.compile(r"stock binary sha256 [^,\s]+, firmware (\S+)")
 # A version, as a menu label or a stamp can carry it: 1.3.0.12, 1.6D, 1.0b5.
 _VERSIONISH = re.compile(r"^[vV]?\d[\w.]*$")
 
@@ -192,8 +199,13 @@ class Card:
     def detect_firmware(self) -> tuple[str | None, str | None]:
         """The stock firmware a launcher recorded, and where it was read.
 
-        SampleBoot writes what the device reported into `firmware.txt` as a
-        shasum line, `"<sha256> 1.3.0.12"`, so the version is the last field.
+        SampleBoot 1.0.7 and newer write `detected-firmware.txt` at every boot
+        as `"<sha256> <version>"`, so the version is the last field. Older
+        releases log the same reading as `stock binary sha256 ..., firmware
+        <version>` in `last-boot.log` (or `boot-history.log` for earlier boots).
+        `firmware.txt` is not read: it lists every firmware SampleBoot knows,
+        not the one this card is running, so its last line was always 1.4.0.8
+        since 1.0.4 and always 1.3.0.12 before that.
         This is evidence from the card, not a guess from the registry: nothing
         here infers a firmware from which packages are present.
         """
@@ -205,6 +217,21 @@ class Card:
             fields = text.split()
             if fields and _VERSIONISH.match(fields[-1]):
                 return fields[-1], rel
+            # The launcher wrote its reading and it is `unknown`: older logs on
+            # the card would be a stale guess, not this card's firmware.
+            return None, None
+        for rel in FIRMWARE_LOGS:
+            path = self.root / rel
+            if not path.is_file():
+                continue
+            lines = path.read_text(errors="replace").splitlines()
+            for line in reversed(lines):
+                match = _FIRMWARE_LOG_LINE.search(line)
+                if not match:
+                    continue
+                if _VERSIONISH.match(match.group(1)):
+                    return match.group(1), rel
+                return None, None
         return None, None
 
     @property
