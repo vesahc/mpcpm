@@ -30,6 +30,13 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   was the same one the Catalogue dropped in 0.4.4; every label it glossed says what it
   means where it is. The legend element, its CSS and `setLegend` are gone.
 
+### Added
+
+- **README badges.** The README carries a row of badges under the version line: the
+  `tests.yml` workflow status on `main`, the latest release, the MIT license, and
+  Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;
+  the workflow badge carries pass/fail without a number to bump on every test change.
+
 ### Fixed
 
 - **A removed row with nothing left in the trash stops offering a restore.** Emptying the
