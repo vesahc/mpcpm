@@ -77,8 +77,6 @@
              color:var(--fg); margin-top:3px; }
   .mode.on { border-color:var(--accent); color:var(--fg);
              box-shadow: inset 0 0 0 1px var(--accent); }
-  .legend { color:var(--dim); font-size:11.5px; margin:8px 0 0; }
-  .legend[hidden] { display:none; }
 
   .row.required { background: color-mix(in srgb, var(--accent) 7%, transparent);
                   border-left: 2px solid var(--accent); border-radius: 6px;
@@ -370,7 +368,6 @@
   </div>
 
   <div class="modes" id="modes"></div>
-  <div class="legend" id="legend"></div>
   <p class="safety" id="safety">⚠ Back up your card before any operation in this app.
     Verified means the install steps were checked, not that the package is safe:
     third-party packages install at your own risk.</p>
@@ -723,16 +720,8 @@ function renderTabs() {
     b.onclick = () => { ui.kind = key; saveUi(); render(); };
     box.append(b);
   });
-  // The Catalogue explains itself in place: every label the paragraph used to gloss
-  // ("runs in stock app", "installs to the card", "newest release") says what it means
-  // where it is, and a second telling above the list was read once and skipped after.
-  setLegend(ui.view === "catalogue" ? "" :
-    "Card view: what is on this card, and what it says about itself. "
-    + "Packages that could be installed here are in the Catalogue, filtered to "
-    + "this firmware. Parked systems, carried installers and the trash are "
-    + "listed underneath. "
-    + "“Most starred” and “newest update” come from GitHub; stars are a rough "
-    + "popularity signal, not a quality one.");
+  // Neither view explains itself above the list anymore: every label says what it
+  // means where it is, and a paragraph above the list was read once and skipped.
   ["deskonly", "webonly"].forEach(id => {
     const box = document.getElementById(id);
     box.disabled = ui.view !== "catalogue";
@@ -851,10 +840,6 @@ function renderCatalogue(searching = false) {
     box.append(el("div", "empty", searching
       ? `nothing matches “${ui.q}”`
       : on.length ? `nothing here matches ${on.join(" + ")}` : "nothing in this view"));
-  }
-  if (searching) {
-    setLegend(`Searching all ${(state.catalogue || []).length} MPC Sample projects - ` +
-              `tabs and filters are ignored while searching.`);
   }
 
   let last = null;
@@ -1633,14 +1618,6 @@ async function parkOne(id, name) {
     log("✗ " + e, true);
   }
   await refresh();
-}
-
-// One line of explanation under the tabs, or nothing: hidden when there is nothing
-// to say, so the list does not sit under an empty paragraph.
-function setLegend(text) {
-  const box = document.getElementById("legend");
-  box.textContent = text || "";
-  box.hidden = !text;
 }
 
 function render() {
