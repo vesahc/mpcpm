@@ -59,9 +59,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   `hosts: sampqol-os` (SampQOL OS 0.5.2 or newer; 1.3 cannot load plugins). Also corrects
   the draft's `plugin-installer` shape in `registry/layouts.json` to `card-folder`.
 - **Catalogue multi-select.** Installable rows carry a tick box and the toolbar's
-  `Install N selected` button runs them as one batch; selection survives filtering and
+  `Install N selected` button runs them as one batch; the ticks stay ticked (and locked)
+  while the job runs and clear only as each package finishes, with a progress line under
+  the safety strip and the same count on the button. Selection survives filtering and
   drops rows that stop being installable. An empty card's provisioning ticks now show
   the same button instead of being hidden by the Card view's footer rule.
+- **A success line stays on the row.** Catalogue rows now show the `✓ ...` receipt too,
+  not only Card rows, and it lingers for a minute before clearing instead of vanishing
+  with the `installing N/M…` progress line.
 - **A blocked Catalogue row says why instead of offering Install.** GRIDZILLA showed
   `Install` on a card whose boot slot MP Selector holds. The catalogue payload carries
   `clash` and `clash_reason`, and a blocked row is dimmed with a `⚠ ... remove MP
