@@ -61,46 +61,27 @@ From a clone, `pip install -e .` does the same. The wheel carries the forty-seve
 verified recipes and copies them to `~/.config/mpcpm/registry` on first run; a clone
 reads `registry/` in the tree instead. `MPCPM_REGISTRY` overrides either.
 
-### GitHub token
-
-Anonymous GitHub allows 60 requests an hour, and one page load can spend that. Make a
-*fine-grained* personal access token with **Public Repositories (read-only)** and nothing
-else, then:
-
-```sh
-mpcpm auth <token>          # writes ~/.config/mpcpm/token, mode 0600
-```
-
-5000 requests an hour instead of 60, for every command. `GITHUB_TOKEN` and `GH_TOKEN` are
-read first if you would rather export one; `mpcpm auth` alone says which source is in use.
-The page can save the same token from the log line that reports the rate limit.
-
 ## Quick start
 
-Back up the card first. Then register it once, with the stock firmware shown under
-SHIFT + PAD 8 -> Dev Enhancements:
+Back up the card first. Plug it in and point mpcpm at it:
 
 ```sh
-# macOS: card is under /Volumes; Linux: usually /media/$USER
-mpcpm card init --card /Volumes/SAMPLER64 --firmware 1.4.0.8
+# macOS: cards mount under /Volumes; Linux: usually /media/$USER
+mpcpm serve --card /Volumes/SAMPLER64
 ```
 
-Optionally pull in the community catalogue (about 130 more entries, mostly drafts to
-inspect):
+The page opens at http://127.0.0.1:8765. If one card is mounted, plain `mpcpm serve`
+finds it; the **change** button on the page lists mounted and remembered cards, and can
+open a Finder dialog or take a typed path. Every command also accepts `--card <path>`.
 
-```sh
-mpcpm import
-```
+In the page:
 
-Open the page:
-
-```sh
-mpcpm serve          # http://127.0.0.1:8765
-```
-
-In the page, the **Card** tab shows what is on this card. Open **Catalogue**, tick
-`installs to the card` (and any kind tab you want), tick the packages you want, and
-press **Install N selected**. A dry run shows sizes and checksums first.
+1. Set the firmware selector to the card's line (SHIFT + PAD 8 -> Dev Enhancements).
+2. **Import catalogue** adds the community catalogue (about 130 entries, mostly drafts
+   to inspect). It is optional; the wheel already carries the 47 verified recipes.
+3. The **Card** tab shows what is on this card. Open **Catalogue**, tick
+   `installs to the card` (and any kind tab you want), tick the packages you want, and
+   press **Install N selected**. A dry run shows sizes and checksums first.
 
 ![The Card view on a real card](docs/card-view.png)
 
@@ -111,6 +92,21 @@ mpcpm check    # what is on the card, what each thing needs, what is blocked and
 mpcpm plan     # what an update would download, with sizes and checksums
 mpcpm sync     # do it
 ```
+
+## GitHub token (optional)
+
+Anonymous GitHub allows 60 requests an hour. That is enough to browse and install the
+verified recipes, but Import catalogue and refreshing many release checks can hit the
+limit. A *fine-grained* personal access token with **Public Repositories (read-only)**
+and nothing else raises it to 5000 an hour:
+
+```sh
+mpcpm auth <token>          # writes ~/.config/mpcpm/token, mode 0600
+```
+
+`GITHUB_TOKEN` and `GH_TOKEN` are read first if you would rather export one; `mpcpm auth`
+alone says which source is in use. The page can save the same token from the log line
+that reports the rate limit.
 
 ## What the page does
 
