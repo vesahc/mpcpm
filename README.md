@@ -139,7 +139,7 @@ the launcher comparison table.
 python -m pytest tests -q
 ```
 
-209 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
+211 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
 per-line firmware variants, firmware detection from SampleBoot's detected file and boot
 log, user data, symlink refusal, conflict detection, version ordering, catalogue import,
 purge, recognition of a hand-built card, and the read-only card that used to traceback.
