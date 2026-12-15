@@ -2955,7 +2955,7 @@ def test_the_seeded_copy_is_the_verified_set_and_no_drafts(tmp_path):
 
     assert reg.seed_registry(source, target) is True
     seeded = Registry.load(target)
-    assert len([r for r in seeded if r.verified]) == 47
+    assert len([r for r in seeded if r.verified]) == 48
     assert not [r for r in seeded if not r.verified]
     assert not (target / "drafts").exists()
     # Never overwrites: the second call is a no-op.
@@ -3221,3 +3221,51 @@ def test_a_variant_without_firmware_is_refused(tmp_path):
     bad = """- asset: ^x\\.zip$"""
     with pytest.raises(RegistryError):
         write_variant_recipe(tmp_path, variants=bad)
+
+
+def test_a_manual_os_installs_from_a_hand_downloaded_archive(tmp_path, card):
+    """MPC Simple's shape: a verified manual recipe whose payload sits in SD Card/."""
+    from argparse import Namespace
+
+    from mpcpm import cli
+
+    path = tmp_path / "mpc-simple.yaml"
+    path.write_text(
+        "id: mpc-simple\nname: MPC Simple\nkind: os\nstatus: verified\n"
+        "source: {type: manual}\nrequires: {firmware: ['1.3.0.12']}\n"
+        "install:\n"
+        "  - {mode: file, from: 'SD Card/autorun.sh', to: autorun.sh, claims: ['autorun.sh']}\n"
+        "  - {mode: tree, from: 'SD Card/autorun', to: autorun, claims: ['autorun']}\n"
+        "  - {mode: tree, from: 'SD Card/MPC-Simple', to: MPC-Simple, claims: ['MPC-Simple']}\n"
+    )
+    recipe = Recipe.load(path)
+    assert recipe.claims_for(None) == {"autorun", "autorun.sh", "MPC-Simple", "@boot"}
+    # A root install even when a launcher is on the card: the Quick Start keeps
+    # MPC-Simple at the card root and moves only autorun/ into the menu folder,
+    # and a hosted block would prefix every step, burying MPC-Simple inside it.
+    assert recipe.hosted == {}
+    assert [s.dst for s in recipe.steps_for("sampleboot")] == [
+        "autorun.sh", "autorun", "MPC-Simple"]
+
+    archive = make_zip(tmp_path / "MPC-Simple-1.0-Beta-17.zip", {
+        "MPC Simple Quick Start.pdf": b"pdf",
+        "windows-10-usb-fix.cmd": b"cmd",
+        "SD Card/autorun/launcher.sh": b"#!/bin/sh\n",
+        "SD Card/autorun.sh": b"#!/bin/sh\n",
+        "SD Card/MPC-Simple/System/mpcsimple": b"bin",
+        "SD Card/MPC-Simple/Models/htdemucs-4s.bin": b"model",
+    })
+    card.record_firmware("1.3.0.12")
+    rc = cli.cmd_add(Namespace(registry=str(tmp_path), card=str(card.root),
+                               id="mpc-simple", archive=str(archive),
+                               version="1.0 Beta 17"))
+    assert rc == 0
+    assert (card.root / "autorun/launcher.sh").read_bytes() == b"#!/bin/sh\n"
+    assert (card.root / "autorun.sh").exists()
+    assert (card.root / "MPC-Simple/System/mpcsimple").exists()
+    assert (card.root / "MPC-Simple/Models/htdemucs-4s.bin").exists()
+    # The PDFs and the Windows helper sit outside SD Card/ and are not installed.
+    assert not (card.root / "MPC Simple Quick Start.pdf").exists()
+    assert not (card.root / "windows-10-usb-fix.cmd").exists()
+    state = json.loads((card.root / ".mpcpm/state.json").read_text())
+    assert state["installed"]["mpc-simple"]["version"] == "1.0 Beta 17"

@@ -2,6 +2,27 @@
 
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+### Added
+
+- **MPC Simple promoted from a watched draft to a verified manual recipe.** The archive
+  layout came from Beta 17's SD Card folder: a tree `SD Card/autorun` to the card's
+  `autorun/`, a file `SD Card/autorun.sh` to the root (the 1.4 boot entry), and a tree
+  `SD Card/MPC-Simple` for the program, Models and licence files; the PDFs and the
+  Windows USB fix script sit outside `SD Card/` and are not installed. It installs with
+  `mpcpm add mpc-simple <zip>`, since the full card zip is published only on
+  SourceForge while the GitHub releases repo carries update packages only. The watch
+  now reads the first RSS item's title instead of hashing the whole feed, whose channel
+  pubDate changes on every request and would have reported a change every time.
+  `version` is Beta 17; firmware stays 1.3.0.12, the only claim the draft and the
+  SampleBoot table support. No hosted block: the Quick Start keeps the MPC-Simple
+  folder at the card root while only autorun/ moves into a menu's systems folder, and
+  a hosted block prefixes every step, so MPC Simple stays a root install until extra
+  root folders are modelled. The Quick Start documents the menu paths (SampleBoot
+  `autorun/mods/MPC-Simple`, HS Boot `autorun/os/MPC-Simple` on 1.3 and `os/MPC-Simple`
+  on 1.4, Boot Thingy `autorun/apps/mpc-simple/autorun`) and lists no MP Selector.
+
 ## [0.5.0] - 2026-12-15
 
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card
