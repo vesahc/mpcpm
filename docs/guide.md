@@ -7,8 +7,9 @@ to start; this says how each part actually behaves.
 
 The page is one static file plus a JSON API on loopback: `/api/state`, `/api/sync`,
 `/api/firmware`, `/api/cards`, `/api/card`, `/api/card/ask`, `/api/card/forget`,
-`/api/token`, `/api/remove`, `/api/restore`, `/api/park`, `/api/unpark`, `/api/adopt`,
-`/api/forget`, `/api/import`, `/api/tools`, `/api/report`. It is served by a thread in
+`/api/token`, `/api/tools`, `/api/remove`, `/api/restore`, `/api/trash-delete`,
+`/api/park`, `/api/unpark`, `/api/adopt`, `/api/forget`, `/api/import`, `/api/stage`,
+`/api/uncarry`, `/api/reveal`, `/api/open`, `/api/report`. It is served by a thread in
 the same process. No Electron, no packaging, no code signing, loopback only. The CLI
 stays the engine: the page cannot express anything the resolver does not already allow.
 
