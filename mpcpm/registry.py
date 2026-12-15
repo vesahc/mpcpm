@@ -393,11 +393,17 @@ class Recipe:
 
         spec = self.hosted[launcher]
         base = str(spec["base"]).format(id=self.id, name=self.name)
+        # A bare `autorun/` OS (MPC 600 S) has to sit with its files at the
+        # menu folder's root, because SampleBoot reads `<dir>/autorun.json`.
+        # `flatten` drops the tree's own destination and puts its contents in
+        # `base` instead of under `base/<dst>`.
+        flatten = bool(spec.get("flatten"))
         steps = [
             Step(
                 mode=s.mode,
                 src=s.src,
-                dst=f"{base}/{s.dst}".rstrip("/"),
+                dst=(base if flatten and s.mode == "tree"
+                     else f"{base}/{s.dst}".rstrip("/")),
                 claims=[base],
                 skip_if_exists=[f"{base}/{p}" for p in s.skip_if_exists],
                 content=s.content,
