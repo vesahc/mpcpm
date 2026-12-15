@@ -459,6 +459,18 @@ def cached_watch(url: str) -> tuple[str, str] | None:
     return hit["token"], hit.get("display", hit["token"])
 
 
+def watch_read(url: str) -> float | None:
+    """When the watched page was last read from the network, or None.
+
+    The companion to `cached_watch` for the row: a value read hours ago is a cached
+    reading, not a live one, and the page says how old it is.
+    """
+    hit = _read_watch_cache(CACHE / "watch.json").get(url)
+    if not hit or hit.get("error"):
+        return None
+    return hit.get("at")
+
+
 def watch_token(url: str, pattern: str | None = None,
                 ttl: int | None = None) -> tuple[str, str]:
     """Return (token, display) for a watched page, cached for `ttl` seconds."""

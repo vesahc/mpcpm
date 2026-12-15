@@ -20,6 +20,14 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   "this card is 1.4.0.8" still printed the recorded build. Those labels now use the line, matching
   the selector; the card's own recorded build stays on the Akai stock line and in hardware reports,
   where the point build is the fact being reported.
+- **A card row says when a watched page was last read.** A watched shop page is a
+  cached reading: the row printed `page last changed 0.15.2` (the same value the
+  version column already shows) and said nothing about how stale the reading was.
+  `watch_read_at` now rides in the Card row, the Catalogue payload and `/api/state`,
+  and the page prints `page read …` inline on the row (no hover to find); `check`
+  adds `· page read …` the same way it does for a release. Manual recipes carry a
+  `manual` tag beside `verified` instead of an `installed;` sentence in the reason
+  line; a changed page reads `watched page changed - grab the new build` (#30).
 
 ### Fixed
 
