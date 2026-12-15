@@ -28,7 +28,7 @@ notes: The release publishes macOS, Windows and -mpc-sdk zips; the -mpc-sdk zip 
 tested:
 - by: vesahc
   firmware: '1.4.0.8'
-  note: 'TriPhase Chorus appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  note: 'TriPhase Chorus appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
   url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
