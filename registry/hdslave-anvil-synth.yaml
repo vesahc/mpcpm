@@ -1,0 +1,36 @@
+id: hdslave-anvil-synth
+name: hdslave Anvil
+kind: plugin
+status: verified
+catalog_id: hdslave-anvil-synth
+tags:
+- plugin
+- clap
+- synth
+- percussion
+summary: An 8-step analog-style percussion synthesizer (DFAM/Edge panel and flow) as a CLAP plug-in.
+homepage: https://github.com/hdslave/hdslave-Anvil-Synth
+source:
+  type: github
+  repo: hdslave/hdslave-Anvil-Synth
+  asset: ^hdslave-Anvil-MPC-Sample-v.*\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.8
+hosts:
+- melodee-sample
+- hdslaveos
+notes: 'The MPC Sample build is the asset this pattern names; the same repo also publishes SP-16 and desktop
+  builds, which the pattern skips. The archive holds `Melodee/Plugins/hdslave/` with the .clap beside
+  its licences and docs, so the install copies the vendor folder and claims only the payload: several
+  hdslave plug-ins share that folder. The project READMEs state no stock firmware. They run inside Melodee
+  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 has not been
+  tested and is kept until a run says otherwise.'
+install:
+- mode: tree
+  from: Melodee/Plugins/hdslave
+  to: Melodee/Plugins/hdslave
+  claims:
+  - Melodee/Plugins/hdslave/hdslave Anvil.clap

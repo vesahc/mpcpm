@@ -1,0 +1,41 @@
+id: hdslave-reverie-synth
+name: hdslave Reverie
+kind: plugin
+status: verified
+catalog_id: hdslave-reverie-synth
+tags:
+- plugin
+- clap
+- synth
+summary: A pad and chord CLAP synth with chord progressions on morphing wavetables.
+homepage: https://github.com/hdslave/hdslave-Reverie-Synth
+source:
+  type: github
+  repo: hdslave/hdslave-Reverie-Synth
+  asset: ^Reverie-.*-MPC-Sample\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+requires:
+  firmware: &id001
+  - 1.3.0.12
+  - 1.4.0.8
+variants:
+- firmware: *id001
+  release: v0.6.9
+  asset: ^Reverie-.*-MPC-Sample\.zip$
+  label: MPC Sample build
+hosts:
+- melodee-sample
+- hdslaveos
+notes: 'The MPC Sample build is the asset this pattern names; the same repo also publishes SP-16 and desktop
+  builds, which the pattern skips. The archive holds `Melodee/Plugins/hdslave/` with the .clap beside
+  its licences and docs, so the install copies the vendor folder and claims only the payload: several
+  hdslave plug-ins share that folder. The project READMEs state no stock firmware. They run inside Melodee
+  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 has not been
+  tested and is kept until a run says otherwise. Pinned to `v0.6.9` because the repo''s newest release
+  is an SP-16 build, with the MPC Sample build last published on that tag.'
+install:
+- mode: tree
+  from: Melodee/Plugins/hdslave
+  to: Melodee/Plugins/hdslave
+  claims:
+  - Melodee/Plugins/hdslave/hdslave Reverie.clap

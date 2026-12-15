@@ -26,7 +26,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install mpcpm-0.4.4-py3-none-any.whl      # from the releases page
 ```
 
-From a clone, `pip install -e .` does the same. The wheel carries the thirteen verified
+From a clone, `pip install -e .` does the same. The wheel carries the twenty-five verified
 recipes and copies them to `~/.config/mpcpm/registry` on first run; a clone reads
 `registry/` in the tree instead. `MPCPM_REGISTRY` overrides either.
 

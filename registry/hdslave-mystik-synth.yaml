@@ -1,0 +1,36 @@
+id: hdslave-mystik-synth
+name: hdslave Mystik
+kind: plugin
+status: verified
+catalog_id: hdslave-mystik-synth
+tags:
+- plugin
+- clap
+- synth
+- drums
+summary: A west-coast hand drum synth through a modelled vactrol low-pass gate, with a six-mode sequencer.
+homepage: https://github.com/hdslave/hdslave-Mystik-Synth
+source:
+  type: github
+  repo: hdslave/hdslave-Mystik-Synth
+  asset: ^hdslave-Mystik-MPC-Sample-v.*\.zip$
+  sha256_asset: \.zip\.sha256$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.8
+hosts:
+- melodee-sample
+- hdslaveos
+notes: 'The MPC Sample build is the asset this pattern names; the same repo also publishes SP-16 and desktop
+  builds, which the pattern skips. The archive holds `Melodee/Plugins/hdslave/` with the .clap beside
+  its licences and docs, so the install copies the vendor folder and claims only the payload: several
+  hdslave plug-ins share that folder. The project READMEs state no stock firmware. They run inside Melodee
+  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 has not been
+  tested and is kept until a run says otherwise.'
+install:
+- mode: tree
+  from: Melodee/Plugins/hdslave
+  to: Melodee/Plugins/hdslave
+  claims:
+  - Melodee/Plugins/hdslave/hdslave Mystik.clap

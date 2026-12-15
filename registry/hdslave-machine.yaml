@@ -1,0 +1,42 @@
+id: hdslave-machine
+name: hdslave Machine
+kind: plugin
+status: verified
+catalog_id: hdslave-machine
+tags:
+- plugin
+- clap
+- synth
+summary: 'A multi-machine synthesizer in the style of Elektron''s machines: 4-op FM, seven drum machines
+  and more.'
+homepage: https://github.com/hdslave/hdslave-Machine
+source:
+  type: github
+  repo: hdslave/hdslave-Machine
+  asset: ^hdslave-Machine-MPC-Sample-v.*\.zip$
+  sha256_asset: \.zip\.sha256$
+requires:
+  firmware: &id001
+  - 1.3.0.12
+  - 1.4.0.8
+variants:
+- firmware: *id001
+  release: v0.2.1
+  asset: ^hdslave-Machine-MPC-Sample-v.*\.zip$
+  label: MPC Sample build
+hosts:
+- melodee-sample
+- hdslaveos
+notes: 'The MPC Sample build is the asset this pattern names; the same repo also publishes SP-16 and desktop
+  builds, which the pattern skips. The archive holds `Melodee/Plugins/hdslave/` with the .clap beside
+  its licences and docs, so the install copies the vendor folder and claims only the payload: several
+  hdslave plug-ins share that folder. The project READMEs state no stock firmware. They run inside Melodee
+  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 has not been
+  tested and is kept until a run says otherwise. Pinned to `v0.2.1` because the repo''s newest release
+  is an SP-16 build, with the MPC Sample build last published on that tag.'
+install:
+- mode: tree
+  from: Melodee/Plugins/hdslave
+  to: Melodee/Plugins/hdslave
+  claims:
+  - Melodee/Plugins/hdslave/hdslave Machine.clap

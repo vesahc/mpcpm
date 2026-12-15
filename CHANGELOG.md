@@ -32,6 +32,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+- **Twelve hdslave CLAP plug-ins verified.** Anvil, Cortex Filter, Foundry, Machine, MoonBass,
+  Mystik, Necronomicon, Nexus, Psychic, Reverie, Slink Synthesizer and the eleven-plug-in bundle
+  install from `Melodee/Plugins/hdslave/`, each claiming only its own `.clap` so several share the
+  folder. The asset patterns pin the MPC Sample builds, skipping the SP-16 and desktop zips the
+  same releases publish, and Machine and Reverie pin the release tag that last shipped an MPC
+  Sample build. The projects state no stock firmware, so the recipes claim both lines Melodee
+  runs on, 1.3.0.12 and 1.4.0.8, with `hosts:` set to Melodee and hdslaveOS. The bundle clashes
+  with the individual plug-ins on their shared `.clap` claims by design.
 - **README badges.** The README carries a row of badges under the version line: the
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;
