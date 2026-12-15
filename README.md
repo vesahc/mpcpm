@@ -65,11 +65,14 @@ mpcpm sync     # do it
 ## What the page does
 
 The **Card** tab is this card and nothing else: what is on it (with Update and Remove),
-what was taken off (with Reinstall), then parked builds and the trash. A package that
-mpcpm never installed shows as **found** with **Adopt**, which records it without
-touching a file. The **Catalogue** tab is everything the registry knows, grouped by where
-a thing runs, with a per-row action that fits: Install, Update, Adopt, or Carry for
-something that lives on the computer.
+what was taken off (with Reinstall or Forget), then parked builds and the trash. A package
+that mpcpm never installed shows as **found** with **Adopt**, which records it without
+touching a file. The **Catalogue** tab is everything the registry knows, sorted most
+starred by default (newest release, type, needs attention, where it runs, and name are
+also available), with a per-row action that fits: Install, Update, Adopt, or Carry for
+something that lives on the computer. Installable rows carry a tick box, and the toolbar's
+`Install N selected` button runs the ticked packages as one batch; a row blocked by a
+clash says which package to remove instead of offering Install.
 
 Four verbs, not four degrees of the same thing:
 
@@ -90,7 +93,7 @@ no-network-on-first-paint rule and the rest.
 |---|---|
 | `mpcpm check [--firmware 1.3.0.12]` | what is on the card, what each thing needs, what is blocked and why |
 | `mpcpm plan [--firmware …]` | the exact releases, sizes and checksums an install would use, written nothing |
-| `mpcpm sync [--only id] [--dry-run]` | download, verify against the published checksum, install |
+| `mpcpm sync [--only id,id] [--dry-run]` | download, verify against the published checksum, install one or more packages |
 | `mpcpm sync --only id --force-firmware` | try a build the gate refused; the override is recorded on the card |
 | `mpcpm remove <id>` / `mpcpm restore <id>` | into the trash, and back out of it |
 | `mpcpm purge <id>` | the same for a card with no record |
