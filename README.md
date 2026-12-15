@@ -7,7 +7,7 @@ microSD card, so they go stale silently. mpcpm keeps one list where every row ca
 the state it has on *your* card: installed, current, update available, held because your
 stock firmware refuses it, parked. Installing is how it acts on what it finds.
 
-Version **0.4.3**. What changed: [CHANGELOG.md](CHANGELOG.md).
+Version **0.4.4**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 > **Back up your card before any operation.** mpcpm writes files to a card the MPC boots
 > from, and some packages add a boot script. It keeps a copy of every file it replaces,
@@ -18,7 +18,7 @@ Version **0.4.3**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install mpcpm-0.4.3-py3-none-any.whl      # from the releases page
+pip install mpcpm-0.4.4-py3-none-any.whl      # from the releases page
 ```
 
 From a clone, `pip install -e .` does the same. The wheel carries the thirteen verified
@@ -118,8 +118,9 @@ releases), and `check` uses that, saying where it came from.
 - **Host gate and user data.** A plugin needs the thing it runs inside on the card, and
   `tracker/` (MPCTRACKER's songs) is created once and never overwritten.
 
-[docs/guide.md](docs/guide.md) has the rest: recognition of hand-built cards, `purge`,
-firmware detection, moving a card between firmwares, and the launcher comparison.
+[docs/guide.md](docs/guide.md#launchers-one-per-card-not-both) has the rest: recognition
+of hand-built cards, `purge`, firmware detection, moving a card between firmwares, and
+the launcher comparison table.
 
 ## Known gaps
 

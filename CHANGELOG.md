@@ -5,7 +5,10 @@ pre-1.0: everything ships in the current minor line until a stock firmware lands
 which is when the claims, the gate and the recipes move at once. So 0.4.x carries the
 work, and a firmware is the reason for 0.5.0 rather than a feature being the reason.
 
-## [Unreleased]
+## [0.4.4] - 2026-12-15
+
+Per-firmware variants, a token mpcpm remembers, and a card that reports the firmware
+it is really running.
 
 ### Changed
 
