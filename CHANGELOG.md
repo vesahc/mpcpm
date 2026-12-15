@@ -15,6 +15,11 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   left zone takes whatever room the switch, search box and firmware facts leave
   (`minmax(0,1fr) auto auto`), instead of splitting the width in half with the right
   zone, so a long card or volume name stays on one line.
+- **Firmware pills and row warnings name the line (`1.4.x`), not the point build.** The selector,
+  the "targets" note and the `needs` pill already spoke in lines, but "not for 1.4.0.8" and
+  "this card is 1.4.0.8" still printed the recorded build. Those labels now use the line, matching
+  the selector; the card's own recorded build stays on the Akai stock line and in hardware reports,
+  where the point build is the fact being reported.
 
 ### Fixed
 
