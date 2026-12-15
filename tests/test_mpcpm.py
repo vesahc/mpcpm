@@ -1729,7 +1729,15 @@ def test_state_carries_the_age_of_a_watched_page_reading(tmp_path, card, monkeyp
         "  - {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}\n"
     )
     app = web.App(Registry.load(reg_dir), card, github=FakeGitHub({}))
+    # The warm-up sweep runs behind the request now: wait for it to land, then read.
     st = app.state()
+    deadline = time.time() + 3
+    while time.time() < deadline:
+        rows = {r["id"]: r for r in st["rows"]}
+        if rows.get("ember", {}).get("watch_read_at"):
+            break
+        time.sleep(0.05)
+        st = app.state()
     rows = {r["id"]: r for r in st["rows"]}
     assert "ember" in rows
     assert rows["ember"]["manual"] is True
@@ -3221,3 +3229,71 @@ def test_a_variant_without_firmware_is_refused(tmp_path):
     bad = """- asset: ^x\\.zip$"""
     with pytest.raises(RegistryError):
         write_variant_recipe(tmp_path, variants=bad)
+
+
+class SlowGitHub:
+    """Answers a release slowly, and only from the cache once the sleep is done."""
+
+    def __init__(self, delay=0.8):
+        import threading
+
+        self.delay = delay
+        self.calls = []
+        self.done = threading.Event()
+        self._lock = threading.Lock()
+
+    def latest_release(self, repo):
+        with self._lock:
+            self.calls.append(repo)
+        time.sleep(self.delay)
+        if repo == "a/b":
+            self.done.set()
+        return Release(repo=repo, tag="v1.0", version="1.0", assets=[])
+
+    def cached_release(self, repo):
+        if repo == "a/b" and self.done.is_set():
+            return Release(repo=repo, tag="v1.0", version="1.0", assets=[])
+        return None
+
+    def cached_stats(self, repo):
+        return {}
+
+    def repo_stats(self, repo):
+        return {}
+
+
+def test_the_first_state_request_does_not_wait_for_the_prefetch(tmp_path, card, monkeypatch):
+    """The first paint of a run pays for the cache, not for one network timeout."""
+    import threading
+
+    from mpcpm import server, stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path)
+    card.record_firmware("1.4.0.8")
+    github = SlowGitHub(delay=0.8)
+    app = server.App(Registry.load(tmp_path), card, github=github)
+
+    started = time.perf_counter()
+    state = app.state()
+    took = time.perf_counter() - started
+    assert took < 0.5, f"state() waited {took:.2f}s for the prefetch"
+    row = next(r for r in state["rows"] if r["id"] == "thing")
+    assert row["state"] == "unknown"
+    assert "not read yet" in row["reason"]
+
+    # A second request mid-sweep starts nothing: the sweep is still single-flight.
+    app.state()
+    assert github.calls.count("a/b") == 1
+
+    # Once the background lookup has landed, the next request reads it.
+    assert github.done.wait(3.0)
+    deadline = time.time() + 3.0
+    while time.time() < deadline:
+        state = app.state()
+        row = next(r for r in state["rows"] if r["id"] == "thing")
+        if row["state"] == "new":
+            break
+        time.sleep(0.05)
+    assert row["state"] == "new" and row["latest"] == "1.0"
+    assert github.calls.count("a/b") == 1
