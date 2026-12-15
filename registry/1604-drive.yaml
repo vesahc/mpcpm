@@ -26,6 +26,11 @@ usage: 'MIDI Config: enable Dev Enhancements (Beta) and Custom Plug-In Support. 
 notes: 'Copy-in shape: the archive''s `Clark F - VST - 1604 Drive/` folder goes under `VST2 Plugins/`;
   the top-level user guide is not installed. The README and user guide require firmware 1.4.0 or later
   with Custom Plug-In Support, and the guide''s install steps are the folder copy this recipe makes.'
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: '1604 Drive appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
   from: Clark F - VST - 1604 Drive

@@ -26,6 +26,11 @@ notes: The README requires firmware 1.4.0 or later and records a 1.4.0.8 MPC Sam
   2026. Your own .nam profiles live in `NAM Profiles/` at the card root, beside `VST2 Plugins/` on purpose
   so updating the plugin never touches them; this recipe installs the plugin only, which carries two demo
   profiles.
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'NAM Player appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
   from: Vazgen - VST - NAM Player

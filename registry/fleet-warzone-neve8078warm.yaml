@@ -23,6 +23,12 @@ notes: One of twelve separate plugin zips published in one release by top-10-boa
   one asset. The README says the effects run on the MPC Sample as Knob FX on firmware 1.4.0+ with Custom
   Plug-In Support, copied into `VST2 Plugins`. The archive also carries INSTALL.txt and README.md at the
   top level, not installed.
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'Fleet Warzone Neve8078Warm appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8
+    card.'
+  url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
   from: Fleet Warzone - VST - Neve8078Warm
