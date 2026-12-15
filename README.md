@@ -2,10 +2,11 @@
 
 **Track what is on your Akai MPC Sample card, and know when it moves.**
 
-Boot menus, alternative OSes, plugins and mods for the MPC Sample are just files on a
-microSD card, so they go stale silently. mpcpm keeps one list where every row carries
-the state it has on *your* card: installed, current, update available, held because your
-stock firmware refuses it, parked. Installing is how it acts on what it finds.
+Boot menus, alternative OSes, Plug-ins, mods and games for the MPC Sample are just
+files on a microSD card, so they go stale silently. mpcpm keeps one list where every
+row carries the state it has on *your* card: installed, current, update available,
+held because your stock firmware refuses it, parked. Installing is how it acts on what
+it finds.
 
 Version **0.5.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
@@ -19,16 +20,46 @@ Version **0.5.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 > but only of what it wrote. `verified` means the install steps were checked, not that a
 > package is safe. See [Safety and disclaimer](#safety-and-disclaimer).
 
+## Why use it
+
+An MPC Sample card ends up as a pile of folders from a dozen GitHub repos, each with
+its own README and install rules. mpcpm turns that into one managed list for firmware
+1.3.0.12 and 1.4.0.8 cards:
+
+- **One view of the whole card.** See every OS, menu, mod, Plug-in, game and tool on
+  the card, the version you have, the newest release, and whether a release fits your
+  firmware without checking each project page.
+- **Updates surface themselves.** A newer release shows on the row with its size and
+  checksum; `plan` or a dry run shows what would download and where it would land before
+  anything is written.
+- **Forty-seven verified install recipes.** Each recipe was checked against the
+  publisher's release: the archive, folder layout, checksum and destination for
+  MP Selector, SampleBoot, Melodee or the stock 1.4 app. Tick several in the Catalogue
+  and install them as one batch.
+- **Clashes are caught first.** Two boot menus, or an OS and a menu that both want
+  `autorun.sh`, are refused before a byte is written, with the package to remove named
+  on the line.
+- **Removal is reversible.** Remove moves files into `.mpcpm/trash/` and `restore` puts
+  them back; Park hides a system from the boot menu without deleting anything. Only the
+  separate `empty-trash` command is permanent.
+- **Page or terminal, your choice.** `mpcpm serve` gives the clickable page;
+  `check`, `plan` and `sync` do the same work in a script. Everything stays local except
+  the GitHub lookups for release metadata.
+
 ## Install
+
+Requires Python 3.10+. Download `mpcpm-0.5.0-py3-none-any.whl` from the
+[releases page](https://github.com/vesahc/mpcpm/releases/latest), then:
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install mpcpm-0.5.0-py3-none-any.whl      # from the releases page
+pip install mpcpm-0.5.0-py3-none-any.whl
+mpcpm --version
 ```
 
-From a clone, `pip install -e .` does the same. The wheel carries the forty-seven verified
-recipes and copies them to `~/.config/mpcpm/registry` on first run; a clone reads
-`registry/` in the tree instead. `MPCPM_REGISTRY` overrides either.
+From a clone, `pip install -e .` does the same. The wheel carries the forty-seven
+verified recipes and copies them to `~/.config/mpcpm/registry` on first run; a clone
+reads `registry/` in the tree instead. `MPCPM_REGISTRY` overrides either.
 
 ### GitHub token
 
@@ -46,11 +77,30 @@ The page can save the same token from the log line that reports the rate limit.
 
 ## Quick start
 
+Back up the card first. Then register it once, with the stock firmware shown under
+SHIFT + PAD 8 -> Dev Enhancements:
+
 ```sh
-mpcpm card init --card /Volumes/SAMPLER64 --firmware 1.4.0.8   # once per card
-mpcpm import                     # the community catalogue, about 130 more
-mpcpm serve                      # http://127.0.0.1:8765
+# macOS: card is under /Volumes; Linux: usually /media/$USER
+mpcpm card init --card /Volumes/SAMPLER64 --firmware 1.4.0.8
 ```
+
+Optionally pull in the community catalogue (about 130 more entries, mostly drafts to
+inspect):
+
+```sh
+mpcpm import
+```
+
+Open the page:
+
+```sh
+mpcpm serve          # http://127.0.0.1:8765
+```
+
+In the page, the **Card** tab shows what is on this card. Open **Catalogue**, tick
+`installs to the card` (and any kind tab you want), tick the packages you want, and
+press **Install N selected**. A dry run shows sizes and checksums first.
 
 ![The Card view on a real card](docs/card-view.png)
 
