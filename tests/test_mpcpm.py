@@ -582,6 +582,27 @@ def test_removed_package_reports_as_removed_not_new(tmp_path, card):
     assert row.actionable is False
 
 
+def test_a_tombstone_with_nothing_in_the_trash_stops_offering_a_restore(tmp_path, card):
+    """#70: emptying the trash drops the copy and clears the pointer, so a tombstone
+    with no `trash` has nothing to restore from. It must not promise the restore."""
+    recipe = write_recipe(tmp_path)
+    state = card.state()
+    state["removed"] = {"thing": {"version": "0.9", "files": 2, "removed_at": 0,
+                                  "trash": ".mpcpm/trash/20261207-thing"}}
+    card.save_state(state)
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "1.0"}))
+    assert row.state == resolve.REMOVED
+    assert "install again to restore" in row.reason
+
+    state = card.state()
+    state["removed"]["thing"]["trash"] = None
+    card.save_state(state)
+    row = resolve.evaluate(recipe, card, FakeGitHub({"a/b": "1.0"}))
+    assert row.state == resolve.REMOVED
+    assert "restore" not in row.reason
+    assert "trash is gone" in row.reason and "0.9" in row.reason
+
+
 def test_sync_selection_splits_updates_from_new(tmp_path, card):
     from mpcpm.cli import _select
 
