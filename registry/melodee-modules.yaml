@@ -24,7 +24,7 @@ hosts:
 usage: Put .mmod files in Melodee/Plugins/Melodee Modules/Modules and SysEx files in its SysEx folder;
   the plug-in reads both when its library loads.
 hazards:
-- 'It is an instrument plug-in, not an effect: Melodee only offers it on a Plugin track (as an effect it says instruments only). The release ships Modules/ and SysEx/ empty, so put .mmod files in Modules/ before expecting any sound.'
+- 'It is an instrument plug-in, not an effect: Melodee only offers it on a Plugin track (as an effect it says instruments only). The release ships Modules/ and SysEx/ empty, so put AArch64 .mmod files in Modules/ before expecting any sound (built with the SDK''s mod_build.py --native; an FM-1 .mmod holds JieLi code this plug-in cannot run).'
 notes: The README says to copy the Melodee Modules folder to Melodee/Plugins/; the release ships the clap
   with empty Modules and SysEx folders, and the synth modules themselves come from the firmware's build
   outputs, not this release. The project states no stock firmware and the host is Melodee, so the claim
