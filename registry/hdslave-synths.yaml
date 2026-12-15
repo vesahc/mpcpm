@@ -27,8 +27,13 @@ notes: 'The MPC Sample build is the asset this pattern names; the same repo also
   builds, which the pattern skips. The archive holds `Melodee/Plugins/hdslave/` with the .clap beside
   its licences and docs, so the install copies the vendor folder and claims only the payload: several
   hdslave plug-ins share that folder. The project READMEs state no stock firmware. They run inside Melodee
-  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 has not been
-  tested and is kept until a run says otherwise.'
+  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 was tested through the singles'' identical files on a 1.4.0.8 card.'
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'The eleven .clap files in the bundle are the same files as the singles, which all list and
+    open in Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
   from: Melodee/Plugins/hdslave
