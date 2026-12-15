@@ -6,7 +6,7 @@ Boot menus, alternative OSes, Plug-ins, mods and games for the MPC Sample are ju
 files on a microSD card, so they go stale silently. mpcpm keeps one list where every
 row carries the state it has on *your* card: installed, current, update available,
 held because your stock firmware refuses it, parked. Installing is how it acts on what
-it finds.
+it finds. Works with MPC Sample cards on firmware 1.3.0.12 and 1.4.0.8.
 
 Version **0.5.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
@@ -14,11 +14,6 @@ Version **0.5.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 [![Latest release](https://img.shields.io/github/v/release/vesahc/mpcpm?sort=semver)](https://github.com/vesahc/mpcpm/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/vesahc/mpcpm)](LICENSE)
 [![Python >=3.10](https://img.shields.io/badge/python-%3E%3D3.10-blue)](https://www.python.org/downloads/)
-
-> **Back up your card before any operation.** mpcpm writes files to a card the MPC boots
-> from, and some packages add a boot script. It keeps a copy of every file it replaces,
-> but only of what it wrote. `verified` means the install steps were checked, not that a
-> package is safe. See [Safety and disclaimer](#safety-and-disclaimer).
 
 ## Why use it
 
@@ -45,6 +40,11 @@ its own README and install rules. mpcpm turns that into one managed list for fir
 - **Page or terminal, your choice.** `mpcpm serve` gives the clickable page;
   `check`, `plan` and `sync` do the same work in a script. Everything stays local except
   the GitHub lookups for release metadata.
+
+> **Back up your card before any operation.** mpcpm writes files to a card the MPC boots
+> from, and some packages add a boot script. It keeps a copy of every file it replaces,
+> but only of what it wrote. `verified` means the install steps were checked, not that a
+> package is safe. See [Safety and disclaimer](#safety-and-disclaimer).
 
 ## Install
 
