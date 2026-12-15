@@ -201,7 +201,7 @@
 
   .pill { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
           padding:3px 8px; border-radius:999px; border:1px solid var(--line);
-          /* One line. The longest pill is "not for 1.3.0.12"; the column is sized
+          /* One line. The longest pill is "not for 1.3.x"; the column is sized
              for it and the pill sits against the version column. */
           /* Next to the version, not against the far edge of its column: the gap
              between them was the column's leftover width. */
@@ -940,7 +940,7 @@ function renderCatalogue(searching = false) {
     // Only a card install has a layout to get wrong. A desktop app is carried as
     // its own installer; a guide is a link.
     const why = r.target !== "card" ? ""
-      : !fits ? `not for ${state.card.firmware} - this build targets ${fwLabel(r.firmware)}`
+      : !fits ? `not for ${seriesOf(state.card.firmware) || "this card"} - this build targets ${fwLabel(r.firmware)}`
       : r.verified ? ""
       // Not a layout we have not read yet: one that installs itself, as root.
       : r.layout === "plugin-installer"
@@ -1867,7 +1867,7 @@ function render() {
       // An installed package already says both things in its own reason line.
       const wants = fwLabel(r.firmware) || "another stock firmware";
       left.append(el("div", "meta warnline",
-        `⚠ built for ${wants}; this card is ${state.card.firmware || "unrecorded"}` +
+        `⚠ built for ${wants}; this card is ${seriesOf(state.card.firmware) || "unrecorded"}` +
         (r.parkable ? " (park it to keep the menu honest)" : "")));
     }
     // Hardware evidence for the firmware this card is on - who saw it, where they
@@ -1912,7 +1912,7 @@ function render() {
       // There is an update; this card cannot take it. Saying only "1.6D" reads as
       // "nothing newer exists".
       ver.append(r.installed + " → ", el("b", "", r.latest));
-      ver.title = `${r.latest} needs ${(r.firmware || []).join(", ") || "another firmware"}`;
+      ver.title = `${r.latest} needs ${fwLabel(r.firmware) || "another firmware"}`;
     } else if (r.state === "new") {
       ver.append(el("b", "", r.latest || ""));
     } else {
@@ -1942,7 +1942,7 @@ function render() {
       // 1.6D that runs does not become "not compatible" because 2.1A wants 1.4.
       label = r.installed
         ? `needs ${fwLabel(r.firmware) || "newer firmware"}`
-        : `not for ${state.card.firmware || "this card"}`;
+        : `not for ${seriesOf(state.card.firmware) || "this card"}`;
     }
     const pill = el("span", "pill " + cls);
     pill.append(el("i"), el("span", "", label));
