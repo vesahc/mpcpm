@@ -1,9 +1,6 @@
 # Changelog
 
-All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`. This tool is
-pre-1.0: everything ships in the current minor line until a stock firmware lands,
-which is when the claims, the gate and the recipes move at once. So 0.4.x carries the
-work, and a firmware is the reason for 0.5.0 rather than a feature being the reason.
+All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
 
