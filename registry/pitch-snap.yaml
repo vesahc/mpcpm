@@ -25,6 +25,11 @@ usage: 'Knob FX: 1 Scale, 2 Key, 3 Formant; SHIFT gives Thresh, Speed and Input.
 notes: The README does not state a firmware number; it documents MPC Sample Knob FX and the `VST2 Plugins`
   folder, which is the 1.4 Custom Plug-In Support path, so the claim is 1.4.0.8. INSTALL.txt's folder
   copy is the step this recipe makes; its README.md and INSTALL.txt at the archive top level are not installed.
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'Pitch Snap appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
   from: Justin Knight - VST - Pitch Snap

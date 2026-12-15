@@ -25,6 +25,11 @@ usage: 'MIDI Config: enable Dev Enhancements (Beta) and Custom Plug-In Support. 
 notes: 'Copy-in shape: the archive''s `Clark F - VST - Disco Pole/` folder goes under `VST2 Plugins/`;
   the top-level user guide is not installed. The README and user guide require firmware 1.4.0 or later
   with Custom Plug-In Support.'
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'Disco Pole appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
   from: Clark F - VST - Disco Pole
