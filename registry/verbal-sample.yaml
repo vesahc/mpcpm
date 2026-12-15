@@ -1,0 +1,43 @@
+id: verbal-sample
+name: Verbal Sample
+kind: plugin
+status: verified
+catalog_id: verbal-sample
+tags:
+- plugin
+- melodee
+- synth
+- vocal
+- pitch
+summary: 'Two ARM64 Melodee plug-ins from Verbal by Paul Weigl: the Verbal Instrument synth and the Verbal
+  Sample pitch-tracking effect.'
+homepage: https://github.com/MartialsArt82/verbal-sample
+source:
+  type: github
+  repo: MartialsArt82/verbal-sample
+  asset: ^Verbal-Sample-.*-mpc-sample\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.8
+hosts:
+- melodee-sample
+usage: Verbal Instrument is picked as the sound of a Plugin track; Verbal Sample is picked in a track
+  effect chain.
+notes: 'The README says to copy the Verbal Instrument and Verbal Sample folders into Melodee/Plugins/;
+  no root installer. The project states no stock firmware and the host is Melodee, so the claim follows
+  Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 has not been tested. v0.2.2 is a pre-release: the instrument''s
+  hardware testing is pending, and the effect''s MIDI-track microphone route was confirmed on Melodee
+  0.11.0. The release also carries previews and guides, which are not installed.'
+install:
+- mode: tree
+  from: Verbal Instrument
+  to: Melodee/Plugins/Verbal Instrument
+  claims:
+  - Melodee/Plugins/Verbal Instrument/VerbalInstrument.so
+- mode: tree
+  from: Verbal Sample
+  to: Melodee/Plugins/Verbal Sample
+  claims:
+  - Melodee/Plugins/Verbal Sample/VerbalSample.so
