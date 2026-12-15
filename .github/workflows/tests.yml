@@ -68,8 +68,9 @@ jobs:
           names = zipfile.ZipFile(wheel).namelist()
           shipped = [n for n in names if "/share/mpcpm/registry/" in n and n.endswith(".yaml")]
           assert not any("/drafts" in n for n in names), "generated drafts leaked into the wheel"
-          # The README states the verified count; this is the wheel half of it.
-          assert len(shipped) >= 13, f"only {len(shipped)} recipes in {wheel}"
+          # The count comes from the checkout, not a hand-maintained number.
+          expected = len(glob.glob("registry/*.yaml"))
+          assert len(shipped) >= expected, f"only {len(shipped)} of {expected} recipes in {wheel}"
           print(wheel, len(shipped), "recipes")
           PY
 
@@ -80,8 +81,10 @@ jobs:
           cd /tmp && HOME=/tmp/wheel-home /tmp/wheel-venv/bin/mpcpm recipes > /tmp/recipes.txt
           cat /tmp/recipes.txt
           python - <<'PY'
+          import glob, os
           text = open("/tmp/recipes.txt").read()
-          assert "13 verified, 0 draft" in text, text[-600:]
+          expected = len(glob.glob(os.path.join(os.environ["GITHUB_WORKSPACE"], "registry", "*.yaml")))
+          assert f"{expected} verified, 0 draft" in text, text[-600:]
           assert "/tmp/wheel-home/.config/mpcpm/registry" in text, text[-600:]
           PY
 
