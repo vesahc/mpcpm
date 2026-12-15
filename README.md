@@ -78,7 +78,7 @@ In the page:
 
 1. Set the firmware selector to the card's line (SHIFT + PAD 8 -> Dev Enhancements).
 2. **Import catalogue** adds the community catalogue (about 130 entries, mostly drafts
-   to inspect). It is optional; the wheel already carries the 47 verified recipes.
+   to inspect). It is optional; the wheel already carries the 48 verified recipes.
 3. The **Card** tab shows what is on this card. Open **Catalogue**, tick
    `installs to the card` (and any kind tab you want), tick the packages you want, and
    press **Install N selected**. A dry run shows sizes and checksums first.
