@@ -152,10 +152,10 @@ host systems under it yet: add one the way its README says, by copying the OS's 
 
 ## The catalogue, and the 60-request wall
 
-Forty-eight recipes are verified by hand and committed. The rest is generated: `mpcpm
+Forty-nine recipes are verified by hand and committed. The rest is generated: `mpcpm
 import` clones the [samplemods.com](https://samplemods.com/) catalogue and adds the
 runmpc listing, writing about 130 drafts into gitignored directories, so a fresh clone
-has forty-eight packages rather than a catalogue, and the page says so. That data belongs
+has forty-nine packages rather than a catalogue, and the page says so. That data belongs
 to Sample Mods, is licensed CC BY 4.0, and every draft carries its source in a
 `catalog:` field.
 

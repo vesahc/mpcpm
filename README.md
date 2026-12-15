@@ -27,7 +27,7 @@ its own README and install rules. mpcpm turns that into one managed list for fir
 - **Updates surface themselves.** A newer release shows on the row with its size and
   checksum; `plan` or a dry run shows what would download and where it would land before
   anything is written.
-- **Forty-eight verified install recipes.** Each recipe was checked against the
+- **Forty-nine verified install recipes.** Each recipe was checked against the
   publisher's release: the archive, folder layout, checksum and destination for
   MP Selector, SampleBoot, Melodee or the stock 1.4 app. Tick several in the Catalogue
   and install them as one batch.
@@ -57,7 +57,7 @@ pip install mpcpm-0.5.0-py3-none-any.whl
 mpcpm --version
 ```
 
-From a clone, `pip install -e .` does the same. The wheel carries the forty-eight
+From a clone, `pip install -e .` does the same. The wheel carries the forty-nine
 verified recipes and copies them to `~/.config/mpcpm/registry` on first run; a clone
 reads `registry/` in the tree instead. `MPCPM_REGISTRY` overrides either.
 
@@ -78,7 +78,7 @@ In the page:
 
 1. Set the firmware selector to the card's line (SHIFT + PAD 8 -> Dev Enhancements).
 2. **Import catalogue** adds the community catalogue (about 130 entries, mostly drafts
-   to inspect). It is optional; the wheel already carries the 48 verified recipes.
+   to inspect). It is optional; the wheel already carries the 49 verified recipes.
 3. The **Card** tab shows what is on this card. Open **Catalogue**, tick
    `installs to the card` (and any kind tab you want), tick the packages you want, and
    press **Install N selected**. A dry run shows sizes and checksums first.

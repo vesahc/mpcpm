@@ -2963,7 +2963,7 @@ def test_the_seeded_copy_is_the_verified_set_and_no_drafts(tmp_path):
 
     assert reg.seed_registry(source, target) is True
     seeded = Registry.load(target)
-    assert len([r for r in seeded if r.verified]) == 48
+    assert len([r for r in seeded if r.verified]) == 49
     assert not [r for r in seeded if not r.verified]
     assert not (target / "drafts").exists()
     # Never overwrites: the second call is a no-op.
