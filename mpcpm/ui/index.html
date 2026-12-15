@@ -414,6 +414,7 @@
         <option value="stars">most starred</option>
         <option value="released">newest release</option>
         <option value="kind" title="OS, boot menu, mod, plugin, game, tool">by type</option>
+        <option value="where">by where it runs</option>
         <option value="status">needs attention</option>
         <option value="name">name</option>
       </select>
@@ -645,8 +646,9 @@ function visibleRows() {
   else if (ui.sort === "status") {
     rows.sort((a, b) => (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
                         a.name.localeCompare(b.name));
-  } else {  // "kind": group by type, then by what needs attention, then name
-    rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
+  } else {  // "kind": group by type inside the card's own buckets, then attention, name
+    rows.sort((a, b) => (a.state === "removed" ? 1 : 0) - (b.state === "removed" ? 1 : 0) ||
+                        (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
                         (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
                         a.name.localeCompare(b.name));
   }
@@ -828,15 +830,20 @@ function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
     if (ui.hideOnCard) rows = rows.filter(r => !r.recorded);
   }
   rows = rows.filter(matchesQuery);
-  if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
+  if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0) ||
+                                               a.name.localeCompare(b.name));
   else if (ui.sort === "released") {
     rows.sort((a, b) => (b.released || b.pushed || "").localeCompare(a.released || a.pushed || ""));
   }
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
+  else if (ui.sort === "where") {
+    rows.sort((a, b) => (WHERE_RANK[whereOf(a)] ?? 9) - (WHERE_RANK[whereOf(b)] ?? 9) ||
+                        (b.stars || 0) - (a.stars || 0) ||
+                        a.name.localeCompare(b.name));
+  }
   else rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
                           a.name.localeCompare(b.name));
-  // Sorting by where it runs comes first, with the chosen sort inside each group.
-  return byWhere(rows);
+  return rows;
 }
 
 // `searching` renders the whole catalogue with the tab's filters off, and it is the
@@ -866,22 +873,27 @@ function renderCatalogue(searching = false) {
   let lastKind = null;
   const hiddenByFirmware = ui.showAllFirmware || searching ? 0
     : (state.catalogue || []).filter(r => !fitsFirmware(r)).length;
+  const hostGrouped = ui.sort === "where";
   const perHost = {};
-  rows.forEach(r => { perHost[whereOf(r)] = (perHost[whereOf(r)] || 0) + 1; });
+  if (hostGrouped) {
+    rows.forEach(r => { perHost[whereOf(r)] = (perHost[whereOf(r)] || 0) + 1; });
+  }
   rows.forEach(r => {
-    const host = whereOf(r);
-    if (host !== last) {
-      const filter = HOST_FILTER[host];
-      const head = el(filter ? "button" : "div", filter ? "groupbtn" : "group",
-                      (WHERE_GROUP[host] || host) + (filter ? `  ${perHost[host]}` : ""));
-      if (filter) {
-        if (document.getElementById(filter).checked) head.classList.add("on");
-        head.title = `show only these ${perHost[host]}`;
-        head.onclick = () => setHostFilter(host);
+    if (hostGrouped) {
+      const host = whereOf(r);
+      if (host !== last) {
+        const filter = HOST_FILTER[host];
+        const head = el(filter ? "button" : "div", filter ? "groupbtn" : "group",
+                        (WHERE_GROUP[host] || host) + (filter ? `  ${perHost[host]}` : ""));
+        if (filter) {
+          if (document.getElementById(filter).checked) head.classList.add("on");
+          head.title = `show only these ${perHost[host]}`;
+          head.onclick = () => setHostFilter(host);
+        }
+        box.append(head);
+        last = host;
+        lastKind = null;
       }
-      box.append(head);
-      last = host;
-      lastKind = null;
     }
     // A type heading only means something when type is the chosen order; under any
     // other sort it would repeat the same heading every few rows.
@@ -1868,19 +1880,19 @@ function render() {
   const kindGrouped = ui.sort === "kind" && ui.kind === "all";
   const prov = provisioning();
   rows.forEach(r => {
-    if (!kindGrouped) {
-      // Two different claims share this list: what is on the card, and what is
-      // recorded as having been taken off it. Side by side they read as one list
-      // of card contents, so say which is which.
-      const bucket = r.state === "removed" ? "off" : "on";
-      if (bucket !== lastBucket) {
-        box.append(el("div", "group", bucket === "on"
-          ? `On this card · ${rows.filter(x => x.state !== "removed").length}`
-          : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
-        lastBucket = bucket;
-      }
-    } else if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
-      box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
+    // Two different claims share this list: what is on the card, and what is
+    // recorded as having been taken off it. Side by side they read as one list
+    // of card contents, so say which is which - under every sort, including type.
+    const bucket = r.state === "removed" ? "off" : "on";
+    if (bucket !== lastBucket) {
+      box.append(el("div", "group", bucket === "on"
+        ? `On this card · ${rows.filter(x => x.state !== "removed").length}`
+        : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
+      lastBucket = bucket;
+      lastKind = null;
+    }
+    if (kindGrouped && r.kind !== lastKind) {
+      box.append(el("div", "meta groupkind", KIND_LABEL[r.kind] || r.kind));
       lastKind = r.kind;
     }
     // A build the firmware refuses is a warning, not a broken card: SampleBoot
