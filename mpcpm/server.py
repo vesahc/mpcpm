@@ -162,9 +162,6 @@ class App:
             job["running"] = False
             job["done_at"] = time.time()
 
-    # Long enough for a dozen lookups to land on a normal connection, short enough
-    # that a dead host costs the first paint a moment and not a page.
-    PREFETCH_BUDGET = 2.5
     # After a sweep, every state request in this window is pure cache: the caches
     # themselves have their own TTLs, so re-sweeping sooner buys nothing.
     PREFETCH_EVERY = 60.0
@@ -183,45 +180,53 @@ class App:
             return ""
 
     def _prefetch(self) -> None:
-        """Warm the disk caches in parallel, and never wait past the budget.
+        """Warm the disk caches in the background, and return at once.
 
         The page used to wait for a dozen GitHub lookups, two watched shop pages and
         Akai's firmware page one after another: 22 seconds on a cold cache. They are
-        independent, so they go out together, and nothing waits longer than the
-        budget. Anything that has not answered is served from whatever is already on
-        disk, and the requests still running when we give up keep filling the cache
-        for the next fetch.
+        independent, so they go out together, and the request that starts them does
+        not wait for any of them: it paints whatever the cache holds, with rows that
+        have nothing yet reading "not read yet", and the page asks again in a couple
+        of seconds. The first paint of a run no longer pays a timeout budget.
+
+        The sweep keeps its single-flight flag until every job has finished, so a
+        second request arriving mid-sweep starts nothing; the next sweep waits for
+        the window below.
         """
         with self._prefetch_lock:
             if self._prefetching or time.time() - self._prefetched_at < self.PREFETCH_EVERY:
                 return
             self._prefetching = True
             self._prefetched_at = time.time()
-        try:
-            pool = ThreadPoolExecutor(max_workers=8)
-            jobs = []
-            for recipe in self.registry:
-                if recipe.verified and recipe.repo:
-                    jobs.append(pool.submit(_quiet, self.github.latest_release,
-                                            recipe.repo))
-                    # A pinned build (one release per firmware line) is a cache
-                    # entry of its own, and the page reads only what is cached.
-                    pinned = getattr(self.github, "release_at", None)
-                    if callable(pinned):
-                        for tag in recipe.pinned_tags:
-                            jobs.append(pool.submit(_quiet, pinned, recipe.repo, tag))
-                if recipe.watch_url:
-                    jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
-                                            recipe.watch_pattern))
-            jobs.append(pool.submit(_quiet, stock.fetch))
-            # The tool's own release, so the header can say when a newer one exists.
-            # Without this the page reads an empty cache and stays quiet forever.
-            jobs.append(pool.submit(_quiet, self.github.latest_release, catalog.SELF_REPO))
-            wait(jobs, timeout=self.PREFETCH_BUDGET)
-            pool.shutdown(wait=False)
-        finally:
-            with self._prefetch_lock:
-                self._prefetching = False
+        pool = ThreadPoolExecutor(max_workers=8)
+        jobs = []
+        for recipe in self.registry:
+            if recipe.verified and recipe.repo:
+                jobs.append(pool.submit(_quiet, self.github.latest_release,
+                                        recipe.repo))
+                # A pinned build (one release per firmware line) is a cache
+                # entry of its own, and the page reads only what is cached.
+                pinned = getattr(self.github, "release_at", None)
+                if callable(pinned):
+                    for tag in recipe.pinned_tags:
+                        jobs.append(pool.submit(_quiet, pinned, recipe.repo, tag))
+            if recipe.watch_url:
+                jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
+                                        recipe.watch_pattern))
+        jobs.append(pool.submit(_quiet, stock.fetch))
+        # The tool's own release, so the header can say when a newer one exists.
+        # Without this the page reads an empty cache and stays quiet forever.
+        jobs.append(pool.submit(_quiet, self.github.latest_release, catalog.SELF_REPO))
+
+        def finish() -> None:
+            try:
+                wait(jobs)
+            finally:
+                pool.shutdown(wait=False)
+                with self._prefetch_lock:
+                    self._prefetching = False
+
+        threading.Thread(target=finish, daemon=True).start()
 
     # A snapshot older than this is refreshed behind the page rather than in front
     # of it. A scan is one directory and a few files, so redoing it is cheap when
