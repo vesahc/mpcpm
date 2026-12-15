@@ -19,8 +19,6 @@ source:
 requires:
   firmware:
   - 1.4.0.8
-hosts:
-- stock
 usage: 'MIDI Config: enable Dev Enhancements (Beta) and Custom Plug-In Support. Load it as an insert effect;
   it is listed as TriPhase Chorus.'
 notes: The release publishes macOS, Windows and -mpc-sdk zips; the -mpc-sdk zip carries the importer folder

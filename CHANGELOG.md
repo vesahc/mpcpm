@@ -55,6 +55,9 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   `verbal-sample` installs its Verbal Instrument and Verbal Sample folders into `Melodee/Plugins/`,
   and `melodee-modules` its `Melodee Modules` folder, each claiming only its payload; their
   projects state no stock firmware, so as Melodee hosts they claim both lines, 1.3.0.12 and 1.4.0.8.
+  Both VST2 recipes carry no `hosts: [stock]` so the Catalogue files them under `installs to
+  the card`; `melodee-modules` carries a hazard that it is an instrument plug-in whose
+  `Modules/` folder ships empty.
 - **Henry Skillz Free Effects verified as a VST2 Plugins bundle, not an installer.** The
   `hs-effects-sampqol-v1.0.0` release carries one zip with sixteen effect folders under its
   `VST2 Plugins` directory, copied straight to the card; the repo's newer releases are
