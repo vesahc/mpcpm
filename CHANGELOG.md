@@ -35,6 +35,9 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 - **The guide's route list names every endpoint.** Five routes the page calls were missing
   from the list in `docs/guide.md`: `/api/trash-delete`, `/api/stage`, `/api/uncarry`,
   `/api/reveal` and `/api/open`.
+- **The verified/draft badge has a gap after the name.** On a Catalogue row the status
+  chip followed the title with no margin, so it read as `EMBERverified`. `.name .badge`
+  now has the same 5px gap the other chips (`.tag`) carry.
 
 ## [0.4.4] - 2026-12-15
 
