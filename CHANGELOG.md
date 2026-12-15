@@ -11,6 +11,11 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   the host groups were forcing card rows above wider a starred row in another group.
   `by where it runs` in the sort list keeps the old grouping (card, computer, stock app,
   browser, docs) with stars inside each, and the host headings stay clickable there.
+- **The `runs in the stock app` filter is gone.** After the VST2 recipes stopped
+  carrying `hosts: [stock]` (so Catalogue files them under `installs to the card`),
+  the filter matched no verified recipe; its only hits were stock-host drafts, and
+  stock-app mods like ArpeggiGator never carried the host tag. Compatibility with
+  stock is now stated in each recipe's usage, notes and tested entries.
 - **Sorting the Card view by type keeps removed items in their own block.** `by type`
   skipped the `On this card` / `Taken off this card` buckets, so GRIDZILLA and SampleBoot
   sat among the installed OS and menu rows. The buckets are always drawn now, with the

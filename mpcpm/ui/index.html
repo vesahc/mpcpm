@@ -400,7 +400,6 @@
          hidden, which is the Card view. -->
     <div class="filters">
     <span id="checks">
-    <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="webonly"> opens in a browser</label>
@@ -505,9 +504,9 @@ const SAVED_UI = (() => {
 })();
 // Sorts that exist. A saved choice from an older build must not fall through to
 // whichever branch happens to be last.
-const SORT_KEYS = ["stars", "released", "kind", "status", "name"];
+const SORT_KEYS = ["stars", "released", "kind", "where", "status", "name"];
 const ui = Object.assign(
-  { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false, webOnly: false,
+  { view: "card", kind: "all", sort: "stars", deskOnly: false, webOnly: false,
   showAllFirmware: false,
     cardOnly: false, hideOnCard: false,
     dismissedLauncher: false, q: "", limit: 50 },
@@ -538,18 +537,17 @@ const WHERE = { desktop: "runs on this computer", browser: "runs in a browser",
 // row can even do: a stock-app mod patches the app, a system installs to the card, a
 // tool is carried for the computer. It is the grouping, and the chosen sort applies
 // inside each group.
-const WHERE_RANK = { card: 0, desktop: 1, stock: 2, browser: 3, docs: 4, other: 5 };
+const WHERE_RANK = { card: 0, desktop: 1, browser: 3, docs: 4, other: 5 };
 // The host group each filter narrows to: a heading is a button for its own block.
-const HOST_FILTER = { stock: "stockonly", card: "cardonly", desktop: "deskonly",
+const HOST_FILTER = { card: "cardonly", desktop: "deskonly",
                       browser: "webonly" };
-const HOST_UI = { stock: "stockOnly", card: "cardOnly", desktop: "deskOnly",
+const HOST_UI = { card: "cardOnly", desktop: "deskOnly",
                   browser: "webOnly" };
-const WHERE_GROUP = { stock: "runs in the stock app", card: "installs to the card",
+const WHERE_GROUP = { card: "installs to the card",
                       desktop: "runs on this computer", browser: "opens in a browser",
                       docs: "documentation", other: "elsewhere" };
 
 function whereOf(r) {
-  if (r.stock) return "stock";
   if (r.target === "card") return "card";
   return WHERE_RANK[r.target] !== undefined ? r.target : "other";
 }
@@ -636,7 +634,6 @@ function visibleRows() {
   const gone = trashedIds();
   let rows = state.rows.filter(r => !r.parked && !gone.has(r.id));
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
-  if (ui.stockOnly) rows = rows.filter(r => r.stock);
   rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
@@ -820,7 +817,6 @@ function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
     // is the desktop tools, the sites have their own box, and "installs to the card"
     // is the card block, so a stock-app patch that also lands on the card is not
     // counted twice.
-    if (ui.stockOnly) rows = rows.filter(r => whereOf(r) === "stock");
     if (ui.cardOnly) rows = rows.filter(r => whereOf(r) === "card");
     if (ui.deskOnly) rows = rows.filter(r => whereOf(r) === "desktop");
     if (ui.webOnly) rows = rows.filter(r => whereOf(r) === "browser");
@@ -859,8 +855,7 @@ function renderCatalogue(searching = false) {
   if (!rows.length) {
     // Name what emptied it. A filter that leaves an empty list looked like a fault
     // ("nothing in this view") rather than like the answer to a question.
-    const on = [ui.stockOnly ? "runs in stock app" : "",
-                ui.cardOnly ? "installs to the card" : "",
+    const on = [ui.cardOnly ? "installs to the card" : "",
                 ui.deskOnly ? "runs on a computer" : "",
                 ui.webOnly ? "opens in a browser" : "",
                 ui.hideOnCard ? "not installed" : ""].filter(Boolean);
@@ -2136,7 +2131,7 @@ function render() {
 
   const ready = updatable(rows);
   const fresh = installable(rows);
-  const narrowed = ui.kind !== "all" || ui.stockOnly;
+  const narrowed = ui.kind !== "all";
 
   const btn = document.getElementById("update");
   btn.textContent = ready.length
@@ -2888,7 +2883,6 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
 
 // Restore the controls from what was saved last time.
 document.getElementById("sort").value = ui.sort;
-document.getElementById("stockonly").checked = ui.stockOnly;
 document.getElementById("q").value = ui.q || "";
 document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";
