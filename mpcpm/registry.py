@@ -87,6 +87,28 @@ class FirmwareReq:
         return f"{self.version} (v{self.min_release}+)" if self.min_release else self.version
 
 
+@dataclass
+class Variant:
+    """One build of a package, tied to the stock-firmware line it runs on.
+
+    Most packages ship one build for the versions they claim, and `source.asset`
+    is that build. Some ship a build per line: MINIMOD publishes `-1.3-` and
+    `-1.4-` assets in one release, and MPC 600 S publishes a whole release per
+    line, 1.6D being its 1.3 build and 2.1A its 1.4 one. A variant states which
+    build belongs to which line, so the resolver can pick the one this card is
+    able to run instead of judging every card by the newest release.
+    """
+
+    firmware: list[FirmwareReq]
+    asset: str = ""
+    release: str | None = None
+    label: str | None = None
+
+    @property
+    def lines(self) -> str:
+        return ", ".join(str(req) for req in self.firmware)
+
+
 def parse_firmware(raw) -> list[FirmwareReq]:
     """Accept a plain list of versions, or per-version minimum releases.
 
@@ -107,6 +129,36 @@ def parse_firmware(raw) -> list[FirmwareReq]:
     return out
 
 
+def parse_variants(raw, rid: str, default_asset: str = "") -> list[Variant]:
+    """Read a `variants:` block: one build per firmware line, optionally pinned.
+
+    `asset` falls back to the recipe's own pattern when a variant only pins a
+    release, and `release` is optional in the other direction, so the two shapes
+    that exist in the wild (one release with several assets, one release per
+    line) are the same block.
+    """
+    out: list[Variant] = []
+    for item in raw or []:
+        if not isinstance(item, dict):
+            raise RegistryError(f"{rid}: variant {item!r} is not a mapping")
+        printable = ", ".join(str(v) for v in (item.get("firmware") or [])
+                              if not isinstance(v, dict)) or "no firmware"
+        firmware = parse_firmware(item.get("firmware"))
+        if not firmware:
+            raise RegistryError(f"{rid}: variant needs a non-empty 'firmware' list")
+        asset = str(item.get("asset") or default_asset or "")
+        if not asset:
+            raise RegistryError(f"{rid}: variant for {printable} needs an 'asset' pattern")
+        release = item.get("release")
+        out.append(Variant(
+            firmware=firmware,
+            asset=asset,
+            release=str(release).strip() if release else None,
+            label=(str(item["label"]).strip() if item.get("label") else None),
+        ))
+    return out
+
+
 @dataclass
 class Recipe:
     id: str
@@ -120,6 +172,9 @@ class Recipe:
     firmware: list[FirmwareReq]
     install: list[Step]
     hosted: dict[str, dict] = field(default_factory=dict)
+    # A package that ships a different build per firmware line. Empty for the
+    # usual case, where `source.asset` is the only build.
+    variants: list[Variant] = field(default_factory=list)
     device_action: str | None = None
     # The other half of the same idea, for when a package comes off. `paths` is what
     # belongs to it on the card beyond the recorded files (an installer that writes
@@ -226,6 +281,59 @@ class Recipe:
         return out
 
     # ---- firmware gate ------------------------------------------------
+    @property
+    def firmware_claims(self) -> list[FirmwareReq]:
+        """Every line this package has a build for.
+
+        With `variants:` that is the union of their firmware lists, and it is
+        what the gate and every reason line read: a 1.4-only build must not
+        claim to cover a 1.3 card just because a sibling variant does.
+        """
+        if not self.variants:
+            return self.firmware
+        out: list[FirmwareReq] = []
+        for variant in self.variants:
+            out.extend(variant.firmware)
+        return out
+
+    def variant_for(self, firmware: str | None) -> Variant | None:
+        """The variant this card can run: an exact point build first, then its line.
+
+        Same two steps as `requirement_for`, for the same reason: a recipe may
+        name one point build (`1.4.0.8`) while a card inside that line is on
+        another, and refusing those would refuse cards nobody reported failing.
+        """
+        if not self.variants or not firmware:
+            return None
+        exact = next((v for v in self.variants
+                      if any(req.version == firmware for req in v.firmware)), None)
+        if exact is not None:
+            return exact
+        line = firmware if is_series(firmware) else series_of(firmware)
+        for variant in self.variants:
+            if any(series_of(req.version) == line for req in variant.firmware):
+                return variant
+        return None
+
+    def asset_for(self, firmware: str | None) -> str:
+        """Which asset pattern this card's build lives in."""
+        variant = self.variant_for(firmware)
+        return (variant.asset if variant else "") or self.asset
+
+    def release_pin_for(self, firmware: str | None) -> str | None:
+        """The tag this card's build was published as, when it is not the newest."""
+        variant = self.variant_for(firmware)
+        return variant.release if variant else None
+
+    def variant_label_for(self, firmware: str | None) -> str | None:
+        variant = self.variant_for(firmware)
+        return variant.label if variant else None
+
+    @property
+    def pinned_tags(self) -> list[str]:
+        """Every release tag the variants name, for warming the cache."""
+        return sorted({v.release for v in self.variants if v.release})
+
     def requirement_for(self, firmware: str) -> FirmwareReq | None:
         """The requirement a build is judged against.
 
@@ -236,11 +344,11 @@ class Recipe:
         nobody has reported working. The reasoning is recorded in "Why the gate
         reads a line, not a build" in docs/recipes.md.
         """
-        exact = next((r for r in self.firmware if r.version == firmware), None)
+        exact = next((r for r in self.firmware_claims if r.version == firmware), None)
         if exact is not None:
             return exact
         line = firmware if is_series(firmware) else series_of(firmware)
-        same = [r for r in self.firmware if series_of(r.version) == line]
+        same = [r for r in self.firmware_claims if series_of(r.version) == line]
         return max(same, key=lambda r: version_key(r.version)) if same else None
 
     def check_firmware(self, firmware: str | None,
@@ -257,11 +365,11 @@ class Recipe:
         req = self.requirement_for(firmware)
         if req is None:
             where = f"card is on {firmware}" if on_card else f"asked about {firmware}"
-            if not self.firmware:
+            if not self.firmware_claims:
                 # A project that states nothing is not the same as one that states a
                 # version we dislike, and "built for nothing" read like a bug.
                 return False, f"no stock firmware stated for this release; {where}"
-            allowed = ", ".join(str(r) for r in self.firmware)
+            allowed = ", ".join(str(r) for r in self.firmware_claims)
             return False, f"built for {allowed}; {where}"
         if req.min_release and release_version and compare_versions(
                 release_version, req.min_release) < 0:
@@ -378,6 +486,7 @@ class Recipe:
             firmware=parse_firmware((raw["requires"] or {}).get("firmware")),
             install=steps,
             hosted=raw.get("hosted") or {},
+            variants=parse_variants(raw.get("variants"), rid, source.get("asset", "")),
             device_action=raw.get("device_action"),
             uninstall_paths=uninstall_paths,
             uninstall_device=uninstall_device,

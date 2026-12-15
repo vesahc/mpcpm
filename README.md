@@ -136,9 +136,10 @@ firmware detection, moving a card between firmwares, and the launcher comparison
 python -m pytest tests -q
 ```
 
-196 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
-user data, symlink refusal, conflict detection, version ordering, catalogue import,
-purge, recognition of a hand-built card, and the read-only card that used to traceback.
+202 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
+per-line firmware variants, user data, symlink refusal, conflict detection, version
+ordering, catalogue import, purge, recognition of a hand-built card, and the read-only
+card that used to traceback.
 
 A separate CI job reads the author email of every new commit, because that is what GitHub
 credits a commit to, and a wrong account id puts a stranger's name on the work while
