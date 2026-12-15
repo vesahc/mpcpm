@@ -37,6 +37,9 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   `verbal-sample` installs its Verbal Instrument and Verbal Sample folders into `Melodee/Plugins/`,
   and `melodee-modules` its `Melodee Modules` folder, each claiming only its payload; their
   projects state no stock firmware, so as Melodee hosts they claim both lines, 1.3.0.12 and 1.4.0.8.
+  Both VST2 recipes carry no `hosts: [stock]` so the Catalogue files them under `installs to
+  the card`; `melodee-modules` carries a hazard that it is an instrument plug-in whose
+  `Modules/` folder ships empty.
 - **README badges.** The README carries a row of badges under the version line: the
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;
