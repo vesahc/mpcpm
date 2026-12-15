@@ -7,46 +7,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card
 and list fixes.
 
-### Changed
-
-- **Catalogue sorts now order the whole list, and where a thing runs is its own sort.**
-  `most starred`, `newest release`, `needs attention` and `name` apply globally again;
-  the host groups were forcing card rows above a starred row in another group.
-  `by where it runs` in the sort list keeps the old grouping (card, computer,
-  browser, docs) with stars inside each, and the host headings stay clickable there.
-- **The `runs in the stock app` filter is gone.** After the VST2 recipes stopped
-  carrying `hosts: [stock]` (so Catalogue files them under `installs to the card`),
-  the filter matched no verified recipe; its only hits were stock-host drafts, and
-  stock-app mods like ArpeggiGator never carried the host tag. Compatibility with
-  stock is now stated in each recipe's usage, notes and tested entries.
-- **Sorting the Card view by type keeps removed items in their own block.** `by type`
-  skipped the `On this card` / `Taken off this card` buckets, so GRIDZILLA and SampleBoot
-  sat among the installed OS and menu rows. The buckets are always drawn now, with the
-  type headings nested inside them.
-- **The header keeps each zone's alignment when it wraps, and stops wrapping card
-  names.** Below 1180px each zone gets its own row: brand left, Card/Catalogue and the
-  search box centred, firmware and boot menu against the right edge (#68). Above it the
-  left zone takes whatever room the switch, search box and firmware facts leave
-  (`minmax(0,1fr) auto auto`), instead of splitting the width in half with the right
-  zone, so a long card or volume name stays on one line.
-- **Firmware pills and row warnings name the line (`1.4.x`), not the point build.** The selector,
-  the "targets" note and the `needs` pill already spoke in lines, but "not for 1.4.0.8" and
-  "this card is 1.4.0.8" still printed the recorded build. Those labels now use the line, matching
-  the selector; the card's own recorded build stays on the Akai stock line and in hardware reports,
-  where the point build is the fact being reported.
-- **A card row says when a watched page was last read.** A watched shop page is a
-  cached reading: the row printed `page last changed 0.15.2` (the same value the
-  version column already shows) and said nothing about how stale the reading was.
-  `watch_read_at` now rides in the Card row, the Catalogue payload and `/api/state`,
-  and the page prints `page read …` inline on the row (no hover to find); `check`
-  adds `· page read …` the same way it does for a release. Manual recipes carry a
-  `manual` tag beside `verified` instead of an `installed;` sentence in the reason
-  line; a changed page reads `watched page changed - grab the new build` (#30).
-- **The Card view stops explaining itself above the list.** The paragraph under the
-  tabs (what the Card view is, where installable packages live, where stars come from)
-  was the same one the Catalogue dropped in 0.4.4; every label it glossed says what it
-  means where it is. The legend element, its CSS and `setLegend` are gone.
-
 ### Added
 
 - **Twelve hdslave CLAP plug-ins verified.** Anvil, Cortex Filter, Foundry, Machine, MoonBass,
@@ -99,6 +59,46 @@ and list fixes.
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;
   the workflow badge carries pass/fail without a number to bump on every test change.
+
+### Changed
+
+- **Catalogue sorts now order the whole list, and where a thing runs is its own sort.**
+  `most starred`, `newest release`, `needs attention` and `name` apply globally again;
+  the host groups were forcing card rows above a starred row in another group.
+  `by where it runs` in the sort list keeps the old grouping (card, computer,
+  browser, docs) with stars inside each, and the host headings stay clickable there.
+- **The `runs in the stock app` filter is gone.** After the VST2 recipes stopped
+  carrying `hosts: [stock]` (so Catalogue files them under `installs to the card`),
+  the filter matched no verified recipe; its only hits were stock-host drafts, and
+  stock-app mods like ArpeggiGator never carried the host tag. Compatibility with
+  stock is now stated in each recipe's usage, notes and tested entries.
+- **Sorting the Card view by type keeps removed items in their own block.** `by type`
+  skipped the `On this card` / `Taken off this card` buckets, so GRIDZILLA and SampleBoot
+  sat among the installed OS and menu rows. The buckets are always drawn now, with the
+  type headings nested inside them.
+- **The header keeps each zone's alignment when it wraps, and stops wrapping card
+  names.** Below 1180px each zone gets its own row: brand left, Card/Catalogue and the
+  search box centred, firmware and boot menu against the right edge (#68). Above it the
+  left zone takes whatever room the switch, search box and firmware facts leave
+  (`minmax(0,1fr) auto auto`), instead of splitting the width in half with the right
+  zone, so a long card or volume name stays on one line.
+- **Firmware pills and row warnings name the line (`1.4.x`), not the point build.** The selector,
+  the "targets" note and the `needs` pill already spoke in lines, but "not for 1.4.0.8" and
+  "this card is 1.4.0.8" still printed the recorded build. Those labels now use the line, matching
+  the selector; the card's own recorded build stays on the Akai stock line and in hardware reports,
+  where the point build is the fact being reported.
+- **A card row says when a watched page was last read.** A watched shop page is a
+  cached reading: the row printed `page last changed 0.15.2` (the same value the
+  version column already shows) and said nothing about how stale the reading was.
+  `watch_read_at` now rides in the Card row, the Catalogue payload and `/api/state`,
+  and the page prints `page read …` inline on the row (no hover to find); `check`
+  adds `· page read …` the same way it does for a release. Manual recipes carry a
+  `manual` tag beside `verified` instead of an `installed;` sentence in the reason
+  line; a changed page reads `watched page changed - grab the new build` (#30).
+- **The Card view stops explaining itself above the list.** The paragraph under the
+  tabs (what the Card view is, where installable packages live, where stars come from)
+  was the same one the Catalogue dropped in 0.4.4; every label it glossed says what it
+  means where it is. The legend element, its CSS and `setLegend` are gone.
 
 ### Fixed
 
