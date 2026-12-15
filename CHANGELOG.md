@@ -47,6 +47,9 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   with Custom Plug-In Support, so the claims are `1.4.0.8`; `mpc-guitar` pins `v1.8.1` because its
   newest release has no assets. `mpc-plugins` pins the aarch64 zip, skipping the armv7, SDK and
   macOS builds in the same release, and installs only the zip's portable plug-in folder.
+  These recipes carry no `hosts: [stock]`: they install to the card's `VST2 Plugins/` and
+  run under whichever host reads it, so the Catalogue files them under `installs to the
+  card` (a stock-app host tag kept them out of that filter).
 - **Three more plug-ins verified.** `triphase-chorus` is a stock VST2 insert under `VST2 Plugins/`
   for firmware 1.4.0.8, picking the `-mpc-sdk` zip rather than the macOS or Windows builds.
   `verbal-sample` installs its Verbal Instrument and Verbal Sample folders into `Melodee/Plugins/`,

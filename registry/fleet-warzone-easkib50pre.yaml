@@ -18,8 +18,6 @@ source:
 requires:
   firmware:
   - 1.4.0.8
-hosts:
-- stock
 usage: 'Knob FX: SHIFT and KNOB FX opens FX Select; choose EaSkiB50Pre.'
 notes: One of twelve separate plugin zips published in one release by top-10-boards-mpc; one recipe installs
   one asset. The README says the effects run on the MPC Sample as Knob FX on firmware 1.4.0+ with Custom

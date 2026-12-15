@@ -20,8 +20,6 @@ catalog_id: disco-pole
 requires:
   firmware:
   - 1.4.0.8
-hosts:
-- stock
 usage: 'MIDI Config: enable Dev Enhancements (Beta) and Custom Plug-In Support. SHIFT and KNOB FX opens
   FX Select; choose Disco Pole.'
 notes: 'Copy-in shape: the archive''s `Clark F - VST - Disco Pole/` folder goes under `VST2 Plugins/`;

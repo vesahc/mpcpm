@@ -21,8 +21,6 @@ catalog_id: pitch-snap
 requires:
   firmware:
   - 1.4.0.8
-hosts:
-- stock
 usage: 'Knob FX: 1 Scale, 2 Key, 3 Formant; SHIFT gives Thresh, Speed and Input.'
 notes: The README does not state a firmware number; it documents MPC Sample Knob FX and the `VST2 Plugins`
   folder, which is the 1.4 Custom Plug-In Support path, so the claim is 1.4.0.8. INSTALL.txt's folder
