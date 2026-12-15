@@ -25,6 +25,10 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   adds `· page read …` the same way it does for a release. Manual recipes carry a
   `manual` tag beside `verified` instead of an `installed;` sentence in the reason
   line; a changed page reads `watched page changed - grab the new build` (#30).
+- **The Card view stops explaining itself above the list.** The paragraph under the
+  tabs (what the Card view is, where installable packages live, where stars come from)
+  was the same one the Catalogue dropped in 0.4.4; every label it glossed says what it
+  means where it is. The legend element, its CSS and `setLegend` are gone.
 
 ### Fixed
 
