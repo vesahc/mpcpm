@@ -6,14 +6,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
-- **MP DOOM verified.** `mp-doom` is a DOOM port that boots from the card's `autorun/`
-  folder and quits back to the stock app on a short power press. The asset pattern pins
-  `mp-doom-*-starter.zip` (the release also ships a Windows/Mac full-setup zip and a
-  source zip) and `sha256_asset` pins `SHA256SUMS.txt`, whose hash matches the starter
-  zip. The README states it was tested on 1.3.0.12, so that is the only line claimed.
-  A hazard says the starter carries the shareware episode only, and the hosted
-  MP Selector block keeps the catalogue's copy-in shape without a 1.4 boot claim.
-
 ### Changed
 
 - **The first `/api/state` of a run no longer waits on the release sweep.** `_prefetch`
