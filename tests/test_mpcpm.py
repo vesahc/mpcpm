@@ -1593,19 +1593,25 @@ def test_watched_manual_item_tracks_its_page(tmp_path, card, monkeypatch):
     gh = FakeGitHub({})
     fresh = resolve.evaluate(recipe, card, gh)
     assert fresh.state == resolve.REVIEW
-    assert "page last changed 0.15.2" in fresh.reason
+    assert "manual download" in fresh.reason
+    assert "page last changed" not in fresh.reason
+    # The reading also carries when it was read, so the page can say its age.
+    assert fresh.watch_read_at and abs(time.time() - fresh.watch_read_at) < 10
 
     state = card.state()
     state["installed"]["ember"] = {"version": "0.15.2", "sha256": "x", "files": [],
                                    "installed_at": 0, "source_url": "", "watch": "0.15.2"}
     card.save_state(state)
-    assert resolve.evaluate(recipe, card, gh).state == resolve.CURRENT
+    current = resolve.evaluate(recipe, card, gh)
+    assert current.state == resolve.CURRENT
+    assert current.reason == ""
 
     page.write_text("Ember build 0.16.0 available")
     (tmp_path / "cache" / "watch.json").unlink()
     moved = resolve.evaluate(recipe, card, gh)
     assert moved.state == resolve.UPDATE
-    assert "page last changed 0.16.0" in moved.reason
+    assert "grab the new build" in moved.reason
+    assert "page last changed" not in moved.reason
 
 
 def test_a_dead_watched_page_is_not_retried_on_every_refresh(tmp_path, monkeypatch):
@@ -1642,6 +1648,7 @@ def test_a_watch_failure_expires_and_recovers(tmp_path, monkeypatch):
     monkeypatch.setattr(source.httpx, "get", down)
     with pytest.raises(source.SourceError):
         source.watch_token("https://shop.example/build")
+    assert source.watch_read("https://shop.example/build") is None
 
     class Ok:
         status_code = 200
@@ -1651,6 +1658,46 @@ def test_a_watch_failure_expires_and_recovers(tmp_path, monkeypatch):
     token, display = source.watch_token("https://shop.example/build",
                                         pattern="build ([0-9.]+)")
     assert (token, display) == ("0.16.0", "0.16.0")
+    when = source.watch_read("https://shop.example/build")
+    assert when and abs(time.time() - when) < 10
+
+
+def test_state_carries_the_age_of_a_watched_page_reading(tmp_path, card, monkeypatch):
+    """The page can only say how stale a watched reading is if state() sends it."""
+    from pathlib import Path
+
+    from mpcpm import server as web
+    from mpcpm import source
+    from mpcpm import stock as stock_module
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    reg_dir = tmp_path / "registry"
+    reg_dir.mkdir()
+    page = tmp_path / "shop.html"
+    page.write_text("Ember build 0.16.0 available")
+    (reg_dir / "ember.yaml").write_text(
+        "id: ember\nname: EMBER\nkind: mod\nstatus: verified\n"
+        "source: {type: manual}\n"
+        f"watch: {{url: '{page}', pattern: 'build ([0-9.]+)'}}\n"
+        "requires: {firmware: ['1.4.0.8']}\n"
+        "install:\n"
+        "  - {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}\n"
+    )
+    app = web.App(Registry.load(reg_dir), card, github=FakeGitHub({}))
+    st = app.state()
+    rows = {r["id"]: r for r in st["rows"]}
+    assert "ember" in rows
+    assert rows["ember"]["manual"] is True
+    assert rows["ember"]["watch_read_at"]
+    assert abs(time.time() - rows["ember"]["watch_read_at"]) < 15
+    # The Catalogue row for a watched manual project is where the age mostly shows
+    # (drafts have no Card row), so it carries the same reading and no value line.
+    cat = {r["id"]: r for r in st["catalogue"]}
+    assert "watch_note" not in cat["ember"]
+    assert cat["ember"]["manual"] is True
+    assert cat["ember"]["watch_read_at"]
+    assert abs(time.time() - cat["ember"]["watch_read_at"]) < 15
 
 
 def test_open_launches_only_files_this_tool_staged(tmp_path, card, monkeypatch):

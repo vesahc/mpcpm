@@ -115,6 +115,8 @@ def render(rows: list[resolve.Row], card: Card, registry: Registry) -> None:
         # request that filled it, so past a day say when it was read.
         if row.cached_at and time.time() - row.cached_at > 24 * 3600:
             note += c(f"  · release read {_age(time.time() - row.cached_at)}", DIM)
+        if row.watch_read_at and time.time() - row.watch_read_at > 24 * 3600:
+            note += c(f"  · page read {_age(time.time() - row.watch_read_at)}", DIM)
         reason = row.reason if len(row.reason) <= 96 else row.reason[:93].rstrip() + "…"
         print(f"  {name}{paid}  {c(label.ljust(8), code)} {ver} {c(reason, DIM)}{note}")
     print()

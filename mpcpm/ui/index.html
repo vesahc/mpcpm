@@ -918,6 +918,11 @@ function renderCatalogue(searching = false) {
         : "no install steps yet: listed for reference";
       name.append(status);
     }
+    if (r.manual) {
+      const m = el("span", "tag manual", "manual");
+      m.title = "no fetched release: the archive comes from the maker's page, which mpcpm watches";
+      name.append(m);
+    }
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
 
     if (r.paid) name.append(el("span", "tag paid", "paid"));
@@ -976,9 +981,15 @@ function renderCatalogue(searching = false) {
     // come from the same place: a stock-app patch says so instead of "on the SD card".
     left.append(name, el("div", "meta where", WHERE_GROUP[whereOf(r)] || "elsewhere"),
                 el("div", "meta", r.summary || ""),
-                workingLine(r) || "",
-                why ? el("div", "meta why", why) : "",
-                reported || "");
+                workingLine(r) || "");
+    if (r.watch_read_at) {
+      // A watched page is a cached reading: name its age inline, because a tooltip
+      // nobody finds is not a stale-value warning.
+      const age = Math.max(0, Date.now() / 1000 - r.watch_read_at);
+      left.append(el("div", "meta", `page read ${ago(age)}`));
+    }
+    if (why) left.append(el("div", "meta why", why));
+    if (reported) left.append(reported);
 
     // The right line, in the Card row's words and order: the version, the state pill,
     // then the date (which the Card row has no place for), with the action in its own
@@ -1836,6 +1847,11 @@ function render() {
     // name and its link, ahead of the badges that describe the install.
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     if (r.verified) name.append(el("span", "tag verified", "verified"));
+    if (r.manual) {
+      const m = el("span", "tag manual", "manual");
+      m.title = "installed from a local archive, not a fetched release; mpcpm tracks it through the page it watches";
+      name.append(m);
+    }
     if (r.paid) name.append(el("span", "tag paid", "paid"));
     // Installed, but the author published no checksum for the bytes we kept.
     if (r.installed && r.checksum === "none") {
@@ -1858,8 +1874,16 @@ function render() {
     // summary by replacing that call is how the whole Card view lost its names.
     left.append(name);
     if (r.summary) left.append(el("div", "meta", r.summary));
-    left.append(el("div", "meta", r.reason || ""));
-    if (r.notes) left.lastChild.title = r.notes;
+    if (r.reason || r.notes) {
+      const line = el("div", "meta", r.reason || "");
+      if (r.notes) line.title = r.notes;
+      left.append(line);
+    }
+    if (r.watch_read_at) {
+      // A watched page is a cached reading: print its age inline, not on hover.
+      const age = Math.max(0, Date.now() / 1000 - r.watch_read_at);
+      left.append(el("div", "meta", `page read ${ago(age)}`));
+    }
     if (softBlocked && !r.installed) {
       // The warning belongs to the listing: it is this build's problem, not the
       // card's, and it survives whatever else the page is doing. Which firmware it

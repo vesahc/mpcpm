@@ -29,8 +29,8 @@ from .card import (STATE_DIR, Card, CardError, find_mounted_cards, forget_card,
 from .cli import _host_asset, install_row, report_block
 from .registry import Registry, RegistryError, is_series, series_of
 from .resolve import HOST_ALIASES as _HOST_ALIASES
-from .source import (TOKEN_FILE, GitHub, SourceError, compare_versions, download, version_key,
-                     watch_token)
+from .source import (TOKEN_FILE, GitHub, SourceError, cached_watch, compare_versions,
+                     download, version_key, watch_read, watch_token)
 
 UI_PATH = Path(__file__).parent / "ui" / "index.html"
 
@@ -420,6 +420,8 @@ class App:
                 # Unix time the release was last read from the network, so the page
                 # can say "read 40 minutes ago" instead of implying it is live.
                 "release_read_at": r.cached_at,
+                # Same for a watched shop page: its token is also a cached reading.
+                "watch_read_at": r.watch_read_at,
                 "parked": r.recipe.id in self.card.parked,
                 # Is this thing on this card at all? The Card view answers that
                 # question and nothing else; what could be installed here is the
@@ -453,6 +455,7 @@ class App:
                 "paid": r.recipe.paid,
                 "clash": r.clash,
                 "verified": r.recipe.verified,
+                "manual": not r.recipe.repo,
                 "watch": bool(r.recipe.watch_url),
                 "stock": "stock" in {h.lower() for h in r.recipe.hosts},
                 "hosts": r.recipe.hosts,
@@ -593,11 +596,18 @@ class App:
                 continue
             target = "card" if "device" in recipe.runs_on else next(
                 (t for t in recipe.runs_on if t in ("desktop", "browser", "docs")), "other")
+            # A watched shop page has no release to read: its row carries when the
+            # page was last read, so a cached reading is not painted as fresh. Cache
+            # only: the prefetch already asked, and a catalogue row never waits.
+            watch_read_at = None
+            if recipe.watch_url and not recipe.repo and cached_watch(recipe.watch_url):
+                watch_read_at = watch_read(recipe.watch_url)
             out.append({
                 "id": recipe.id,
                 "name": recipe.name,
                 "kind": recipe.kind,
                 "verified": recipe.verified,
+                "manual": not recipe.repo,
                 "paid": recipe.paid,
                 "stock": "stock" in {h.lower() for h in recipe.hosts},
                 "hosts": recipe.hosts,
@@ -618,6 +628,7 @@ class App:
                 "released": (releases.get(recipe.repo) or {}).get("published"),
                 "summary": (recipe.summary or "")[:140],
                 "watch": bool(recipe.watch_url),
+                "watch_read_at": watch_read_at,
                 "layout": recipe.layout or inventory.get(recipe.id, ""),
                 "tested": recipe.tested,
                 "parked": recipe.id in self.card.parked,

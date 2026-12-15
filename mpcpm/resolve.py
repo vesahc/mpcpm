@@ -8,7 +8,8 @@ import time
 
 from .card import Card
 from .registry import Recipe, Registry
-from .source import Release, SourceError, cached_watch, compare_versions, watch_token
+from .source import (Release, SourceError, cached_watch, compare_versions,
+                     watch_read, watch_token)
 
 CURRENT = "current"
 UPDATE = "update"
@@ -54,6 +55,9 @@ class Row:
     # When the release this row names was read from the network. The page says how
     # old that reading is rather than painting a cached value as current.
     cached_at: float | None = None
+    # When a watched shop page was last read from the network. Same reason: the row
+    # names what the page said, so it also has to say how old that reading is.
+    watch_read_at: float | None = None
     # The firmware gate refused this build. For a launcher that is critical (no
     # boot menu); for anything else it is a warning: the build will not start and
     # the menu falls back to stock, which is a nuisance, not a broken card.
@@ -94,7 +98,7 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
     if not recipe.watch_url:
         if installed_version:
             return Row(recipe, State.CURRENT, installed_version, None,
-                       "installed from a local file; no page to watch")
+                       "no page to watch")
         tail = f" - {recipe.known_version}" if recipe.known_version else ""
         return Row(recipe, State.REVIEW, installed_version, None,
                    f"manual download{tail}; install with {add_hint}")
@@ -103,7 +107,7 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
     if cached_only and cached is None:
         # Nothing read yet, and the page is not the place to find out: say so and
         # let the background refresh fill it in.
-        label = "installed; watched page not read yet" if installed_version else \
+        label = "watched page not read yet" if installed_version else \
                 f"manual download - page not read yet; install with {add_hint}"
         return Row(recipe, State.UNKNOWN if not installed_version else State.CURRENT,
                    installed_version, None, label)
@@ -115,22 +119,22 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
         return Row(recipe, State.ERROR, installed_version, None, str(exc))
 
     seen = (installed or {}).get("watch")
-    # Without a pattern the token is a content hash: useful to compare, not to read.
-    opaque = bool(token) and token == display and len(token) == 12
-    label = "watched page" if opaque else f"page last changed {display}"
+    read_at = watch_read(recipe.watch_url)
     if not installed_version:
         row = Row(recipe, State.REVIEW, None, None,
-                  f"manual download - {label}; install with {add_hint}")
+                  f"manual download; install with {add_hint}")
         row.detail = token
+        row.watch_read_at = read_at
         return row
     if seen and token != seen:
         row = Row(recipe, State.UPDATE, installed_version, None,
-                  f"{label} - grab the new build")
+                  "watched page changed - grab the new build")
         row.detail = token
+        row.watch_read_at = read_at
         return row
-    row = Row(recipe, State.CURRENT, installed_version, None,
-              f"installed; {label}")
+    row = Row(recipe, State.CURRENT, installed_version, None, "")
     row.detail = token
+    row.watch_read_at = read_at
     return row
 
 
