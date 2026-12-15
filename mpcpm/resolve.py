@@ -7,7 +7,7 @@ from enum import Enum
 import time
 
 from .card import Card
-from .registry import Recipe, Registry
+from .registry import Recipe, Registry, series_of, version_key
 from .source import (Release, SourceError, cached_watch, compare_versions,
                      watch_read, watch_token)
 
@@ -77,6 +77,12 @@ class Row:
     release_tag: str | None = None
     # What that build is called by the recipe ("1.3 build"), when it says.
     variant: str | None = None
+    # Where the pin leaves this row: a pinned line is compared against its own
+    # tag, so a newer upstream release is invisible until the recipe moves the
+    # pin. Naming the tag and the version upstream has reached is the honest
+    # difference between "pinned" and "up to date".
+    pin: str | None = None
+    pin_behind: str | None = None
 
     @property
     def actionable(self) -> bool:
@@ -265,6 +271,25 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     row.latest = latest
     row.released = release.published
     row.cached_at = release.cached_at
+    if row.release_tag:
+        row.pin = row.release_tag
+        # The newest release is the one the other line follows; when a pinned
+        # line trails it, say so. Read from cache when asked to stay offline.
+        newest = None
+        try:
+            if cached_only:
+                cached = getattr(github, "cached_release", None)
+                newest = cached(recipe.repo) if callable(cached) else None
+            else:
+                newest = github.latest_release(recipe.repo)
+        except SourceError:
+            newest = None
+        if newest is not None:
+            try:
+                if compare_versions(newest.version, latest) > 0:
+                    row.pin_behind = newest.version
+            except Exception:       # noqa: BLE001 - an unorderable tag is not a claim
+                pass
     if cached_only:
         stats_of = getattr(github, "cached_stats", None) or getattr(
             github, "repo_stats", lambda r: {})
@@ -360,6 +385,34 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     row.state = State.HELD
     row.reason = f"installed {installed_version} is newer than published {latest}"
     return row
+
+
+def pin_summary(recipe: Recipe, behind: str | None = None) -> str | None:
+    """Which firmware lines this recipe pins, and whether the pin trails upstream.
+
+    "1.4.x follows latest, 1.3.x pinned to v1.6D" is the recipe's whole pin
+    shape, stated once, so a pinned line does not read as merely "up to date".
+    `behind` names the newest release upstream when it is newer than the pin.
+    """
+    if not recipe.pinned_tags:
+        return None
+    parts: list[str] = []
+    seen: set[str] = set()
+    for variant in recipe.variants:
+        lines = sorted({series_of(req.version) for req in variant.firmware},
+                       key=version_key, reverse=True)
+        for line in lines:
+            if line in seen:
+                continue
+            seen.add(line)
+            if variant.release:
+                text = f"{line} pinned to {variant.release}"
+                if behind:
+                    text += f" (upstream is at {behind})"
+            else:
+                text = f"{line} follows latest"
+            parts.append(text)
+    return ", ".join(parts) or None
 
 
 def evaluate_all(registry: Registry, card: Card, github,

@@ -3221,3 +3221,55 @@ def test_a_variant_without_firmware_is_refused(tmp_path):
     bad = """- asset: ^x\\.zip$"""
     with pytest.raises(RegistryError):
         write_variant_recipe(tmp_path, variants=bad)
+
+
+def test_a_pinned_line_says_it_is_pinned_and_names_the_release_it_trails(tmp_path, card):
+    """A pin is not "up to date": the row names the tag and what upstream has reached."""
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    releases = {"v1.6D": _release("1.6D", "OS-1.6D.zip"),
+                "v2.1A": _release("2.1A", "OS-2.1A.zip")}
+    github = VariantGitHub("i/m", releases, "v2.1A")
+
+    assert resolve.pin_summary(recipe) == "1.4.x follows latest, 1.3.x pinned to v1.6D"
+    assert resolve.pin_summary(recipe, "2.1A") == (
+        "1.4.x follows latest, 1.3.x pinned to v1.6D (upstream is at 2.1A)")
+
+    card.record_firmware("1.3.0.12")
+    row = resolve.evaluate(recipe, card, github)
+    assert row.pin == "v1.6D"
+    # 2.1A is newer than the pinned 1.6D, so the pinned line trails upstream.
+    assert row.pin_behind == "2.1A"
+
+    # The 1.4 line follows latest: it is not pinned and trails nothing.
+    card.record_firmware("1.4.0.8")
+    row = resolve.evaluate(recipe, card, github)
+    assert row.pin is None and row.pin_behind is None
+
+
+def test_a_pinned_line_reads_its_behind_warning_from_the_cache_too(tmp_path, card):
+    """The page is cache-only; the warning has to come from cached releases."""
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    releases = {"v1.6D": _release("1.6D", "OS-1.6D.zip"),
+                "v2.1A": _release("2.1A", "OS-2.1A.zip")}
+    github = VariantGitHub("i/m", releases, "v2.1A")
+    card.record_firmware("1.3.0.12")
+    row = resolve.evaluate(recipe, card, github, cached_only=True)
+    assert row.pin == "v1.6D" and row.pin_behind == "2.1A"
+
+
+def test_the_page_state_carries_the_pin_for_rows_and_catalogue(tmp_path, card, monkeypatch):
+    from mpcpm import server, stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    releases = {"v1.6D": _release("1.6D", "OS-1.6D.zip"),
+                "v2.1A": _release("2.1A", "OS-2.1A.zip")}
+    github = VariantGitHub("i/m", releases, "v2.1A")
+    card.record_firmware("1.3.0.12")
+    app = server.App(Registry.load(tmp_path), card, github=github)
+    state = app.state()
+    row = next(r for r in state["rows"] if r["id"] == "thing")
+    assert row["pin"] == "1.4.x follows latest, 1.3.x pinned to v1.6D (upstream is at 2.1A)"
+    assert row["pin_behind"] == "2.1A"
+    entry = next(r for r in state["catalogue"] if r["id"] == "thing")
+    assert entry["pin"] == row["pin"] and entry["pin_behind"] == "2.1A"
