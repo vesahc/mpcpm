@@ -6,6 +6,15 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+- **Catalogue sorts now order the whole list, and where a thing runs is its own sort.**
+  `most starred`, `newest release`, `needs attention` and `name` apply globally again;
+  the host groups were forcing card rows above wider a starred row in another group.
+  `by where it runs` in the sort list keeps the old grouping (card, computer, stock app,
+  browser, docs) with stars inside each, and the host headings stay clickable there.
+- **Sorting the Card view by type keeps removed items in their own block.** `by type`
+  skipped the `On this card` / `Taken off this card` buckets, so GRIDZILLA and SampleBoot
+  sat among the installed OS and menu rows. The buckets are always drawn now, with the
+  type headings nested inside them.
 - **The header keeps each zone's alignment when it wraps, and stops wrapping card
   names.** Below 1180px each zone gets its own row: brand left, Card/Catalogue and the
   search box centred, firmware and boot menu against the right edge (#68). Above it the
