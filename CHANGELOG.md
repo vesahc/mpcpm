@@ -9,7 +9,7 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 - **Catalogue sorts now order the whole list, and where a thing runs is its own sort.**
   `most starred`, `newest release`, `needs attention` and `name` apply globally again;
   the host groups were forcing card rows above wider a starred row in another group.
-  `by where it runs` in the sort list keeps the old grouping (card, computer, stock app,
+  `by where it runs` in the sort list keeps the old grouping (card, computer,
   browser, docs) with stars inside each, and the host headings stay clickable there.
 - **The `runs in the stock app` filter is gone.** After the VST2 recipes stopped
   carrying `hosts: [stock]` (so Catalogue files them under `installs to the card`),
