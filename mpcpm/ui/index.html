@@ -282,6 +282,9 @@
   .safety { margin:10px 0 0; padding:7px 10px; font-size:11.5px; color:var(--warn);
             border-left:2px solid var(--warn); border-radius:0 6px 6px 0;
             background:color-mix(in srgb, var(--warn) 7%, transparent); }
+  .jobline { margin:10px 0 0; padding:7px 10px; font-size:12px; color:var(--accent);
+             border-left:2px solid var(--accent); border-radius:0 6px 6px 0;
+             background:color-mix(in srgb, var(--accent) 8%, transparent); }
 </style>
 </head>
 <body>
@@ -371,6 +374,7 @@
   <p class="safety" id="safety">⚠ Back up your card before any operation in this app.
     Verified means the install steps were checked, not that the package is safe:
     third-party packages install at your own risk.</p>
+  <p class="jobline" id="jobline" hidden></p>
 
   <div class="bar" id="bar">
     <div class="actions">
@@ -479,10 +483,14 @@ const lastError = {};
 const carrying = new Set();
 const carryError = {};
 // What the last job did to this row. The bottom log is a transcript, and a row that
-// goes back to looking idle after an install reads as "nothing happened".
+// goes back to looking idle after an install reads as "nothing happened". The receipt
+// stays for a minute, then clears itself.
 const lastDone = {};
+const lastDoneTimers = {};
+const DONE_LINGER_MS = 60000;
 const picked = new Set();   // provisioning mode: what is ticked
 const catPicked = new Set();  // Catalogue batch install: ticked ids
+let syncPending = null;     // a batch ask that the server has not answered yet
 let shownRows = [];         // what is actually on screen, after filters and the limit
 // How many times a cold page has asked again, so a host that never answers does
 // not turn into a poll loop.
@@ -884,7 +892,12 @@ function renderCatalogue(searching = false) {
       const tick = el("input", "pick");
       tick.type = "checkbox";
       tick.checked = catPicked.has(r.id);
-      tick.title = "Tick to include this install in a batch";
+      const locked = busy || !!syncPending
+        || !!(state.sync_job && state.sync_job.running);
+      tick.disabled = locked;
+      tick.title = locked
+        ? "Installing - the selection is locked until this batch finishes"
+        : "Tick to include this install in a batch";
       tick.onchange = () => {
         if (tick.checked) catPicked.add(r.id);
         else catPicked.delete(r.id);
@@ -1002,6 +1015,11 @@ function renderCatalogue(searching = false) {
       left.append(el("div", "meta warnline", "⚠ " + r.clash_reason));
     }
     if (reported) left.append(reported);
+    if (lastError[r.id]) {
+      left.append(el("div", "meta why", "✗ " + lastError[r.id]));
+    } else if (lastDone[r.id]) {
+      left.append(el("div", "meta done", "✓ " + lastDone[r.id]));
+    }
 
     // The right line, in the Card row's words and order: the version, the state pill,
     // then the date (which the Card row has no place for), with the action in its own
@@ -1136,10 +1154,14 @@ function renderCatalogue(searching = false) {
   }
   const instBtn = document.getElementById("installall");
   const job = state.sync_job || {};
+  const active = job.running || !!syncPending;
   const canPick = rows.some(catSelectable);
-  instBtn.hidden = !(canPick || catPicked.size > 0);
-  if (job.running) {
-    instBtn.textContent = `Installing ${Math.min(job.done + 1, job.total)}/${job.total}…`;
+  instBtn.hidden = !(canPick || catPicked.size > 0 || active);
+  if (active) {
+    const total = job.running ? (job.total || 0) : (syncPending.total || 0);
+    const done = job.running ? Math.min((job.done || 0) + 1, total || 1) : 1;
+    const dryRun = job.running ? job.dry_run : (syncPending ? syncPending.dryRun : false);
+    instBtn.textContent = `${dryRun ? "Checking" : "Installing"} ${done}/${total || "?"}…`;
     instBtn.title = job.current ? "Working on " + job.current : "";
     instBtn.disabled = true;
   } else {
@@ -1148,7 +1170,6 @@ function renderCatalogue(searching = false) {
     instBtn.disabled = busy || catPicked.size === 0;
     instBtn.onclick = () => {
       const ids = [...catPicked];
-      catPicked.clear();
       sync(ids, false);
     };
   }
@@ -1666,9 +1687,33 @@ async function parkOne(id, name) {
   await refresh();
 }
 
+function renderJobLine() {
+  const jl = document.getElementById("jobline");
+  const j = (state && state.sync_job) || {};
+  const running = j.running || !!syncPending;
+  if (!running) {
+    jl.hidden = true;
+    jl.textContent = "";
+    return;
+  }
+  const total = j.running ? (j.total || 0) : (syncPending.total || 0);
+  const done = j.running ? Math.min((j.done || 0) + 1, total || 1) : 1;
+  const currentId = j.running ? j.current : "";
+  const cur = currentId
+    ? (((state.rows || []).find(r => r.id === currentId) || {}).name || currentId)
+    : "";
+  const dryRun = j.running ? j.dry_run : (syncPending ? syncPending.dryRun : false);
+  const verb = dryRun ? "Checking" : "Installing";
+  jl.textContent = `${verb} ${total} package${total === 1 ? "" : "s"}` +
+    (total ? ` - ${done}/${total}` : "") + (cur ? ` ${cur}` : "") +
+    "… this can take a few minutes. Ticks stay until each package finishes.";
+  jl.hidden = false;
+}
+
 function render() {
   if (!state || !state.card) return;   // first paint can beat /api/state
   const s = state;
+  renderJobLine();
   // Card-only actions; the catalogue view hides them (it has per-row actions).
   for (const id of ["update", "installall", "dry"]) {
     document.getElementById(id).hidden = false;
@@ -2236,7 +2281,9 @@ document.getElementById("tokensave").onclick = async () => {
 
 async function sync(ids, dryRun) {
   if (busy) return;
-  busy = true; render();
+  busy = true;
+  syncPending = { total: ids.length, dryRun: !!dryRun };
+  render();
   const names = new Map(((state && state.rows) || []).map(r => [r.id, r.name]));
   log(`${dryRun ? "checking" : "installing"} ${ids.length} package` +
       `${ids.length === 1 ? "" : "s"}…`);
@@ -2272,6 +2319,12 @@ async function sync(ids, dryRun) {
                 (r.retired ? ` · old folder to the trash` : "");
           }
           if (r.ok) {
+            clearTimeout(lastDoneTimers[r.id]);
+            lastDoneTimers[r.id] = setTimeout(() => {
+              delete lastDone[r.id];
+              delete lastDoneTimers[r.id];
+              if (state) render();
+            }, DONE_LINGER_MS);
             log(`${dryRun ? "would install" : "installed"} ${r.name || r.id} ` +
                 `${r.version || ""} - ${r.files || 0} files` +
                 (r.device_action ? `\n   on the MPC: ${r.device_action}` : ""));
@@ -2286,6 +2339,7 @@ async function sync(ids, dryRun) {
   } catch (e) {
     log("✗ " + e, true);
   } finally {
+    syncPending = null;
     busy = false;
     await refresh();
   }
