@@ -5,6 +5,15 @@ pre-1.0: everything ships in the current minor line until a stock firmware lands
 which is when the claims, the gate and the recipes move at once. So 0.4.x carries the
 work, and a firmware is the reason for 0.5.0 rather than a feature being the reason.
 
+## [Unreleased]
+
+### Fixed
+
+- **A removed row with nothing left in the trash stops offering a restore.** Emptying the
+  trash drops the copy and clears the tombstone's trash pointer, but the row still read
+  "install again to restore" (#70). It now says the copy in the trash is gone; Reinstall
+  stays where the recipe allows it.
+
 ## [0.4.4] - 2026-12-15
 
 Per-firmware variants, a token mpcpm remembers, and a card that reports the firmware

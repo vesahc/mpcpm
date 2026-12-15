@@ -309,8 +309,13 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     if installed_version is None and tomb:
         when = time.strftime("%Y-%m-%d", time.localtime(tomb.get("removed_at") or 0))
         row.state = State.REMOVED
-        row.reason = (f"removed {when} (was {tomb.get('version') or 'unknown'}) - "
-                      f"install again to restore")
+        was = tomb.get("version") or "unknown"
+        # Emptying the trash clears the pointer and drops the copy, so a tombstone
+        # with no `trash` has nothing to restore from. Say what happened instead of
+        # promising a restore that answers "nothing there" (#70).
+        tail = (" - install again to restore" if tomb.get("trash")
+                else " - the copy in the trash is gone")
+        row.reason = f"removed {when} (was {was}){tail}"
         return row
 
     # Something installed under a launcher that has since gone is still on the
