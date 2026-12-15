@@ -6,33 +6,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
-- **Per-variant install steps.** `variants[].install` replaces the recipe's `install:`
-  for that firmware line, for packages whose archive shape changes between lines.
-  HS Boot is the case: its 1.3 zip is one `autorun/` tree, its 1.4 zip puts
-  `autorun.sh`, `boot/` and `os/` at the archive root. `steps_for(launcher, firmware)`
-  and `claims_for(launcher, firmware)` take the firmware now, plan/apply/remove, the
-  resolver, recognition and the page pass the card's build, and hosted bases remap
-  the variant's steps. `install_destinations` covers every variant's destinations.
-  Without a matching variant (or a firmware) the recipe's own steps apply, so recipes
-  without `variants:` are unchanged.
-- **HS Boot verified.** `hs-boot` installs the HS Boot boot menu (preview 6) for both
-  firmware lines: the 1.3 zip is one `autorun/` tree, the 1.4 zip puts `autorun.sh`,
-  `autorun.json`, `autorun.check`, `boot/` and `os/` at the card root, each through its
-  variant's `install:`. The latest tag preview.7 carries only `SHA256SUMS.txt`, so both
-  lines pin `v0.1.0-preview.6`, and the asset patterns pin the plain builds rather than
-  the Records, SD Card, Carousel or official editions. `sha256_asset` pins
-  `SHA256SUMS.txt`, whose hashes match both zips. Firmware claims follow the project's
-  table (1.3.0.12, 1.4.0.7, 1.4.0.8); the README records a 1.4.0.8 hardware run and
-  says the 1.3 builds are developer previews, carried as a hazard. `card.detect_launcher`
-  recognises HS Boot from `boot/hsboot` plus `autorun.json` (1.4) or the same pair under
-  `autorun/` (1.3).
-- **With no boot menu on the card, the menus are listed on the Card page.** A
-  "Boot menu · pick one" group leads the list with HS Boot, MP Selector and
-  SampleBoot (whichever the registry knows), each with its own Install action; a
-  1.4-only menu on a 1.3 card shows its refusal. When a package owns the boot slot
-  the menu rows are blocked and the top banner names the package to remove; once a
-  menu is installed the group disappears and the list goes back to card contents.
-
 ### Fixed
 
 - **A card with packages but no boot menu names what blocks the menu.** The banner
@@ -42,9 +15,11 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   that owns the slot (whatever the launcher rows say) and points at the menu rows
   below. When nothing blocks the menu, it says to install one of the menus listed
   below.
+
 - **A found row no longer repeats its version.** The right column already shows
   `1.0b5 · found`, so the "on the card (1.0b5)" lead is dropped; a tail such as
   "catalogue only, no install steps yet" stays.
+
 - **The card path in the header truncates instead of wrapping.** The card name and
   path stay on one line, with the path ellipsised and its full value on hover, so
   the identity row no longer wraps onto a second line beside the spare room.
