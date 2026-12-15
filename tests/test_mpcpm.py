@@ -513,6 +513,27 @@ def test_deleting_a_removal_keeps_the_record_that_it_was_removed(tmp_path, card)
     assert row.state == resolve.REMOVED
 
 
+def test_catalogue_marks_and_explains_a_boot_slot_clash(tmp_path, card):
+    from mpcpm import server
+
+    steps = ["  - {mode: file, from: '*/autorun.sh', to: 'autorun.sh', claims: ['autorun.sh']}"]
+    write_recipe(tmp_path, id="mpselector", name="MP Selector", kind="launcher",
+                 repo="c/d", steps=steps)
+    write_recipe(tmp_path, id="gridzilla", name="GRIDZILLA", kind="os",
+                 repo="a/b", steps=steps)
+    state = card.state()
+    state.setdefault("installed", {})["mpselector"] = {
+        "version": "1.3.1", "sha256": "a" * 64, "files": [],
+        "claims": ["@boot"], "launcher": "mpselector"}
+    card.save_state(state)
+
+    app = server.App(Registry.load(tmp_path), card,
+                     github=FakeGitHub({"a/b": "1.4.0", "c/d": "1.3.1"}))
+    cat = {c["id"]: c for c in app.state()["catalogue"]}
+    assert cat["gridzilla"]["clash"] is True
+    assert "the boot slot" in cat["gridzilla"]["clash_reason"]
+    assert "remove MP Selector first" in cat["gridzilla"]["clash_reason"]
+
 def test_a_folder_the_card_will_not_give_up_keeps_its_row(tmp_path, card, monkeypatch):
     """rmtree reports nothing, so a survivor has to be looked for, not assumed."""
     recipe = write_recipe(tmp_path)

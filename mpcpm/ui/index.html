@@ -482,6 +482,7 @@ const carryError = {};
 // goes back to looking idle after an install reads as "nothing happened".
 const lastDone = {};
 const picked = new Set();   // provisioning mode: what is ticked
+const catPicked = new Set();  // Catalogue batch install: ticked ids
 let shownRows = [];         // what is actually on screen, after filters and the limit
 // How many times a cold page has asked again, so a host that never answers does
 // not turn into a poll loop.
@@ -671,6 +672,13 @@ function provisioning() {
   if (!state || state.card.launcher) return false;
   if (state.rows.some(r => r.installed)) return false;
   return state.rows.some(r => r.state === "new" && !r.clash);
+}
+
+// A Catalogue row that would offer Install: verified, fits this card, not on it,
+// and not blocked by a clash. Those are the ones a batch can carry.
+function catSelectable(r) {
+  return !!(r && r.target === "card" && r.verified && !r.on_card && !r.clash
+            && fitsFirmware(r));
 }
 
 function claimsClash(a, b) {
@@ -872,6 +880,18 @@ function renderCatalogue(searching = false) {
     const row = el("div", "row cat");
     const left = el("div");
     const name = el("div", "name");
+    if (catSelectable(r)) {
+      const tick = el("input", "pick");
+      tick.type = "checkbox";
+      tick.checked = catPicked.has(r.id);
+      tick.title = "Tick to include this install in a batch";
+      tick.onchange = () => {
+        if (tick.checked) catPicked.add(r.id);
+        else catPicked.delete(r.id);
+        render();
+      };
+      name.append(tick);
+    }
     const label = r.name;
     const href = r.repo_url || r.homepage;
     if (href) {
@@ -941,6 +961,7 @@ function renderCatalogue(searching = false) {
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     if (!fits && r.target === "card") row.classList.add("blocked");
+    if (r.clash && r.target === "card") row.classList.add("blocked");
     // Someone else's hardware evidence, and only for the firmware on this card:
     // a report about 1.3 says nothing about a 1.4 card. It is a report - say who
     // made it and link where, so it never reads like our own verification.
@@ -977,6 +998,9 @@ function renderCatalogue(searching = false) {
       left.append(el("div", "meta", `page read ${ago(age)}`));
     }
     if (why) left.append(el("div", "meta why", why));
+    if (r.clash && r.target === "card" && r.clash_reason) {
+      left.append(el("div", "meta warnline", "⚠ " + r.clash_reason));
+    }
     if (reported) left.append(reported);
 
     // The right line, in the Card row's words and order: the version, the state pill,
@@ -1075,6 +1099,10 @@ function renderCatalogue(searching = false) {
     } else if (r.target === "card" && r.on_card) {
       // Recognised with nothing to track: the version column names it, and the row's
       // own line says there are no install steps. No badge repeating the version.
+    } else if (r.target === "card" && r.verified && fits && r.clash) {
+      const b = el("span", "badge", "blocked");
+      b.title = r.clash_reason || "";
+      badge.append(b);
     } else if (r.target === "card" && r.verified && fits) {
       const b = el("button", "invite", "Install");
       b.title = `downloads and installs ${r.latest || "the latest release"} to this card`;
@@ -1103,8 +1131,26 @@ function renderCatalogue(searching = false) {
     box.append(row);
   });
 
-  for (const id of ["update", "installall", "dry"]) {
+  for (const id of ["update", "dry"]) {
     document.getElementById(id).hidden = true;
+  }
+  const instBtn = document.getElementById("installall");
+  const job = state.sync_job || {};
+  const canPick = rows.some(catSelectable);
+  instBtn.hidden = !(canPick || catPicked.size > 0);
+  if (job.running) {
+    instBtn.textContent = `Installing ${Math.min(job.done + 1, job.total)}/${job.total}…`;
+    instBtn.title = job.current ? "Working on " + job.current : "";
+    instBtn.disabled = true;
+  } else {
+    instBtn.textContent = catPicked.size ? `Install ${catPicked.size} selected` : "Select items";
+    instBtn.title = "Tick the installable rows, then install them in one batch";
+    instBtn.disabled = busy || catPicked.size === 0;
+    instBtn.onclick = () => {
+      const ids = [...catPicked];
+      catPicked.clear();
+      sync(ids, false);
+    };
   }
   const newer = (state.catalogue || []).filter(r => r.installed && r.newer &&
                                                    r.newer !== r.installed).length;
@@ -1633,6 +1679,10 @@ function render() {
       picked.delete(id);
     }
   }
+  for (const id of [...catPicked]) {
+    const r = (s.catalogue || []).find(x => x.id === id);
+    if (!catSelectable(r)) catPicked.delete(id);
+  }
   // The checks are the Catalogue's filter row. Without them (the Card view, and
   // search, which hides the checks too) that row holds only the sort control, so it
   // rides on the action row instead of sitting alone under it.
@@ -2056,10 +2106,10 @@ function render() {
                  + "No file is written, and Forget undoes it";
   adoptBtn.disabled = busy || adoptable.length < 2;
   adoptBtn.onclick = () => adoptMany(adoptable.map(r => r.id));
-  // Nothing on this page installs: a package that is not on the card belongs to the
-  // Catalogue, which has the filters for it. The footer says how many fit and takes
-  // you there with those filters already set.
-  document.getElementById("installall").hidden = true;
+  // Nothing on this page installs unless it is an empty card being provisioned: a
+  // package that is not on the card belongs to the Catalogue, which has the filters
+  // for it and its own batch ticks. The footer says how many fit and takes you there.
+  document.getElementById("installall").hidden = !prov;
   document.getElementById("dry").title =
     "Shows what the two buttons above would do, without downloading anything";
   const foot = document.getElementById("foot");
