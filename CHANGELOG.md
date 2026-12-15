@@ -35,6 +35,9 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
   trash drops the copy and clears the tombstone's trash pointer, but the row still read
   "install again to restore" (#70). It now says the copy in the trash is gone; Reinstall
   stays where the recipe allows it.
+- **The guide's route list names every endpoint.** Five routes the page calls were missing
+  from the list in `docs/guide.md`: `/api/trash-delete`, `/api/stage`, `/api/uncarry`,
+  `/api/reveal` and `/api/open`.
 
 ## [0.4.4] - 2026-12-15
 
