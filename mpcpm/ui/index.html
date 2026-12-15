@@ -199,6 +199,10 @@
          display:flex; gap:8px; align-items:center; justify-content:flex-end;
          flex-wrap:wrap; }
   .ver b { color:var(--fg); font-weight:600; }
+  /* A note under the version (the variant label) sits on its own full-width line,
+     right-aligned, so "1.4 build" lands below the version on every row instead of
+     beside a short one and below a long one. */
+  .ver .meta { flex-basis:100%; text-align:right; }
 
   .pill { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
           padding:3px 8px; border-radius:999px; border:1px solid var(--line);
@@ -710,7 +714,7 @@ function renderTabs() {
   // must not make All read 10 or remove the other tabs, or one click leaves the
   // strip with nowhere to go and reads as a freeze.
   const list = (ui.view === "catalogue" ? catalogueRows({ ignoreKind: true })
-    : (state.rows || []).filter(r => !r.parked && !gone.has(r.id))) || [];
+    : (state.rows || []).filter(r => r.on_card && !r.parked && !gone.has(r.id))) || [];
   const kinds = [["all", "All"]].concat(
     [...new Set(list.map(r => r.kind))].sort().map(k => [k, KIND_LABEL[k] || k]));
   kinds.forEach(([key, label]) => {
@@ -977,6 +981,7 @@ function renderCatalogue(searching = false) {
       left.append(el("div", "meta", `page read ${ago(age)}`));
     }
     if (why) left.append(el("div", "meta why", why));
+    (r.hazards || []).forEach(h => left.append(el("div", "meta warnline", "⚠ " + h)));
     if (reported) left.append(reported);
 
     // The right line, in the Card row's words and order: the version, the state pill,
@@ -1897,6 +1902,11 @@ function render() {
     if (r.installed && r.device_action) {
       left.append(el("div", "meta why", "on the MPC: " + r.device_action));
     }
+    // A hazard is something with consequences the recipe records: missing game
+    // data, ROMs to supply, a prompt that breaks something. It rode in state but
+    // no row printed it, so a game that stops for want of data looked broken.
+    (r.hazards || []).forEach(h =>
+      left.append(el("div", "meta warnline", "⚠ " + h)));
 
     // Progress and its receipt go last. Everything above describes the package; this
     // line is what the tool is doing to it right now, and it reads as a footnote to

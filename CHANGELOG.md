@@ -39,6 +39,18 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Fixed
 
+- **The Card tab's kind strip counts what the card shows.** The strip was built from every
+  card-capable recipe rather than the card's own rows, so a card with 13 items read `All 47`
+  and offered a `Plug-in 34` tab that led to an empty list. The Card view now counts `on_card`
+  rows, matching the list below it.
+- **Recipe hazards show on the page.** `hazards:` rode in `/api/state` but no row printed it,
+  so games that stop for want of game data or ROMs looked broken with no note. Card and
+  Catalogue rows now print each hazard as a warn-coloured `⚠` line, and the Catalogue payload
+  carries `hazards` and `usage` too.
+- **The per-firmware build label sits on its own line.** The variant note under the version
+  wrapped beside the version on a short one and below a long one (`0.12.0` beside `1.4 build`,
+  `2.1A → 2.2J` with the label beneath); `.ver .meta` is now full-width and right-aligned, so
+  the label is always below the version.
 - **A removed row with nothing left in the trash stops offering a restore.** Emptying the
   trash drops the copy and clears the tombstone's trash pointer, but the row still read
   "install again to restore" (#70). It now says the copy in the trash is gone; Reinstall

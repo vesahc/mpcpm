@@ -627,6 +627,8 @@ class App:
                 "pushed": stats.get(recipe.repo, {}).get("pushed"),
                 "released": (releases.get(recipe.repo) or {}).get("published"),
                 "summary": (recipe.summary or "")[:140],
+                "usage": recipe.usage or "",
+                "hazards": recipe.hazards,
                 "watch": bool(recipe.watch_url),
                 "watch_read_at": watch_read_at,
                 "layout": recipe.layout or inventory.get(recipe.id, ""),
