@@ -2,7 +2,7 @@
 
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
-## [0.4.5] - 2026-12-15
+## [0.5.0] - 2026-12-15
 
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card
 and list fixes.
