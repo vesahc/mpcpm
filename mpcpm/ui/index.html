@@ -37,22 +37,26 @@
   #appnewer a:hover { text-decoration:underline; }
   #stock a { color:var(--accent); text-decoration:none; }
   #stock a:hover { text-decoration:underline; }
-  /* Three zones, and the middle one is centred between the other two rather than in
-     the row: with equal side columns, "what is being read" and "the card's facts"
-     take the same width whatever they hold, so Card/Catalogue and the search box
-     land halfway between the change button and the stock firmware. */
-  header { display:grid; grid-template-columns:1fr auto 1fr; gap:12px;
+  /* Only the card's identity is flexible: the switch, search box and firmware facts
+     take what they need, and the left zone gets the rest. Equal side columns used to
+     split the room down the middle, so a long card or volume name wrapped while the
+     right zone had space to spare beside the search box. The search zone floats with
+     the remaining room instead of being locked to the midpoint. */
+  header { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px;
            align-items:center; margin-bottom:4px; }
   .headside { display:flex; gap:12px; align-items:center; min-width:0; }
   .headside.right { justify-content:flex-end; }
   .headside h1 { margin:0; }
-  .headmid { display:flex; gap:10px; align-items:center; justify-self:center; }
-  /* Too narrow for three zones: the switch and the search box drop onto their own
-     row and stay centred, instead of squeezing the selects until they overlap. */
+  .headmid { display:flex; gap:10px; align-items:center; }
+  /* Too narrow for three zones: each zone takes a row of its own, with its own
+     alignment. The brand stays left, the switch and the search box stay centred,
+     and the firmware and boot menu sit against the right edge, instead of all
+     three stacking left at whatever widths their content gives them. */
   @media (max-width: 1180px) {
     header { display:flex; flex-wrap:wrap; gap:10px 12px; }
-    .headside { flex:1 1 auto; }
-    .headmid { order:3; flex:1 1 100%; justify-content:center; }
+    .headside { flex:1 1 100%; }
+    .headmid { order:2; flex:1 1 100%; justify-content:center; }
+    .headside.right { order:3; justify-content:flex-end; }
   }
   h1 { font-size:17px; margin:0; letter-spacing:-0.01em; }
   .sub { color:var(--dim); font-size:12.5px; }

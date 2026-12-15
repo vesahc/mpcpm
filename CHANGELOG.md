@@ -7,6 +7,15 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ## [Unreleased]
 
+### Changed
+
+- **The header keeps each zone's alignment when it wraps, and stops wrapping card
+  names.** Below 1180px each zone gets its own row: brand left, Card/Catalogue and the
+  search box centred, firmware and boot menu against the right edge (#68). Above it the
+  left zone takes whatever room the switch, search box and firmware facts leave
+  (`minmax(0,1fr) auto auto`), instead of splitting the width in half with the right
+  zone, so a long card or volume name stays on one line.
+
 ### Fixed
 
 - **A removed row with nothing left in the trash stops offering a restore.** Emptying the
