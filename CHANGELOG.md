@@ -32,6 +32,12 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+- **Henry Skillz Free Effects verified as a VST2 Plugins bundle, not an installer.** The
+  `hs-effects-sampqol-v1.0.0` release carries one zip with sixteen effect folders under its
+  `VST2 Plugins` directory, copied straight to the card; the repo's newer releases are
+  single-effect zips, so the recipe pins the bundle tag. Claimed for `1.4.0.8` with
+  `hosts: sampqol-os` (SampQOL OS 0.5.2 or newer; 1.3 cannot load plugins). Also corrects
+  the draft's `plugin-installer` shape in `registry/layouts.json` to `card-folder`.
 - **README badges.** The README carries a row of badges under the version line: the
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;
