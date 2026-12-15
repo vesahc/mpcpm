@@ -757,6 +757,52 @@ def test_inplace_marker_is_created_once(tmp_path, card):
     assert marker.exists() and marker.stat().st_size == 0
 
 
+def test_flatten_hosting_puts_a_bare_autorun_os_at_the_menu_folder_root(tmp_path, card):
+    """MPC 600 S ships only `autorun/`; SampleBoot reads `<dir>/autorun.json`."""
+    (card.root / "autorun/sampleboot").mkdir(parents=True)
+    (card.root / "autorun/sampleboot/sampleboot.sh").write_text("")
+    recipe = write_recipe(
+        tmp_path,
+        steps=["  - {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}"],
+        extra=("hosted:\n  sampleboot:\n    base: 'autorun/mods/{name}'\n"
+               "    flatten: true\n    inplace: true\n"
+               "    write:\n      sampleboot.txt: '{name} {version}'\n"),
+    )
+    steps = recipe.steps_for("sampleboot")
+    assert [s.dst for s in steps] == [
+        "autorun/mods/Thing",
+        "autorun/mods/Thing/sampleboot.txt",
+        "autorun/mods/Thing/sampleboot.inplace",
+    ]
+    assert recipe.claims_for("sampleboot") == {"autorun/mods/Thing"}
+    assert "@boot" not in recipe.claims_for("sampleboot")
+
+    archive = make_zip(tmp_path / "r.zip", {
+        "autorun/autorun.json": b"{}",
+        "autorun/autorun.sh": b"#!/bin/sh\n",
+        "autorun/mpc-os": b"os",
+    })
+    install.apply(recipe, archive, "sha", card, "1.6D")
+    folder = card.root / "autorun/mods/Thing"
+    assert (folder / "autorun.json").exists()
+    assert (folder / "mpc-os").exists()
+    assert (folder / "sampleboot.txt").read_text().strip() == "Thing 1.6D"
+    assert (folder / "sampleboot.inplace").exists()
+    assert not (card.root / "autorun.json").exists()
+
+
+def test_mpc_600_s_has_a_sampleboot_layout():
+    from pathlib import Path
+
+    registry = Registry.load(Path(__file__).resolve().parent.parent / "registry")
+    recipe = registry.get("mpc-600-s")
+    assert recipe.claims_for("sampleboot") == {"autorun/mods/MPC 600 S"}
+    steps = {s.mode: s.dst for s in recipe.steps_for("sampleboot")}
+    assert steps["tree"] == "autorun/mods/MPC 600 S"
+    assert steps["text"] == "autorun/mods/MPC 600 S/sampleboot.txt"
+    assert steps["touch"] == "autorun/mods/MPC 600 S/sampleboot.inplace"
+
+
 # ------------------------------------------------ catalogue import
 def test_catalogue_firmware_string_is_parsed():
     from mpcpm.catalog import parse_firmware_string

@@ -88,6 +88,11 @@ example `sampleboot.inplace`). `from` is a glob against archive paths, so
 card-relative paths the package owns; identical claims across two packages is a
 conflict.
 
+A `hosted:` block can also carry `flatten: true`: a tree step then lands its
+contents at `base` instead of under `base/<to>`. MPC 600 S needs it because its
+archive is a bare `autorun/` and SampleBoot reads `<folder>/autorun.json` at the
+menu folder's root.
+
 A recipe states **point builds** (`1.3.0.12`, `1.4.0.8`), because that is what an
 author tested against. The page and the selector talk about **lines** (`1.3.x`,
 `1.4.x`), because that is the unit MP Selector's API changes on.

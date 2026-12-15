@@ -136,7 +136,7 @@ firmware detection, moving a card between firmwares, and the launcher comparison
 python -m pytest tests -q
 ```
 
-202 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
+204 tests, no network: archive layouts, hosted remaps, the firmware gate and its floors,
 per-line firmware variants, user data, symlink refusal, conflict detection, version
 ordering, catalogue import, purge, recognition of a hand-built card, and the read-only
 card that used to traceback.

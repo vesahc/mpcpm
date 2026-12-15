@@ -17,6 +17,11 @@ work, and a firmware is the reason for 0.5.0 rather than a feature being the rea
 
 ### Added
 
+- **MPC 600 S hosts under SampleBoot as a flat menu folder.** Its archive is a bare
+  `autorun/`, and SampleBoot reads `<folder>/autorun.json` at the menu folder's root.
+  A `hosted:` block can now set `flatten: true`, which places a tree step's contents
+  directly in `base`; MPC 600 S uses it with `sampleboot.txt` and `sampleboot.inplace`,
+  so under SampleBoot it claims `autorun/mods/MPC 600 S` instead of the boot slot.
 - **`mpcpm auth` keeps a GitHub token.** Anonymous GitHub allows 60 requests an hour, and
   one page load of prefetched releases can spend that: installing a pinned build failed with
   "rate limit hit" unless `GITHUB_TOKEN` happened to be exported in that shell. The token is

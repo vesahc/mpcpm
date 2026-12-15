@@ -41,6 +41,12 @@ hosted:
     write:
       name: MPC 600 S
       akai: '{firmware}'
+  sampleboot:
+    base: 'autorun/mods/{name}'
+    flatten: true
+    inplace: true
+    write:
+      sampleboot.txt: '{name} {version}'
 install:
 - mode: tree
   from: autorun
