@@ -7,7 +7,7 @@ microSD card, so they go stale silently. mpcpm keeps one list where every row ca
 the state it has on *your* card: installed, current, update available, held because your
 stock firmware refuses it, parked. Installing is how it acts on what it finds.
 
-Version **0.4.4**. What changed: [CHANGELOG.md](CHANGELOG.md).
+Version **0.4.5**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 [![Tests](https://github.com/vesahc/mpcpm/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/vesahc/mpcpm/actions/workflows/tests.yml)
 [![Latest release](https://img.shields.io/github/v/release/vesahc/mpcpm?sort=semver)](https://github.com/vesahc/mpcpm/releases/latest)
@@ -23,7 +23,7 @@ Version **0.4.4**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install mpcpm-0.4.4-py3-none-any.whl      # from the releases page
+pip install mpcpm-0.4.5-py3-none-any.whl      # from the releases page
 ```
 
 From a clone, `pip install -e .` does the same. The wheel carries the forty-seven verified
