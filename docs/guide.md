@@ -29,7 +29,7 @@ the ceiling from 60 requests an hour to 5000; see the README for how to make one
 |---|---|---|---|
 | **Remove** | an installed one, whose files mpcpm wrote | moves them into `.mpcpm/trash/<stamp>-<id>/` and keeps the record that puts them back | `restore <id>` |
 | **Park** | a system this firmware refuses, SampleBoot only | renames `autorun/mods/<Name>` to `_<Name>`, so the menu skips it. Nothing is deleted | `unpark` |
-| **Forget** | an adopted one, whose files mpcpm never wrote | drops mpcpm's record of it. The files stay where they are | `adopt` again |
+| **Forget** | an adopted one, whose files mpcpm never wrote; or a removed one whose copy is gone | drops mpcpm's record of it (for a removed one, the tombstone only). The files stay where they are | `adopt` again |
 | **Delete** | a trash row, either kind | deletes that one trash folder for good | none; `empty-trash --all` is the bulk form |
 
 `remove --forget` drops a removal record without restoring it. Nothing is deleted by

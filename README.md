@@ -77,7 +77,7 @@ Four verbs, not four degrees of the same thing:
 |---|---|---|
 | **Remove** | moves the files into `.mpcpm/trash/` and keeps the record that puts them back | `restore <id>` |
 | **Park** | renames the menu folder to `_<name>` so the boot menu skips it. Nothing is deleted | `unpark` |
-| **Forget** | drops mpcpm's record of an adopted package. The files stay | `adopt` again |
+| **Forget** | drops mpcpm's record of an adopted package, or a removal record whose copy is gone. The files stay | `adopt` again |
 | **Delete** | deletes one trash folder for good | none; `empty-trash --all` is the bulk form |
 
 The page is one static file plus a JSON API on loopback, served from the same process.

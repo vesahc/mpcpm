@@ -655,26 +655,42 @@ def cmd_forget(args) -> int:
     wanted = {x.strip() for x in args.ids.split(",") if x.strip()}
     state = card.state()
     installed = state.get("installed", {})
-    dropped, refused = [], []
+    removed = state.get("removed", {}) or {}
+    dropped, refused, dropped_removed = [], [], []
     for rid in sorted(wanted):
         entry = installed.get(rid)
-        if entry is None:
+        if entry is not None:
+            if not entry.get("found"):
+                refused.append((rid, "installed by mpcpm, not adopted; 'remove' takes its "
+                                     "files, and dropping the record would leave them unnamed"))
+            else:
+                dropped.append(rid)
+            continue
+        tomb = removed.get(rid)
+        if tomb is None:
             refused.append((rid, "no record on this card"))
-        elif not entry.get("found"):
-            refused.append((rid, "installed by mpcpm, not adopted; 'remove' takes its "
-                                 "files, and dropping the record would leave them unnamed"))
-        else:
-            dropped.append(rid)
+            continue
+        rel = tomb.get("trash")
+        if rel and (card.root / rel).is_dir():
+            refused.append((rid, "its trash copy is still on the card - Restore or "
+                                 "Delete it first"))
+            continue
+        dropped_removed.append(rid)
     for rid, why in refused:
         print(c(f"  {rid}: {why}", YELLOW))
     if args.dry_run:
         for rid in dropped:
             print(f"  would forget {rid} (the files stay where they are)")
+        for rid in dropped_removed:
+            print(f"  would forget the removal record for {rid} (nothing is on the card)")
         return 0
     for rid in dropped:
         installed.pop(rid, None)
         print(f"  forgot {rid}; its files are exactly as they were")
-    if dropped:
+    for rid in dropped_removed:
+        removed.pop(rid, None)
+        print(f"  forgot the removal record for {rid}; it is no longer listed as removed")
+    if dropped or dropped_removed:
         card.save_state(state)
     return 0
 

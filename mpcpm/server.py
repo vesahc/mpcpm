@@ -913,22 +913,38 @@ class App:
                     "firmware": self.card.firmware_recorded}
 
     def forget(self, ids: list[str]) -> dict:
-        """Drop adopted records, leaving every file where it is."""
+        """Drop adopted records, or a removal record with no trash copy left.
+
+        A removed row whose copy is gone has only its tombstone; forgetting that
+        clears the row and nothing else. A removal whose copy is still in the trash
+        is refused here: Restore or Delete is the choice that row offers.
+        """
         with self._lock:
             state = self.card.state()
             installed = state.get("installed", {})
+            removed = state.get("removed", {}) or {}
             dropped, refused = [], []
             for rid in ids:
                 entry = installed.get(rid)
-                if entry is None:
+                if entry is not None:
+                    if not entry.get("found"):
+                        refused.append(f"{rid}: installed by mpcpm, so its record is "
+                                       f"what remove works from")
+                    else:
+                        dropped.append(rid)
+                        installed.pop(rid, None)
+                    continue
+                tomb = removed.get(rid)
+                if tomb is None:
                     refused.append(f"{rid}: no record on this card")
-                elif not entry.get("found"):
-                    refused.append(f"{rid}: installed by mpcpm, so its record is what "
-                                   f"remove works from")
-                else:
-                    dropped.append(rid)
-            for rid in dropped:
-                installed.pop(rid, None)
+                    continue
+                rel = tomb.get("trash")
+                if rel and (self.card.root / rel).is_dir():
+                    refused.append(f"{rid}: its trash copy is still on the card - "
+                                   f"Restore or Delete it first")
+                    continue
+                dropped.append(rid)
+                removed.pop(rid, None)
             if dropped:
                 self.card.save_state(state)
                 self._card_changed(*dropped)
