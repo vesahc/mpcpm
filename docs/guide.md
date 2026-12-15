@@ -122,13 +122,13 @@ install fails.
 MP Selector and SampleBoot do the same job, a menu at power-on, and both take over the
 card root (`autorun/`, `autorun.sh`), so mpcpm refuses to install them together.
 
-| | MP Selector 1.3.1 | SampleBoot 1.0.6 |
+| | MP Selector 1.3.1 | SampleBoot 1.0.7 |
 |---|---|---|
 | Firmware | 1.4.0.8 only | 1.3.0.12 and 1.4.0.8 (1.0.5+) |
 | Systems live in | `firmware/<id>/` | `autorun/mods/<Name>/` + `sampleboot.txt` |
 | Stock-app mods on 1.4 | recorded: the 1.3.1 notes name ArpeggiGator 0.1.2.1 and MINIMOD 0.12.0 opening from Cover Flow | no record for either mod |
 | Failure mode | Cover Flow comes back after a minute and says it did not start | falls back to stock if a system does not start in 60s |
-| Diagnostics | a log file per entry, passed to its start script | boot logs written to the card |
+| Diagnostics | a log file per entry, passed to its start script | boot logs written to the card, plus `detected-firmware.txt` from 1.0.7 |
 | Extras | cover flow, favourites, quit-to-menu | timeout, beeps, themes, hidden entries |
 
 **On a 1.4.0.8 card, install MP Selector.** It is the only launcher with 1.4.0.8 support
