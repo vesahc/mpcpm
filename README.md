@@ -178,29 +178,19 @@ the launcher comparison table.
 
 ## Known gaps
 
-- **JJOS-era hardware is out of scope** (CF cards, OS images). `mpcpm compat` answers the
-  question that survives: which current software reads those project files.
+- **JJOS-era hardware is out of scope** (CF cards, OS images). `mpcpm compat` still answers
+  which current software reads those project files.
 - **Extra root folders** some systems ship are not modelled, so those recipes stay drafts.
-- **Firmware detection is one card deep:** a declaration wins, then SampleBoot's
-  detected-firmware file (or boot log on older releases). MP Selector records nothing
-  a PC can read.
+- **Firmware detection** reads a card declaration, SampleBoot's detected-firmware file, or
+  its boot log. MP Selector writes nothing a computer can read.
 - **In-app updaters** (Melodee and friends) are replaced folder-wise, not coordinated with.
 - **Windows** runs `serve`, but the emulator preflight and `open` assume a POSIX host.
 
 ## Tests
 
-```sh
-python -m pytest tests -q
-```
-
-The suite is no network: archive layouts, hosted remaps, the firmware gate and its floors,
-per-line firmware variants, firmware detection from SampleBoot's detected file and boot
-log, user data, symlink refusal, conflict detection, version ordering, catalogue import,
-purge, recognition of a hand-built card, and the read-only card that used to traceback.
-
-A separate CI job reads the author email of every new commit, because that is what GitHub
-credits a commit to, and a wrong account id puts a stranger's name on the work while
-every other check stays green.
+`python -m pytest tests -q` runs the offline suite; CI runs it on Python 3.10, 3.12 and
+3.13 (badge at the top). No network is needed for the archive, install, firmware gate,
+catalogue import or card recognition tests.
 
 ## Safety and disclaimer
 
