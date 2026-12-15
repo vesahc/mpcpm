@@ -58,6 +58,15 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   single-effect zips, so the recipe pins the bundle tag. Claimed for `1.4.0.8` with
   `hosts: sampqol-os` (SampQOL OS 0.5.2 or newer; 1.3 cannot load plugins). Also corrects
   the draft's `plugin-installer` shape in `registry/layouts.json` to `card-folder`.
+- **Catalogue multi-select.** Installable rows carry a tick box and the toolbar's
+  `Install N selected` button runs them as one batch; selection survives filtering and
+  drops rows that stop being installable. An empty card's provisioning ticks now show
+  the same button instead of being hidden by the Card view's footer rule.
+- **A blocked Catalogue row says why instead of offering Install.** GRIDZILLA showed
+  `Install` on a card whose boot slot MP Selector holds. The catalogue payload carries
+  `clash` and `clash_reason`, and a blocked row is dimmed with a `⚠ ... remove MP
+  Selector first` line and a `blocked` badge in place of the button. The clash line for
+  a refused Reinstall also names the package to remove now.
 - **README badges.** The README carries a row of badges under the version line: the
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;

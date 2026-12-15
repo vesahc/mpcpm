@@ -381,18 +381,31 @@ def annotate_reinstalls(rows: list[Row], card: Card) -> list[Row]:
     for row in rows:
         if row.state != State.REMOVED:
             continue
-        pairs = [p for p in conflict_pairs(rows, card, {row.recipe.id})
-                 if row.recipe.id in (p[0], p[1])]
-        if not pairs:
+        line = clash_line_for(rows, card, row.recipe.id)
+        if not line:
             continue
         row.reinstallable = False
-        owner, other, path = pairs[0]
-        line = _clash_line(owner, other, path).replace(" - only one can own it", "")
-        blocker = other if owner == row.recipe.id else owner
-        if blocker in card.installed:
-            line += f" - remove {names.get(blocker, blocker)} first"
         row.reason += "; a reinstall would be refused: " + line
     return rows
+
+
+def clash_line_for(rows: list[Row], card: Card, rid: str) -> str:
+    """A blocking clash line for one package, naming the installed package to remove.
+
+    The way out belongs on the line: `mpselector and gridzilla both claim the boot
+    slot` sends a reader looking for a path when the answer is one Remove away.
+    Empty string when nothing blocks it.
+    """
+    pairs = [p for p in conflict_pairs(rows, card, {rid}) if rid in (p[0], p[1])]
+    if not pairs:
+        return ""
+    owner, other, path = pairs[0]
+    line = _clash_line(owner, other, path).replace(" - only one can own it", "")
+    blocker = other if owner == rid else owner
+    if blocker in card.installed:
+        names = {r.recipe.id: r.recipe.name for r in rows}
+        line += f" - remove {names.get(blocker, blocker)} first"
+    return line
 
 
 def conflict_pairs(rows: list[Row], card: Card, selected: set[str] | None = None,
