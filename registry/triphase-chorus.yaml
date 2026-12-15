@@ -25,6 +25,11 @@ notes: The release publishes macOS, Windows and -mpc-sdk zips; the -mpc-sdk zip 
   for MPC standalones with both arm32 and arm64 builds, and is the MPC Sample build. The README requires
   MPC Sample firmware v1.4.0 or later with Custom Plug-In Support and says to copy the folder to VST2
   Plugins. The archive's INSTALL.txt and README.md at the top level are not installed.
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'TriPhase Chorus appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
   from: Proxi - VST - TriPhase Chorus
