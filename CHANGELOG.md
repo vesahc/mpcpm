@@ -40,6 +40,24 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   Sample build. The projects state no stock firmware, so the recipes claim both lines Melodee
   runs on, 1.3.0.12 and 1.4.0.8, with `hosts:` set to Melodee and hdslaveOS. The bundle clashes
   with the individual plug-ins on their shared `.clap` claims by design.
+- **Eighteen stock MPC VST2 plug-ins verified.** `1604 Drive`, `Disco Pole`, `MPC Guitar`,
+  `NAM Player`, `DJ Effects` and `Pitch Snap` plus the twelve Fleet Warzone effects from
+  `top-10-boards-mpc`, which publishes one zip per plug-in and so becomes twelve recipes. Each
+  installs its folder under `VST2 Plugins/`. The READMEs that state firmware say 1.4.0 or later
+  with Custom Plug-In Support, so the claims are `1.4.0.8`; `mpc-guitar` pins `v1.8.1` because its
+  newest release has no assets. `mpc-plugins` pins the aarch64 zip, skipping the armv7, SDK and
+  macOS builds in the same release, and installs only the zip's portable plug-in folder.
+- **Three more plug-ins verified.** `triphase-chorus` is a stock VST2 insert under `VST2 Plugins/`
+  for firmware 1.4.0.8, picking the `-mpc-sdk` zip rather than the macOS or Windows builds.
+  `verbal-sample` installs its Verbal Instrument and Verbal Sample folders into `Melodee/Plugins/`,
+  and `melodee-modules` its `Melodee Modules` folder, each claiming only its payload; their
+  projects state no stock firmware, so as Melodee hosts they claim both lines, 1.3.0.12 and 1.4.0.8.
+- **Henry Skillz Free Effects verified as a VST2 Plugins bundle, not an installer.** The
+  `hs-effects-sampqol-v1.0.0` release carries one zip with sixteen effect folders under its
+  `VST2 Plugins` directory, copied straight to the card; the repo's newer releases are
+  single-effect zips, so the recipe pins the bundle tag. Claimed for `1.4.0.8` with
+  `hosts: sampqol-os` (SampQOL OS 0.5.2 or newer; 1.3 cannot load plugins). Also corrects
+  the draft's `plugin-installer` shape in `registry/layouts.json` to `card-folder`.
 - **README badges.** The README carries a row of badges under the version line: the
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;
