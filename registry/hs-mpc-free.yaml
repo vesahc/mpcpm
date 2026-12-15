@@ -1,0 +1,62 @@
+id: hs-mpc-free
+name: Henry Skillz Free Effects
+kind: plugin
+status: verified
+catalog_id: hs-mpc-free
+tags:
+- plugin
+- vst
+- effect
+- knob-fx
+- saturation
+- compressor
+- eq
+- delay
+summary: Sixteen free insert effects for the MPC Sample on firmware 1.4, packaged for SampQOL OS as a
+  VST2 Plugins folder.
+homepage: https://github.com/Holla-Back-Entertainment/hs-mpc-free
+source:
+  type: github
+  repo: Holla-Back-Entertainment/hs-mpc-free
+  asset: ^HS-Effects-.*-SampQOL\.zip$
+requires:
+  firmware:
+  - 1.4.0.8
+variants:
+- firmware:
+  - 1.4.0.8
+  release: hs-effects-sampqol-v1.0.0
+  asset: ^HS-Effects-.*-SampQOL\.zip$
+  label: SampQOL bundle
+hosts:
+- sampqol-os
+usage: 'One time: SHIFT + PAD 8 (MIDI Config), set Dev Enhancements (Beta) On, then Custom Plug-In Support
+  On. Effects show at the end of SHIFT + KNOB FX, or under PAD FX, insert slot, group Plugins.'
+notes: 'The tag hs-effects-sampqol-v1.0.0 asset is one zip holding sixteen folders under its VST2 Plugins
+  folder, copied straight into the card''s VST2 Plugins: no installer. The repo''s newest releases are
+  single-effect zips (each with install.sh plus a portable folder), so this recipe pins the SampQOL bundle
+  tag. README: MPC Sample firmware 1.4.0.8 with SampQOL OS 0.5.2 or newer; firmware 1.3 cannot load plugins.
+  SampQOL lists the HS Effects as supported, an emulator run with SampQOL 0.5.2 loaded four as inserts,
+  and no physical Sample run is recorded yet. Without SampQOL the README points at the single-effect releases''
+  portable folder instead.'
+install:
+- mode: tree
+  from: '*/VST2 Plugins'
+  to: VST2 Plugins
+  claims:
+  - VST2 Plugins/Henry Skillz - VST - HS-25 Mod
+  - VST2 Plugins/Henry Skillz - VST - HS-30 Delay
+  - VST2 Plugins/Henry Skillz - VST - HS-40 Effect
+  - VST2 Plugins/Henry Skillz - VST - HS-Bass Focus
+  - VST2 Plugins/Henry Skillz - VST - HS-Bus Compressor
+  - VST2 Plugins/Henry Skillz - VST - HS-Channel Strip
+  - VST2 Plugins/Henry Skillz - VST - HS-Crush
+  - VST2 Plugins/Henry Skillz - VST - HS-Drive Sat
+  - VST2 Plugins/Henry Skillz - VST - HS-HF Exciter
+  - VST2 Plugins/Henry Skillz - VST - HS-Heat
+  - VST2 Plugins/Henry Skillz - VST - HS-Para EQ
+  - VST2 Plugins/Henry Skillz - VST - HS-Pump
+  - VST2 Plugins/Henry Skillz - VST - HS-Saturator
+  - VST2 Plugins/Henry Skillz - VST - HS-Scratch
+  - VST2 Plugins/Henry Skillz - VST - HS-Talkbox
+  - VST2 Plugins/Henry Skillz - VST - HS-Tube Strip

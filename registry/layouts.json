@@ -464,9 +464,36 @@
   }
  },
  "hs-mpc-free": {
-  "layout": "plugin-installer",
-  "title": "a package that ships its own installer script",
-  "checked": "2026-12-07"
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-15",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/VST2 Plugins",
+     "to": "VST2 Plugins",
+     "claims": [
+      "VST2 Plugins/Henry Skillz - VST - HS-25 Mod",
+      "VST2 Plugins/Henry Skillz - VST - HS-30 Delay",
+      "VST2 Plugins/Henry Skillz - VST - HS-40 Effect",
+      "VST2 Plugins/Henry Skillz - VST - HS-Bass Focus",
+      "VST2 Plugins/Henry Skillz - VST - HS-Bus Compressor",
+      "VST2 Plugins/Henry Skillz - VST - HS-Channel Strip",
+      "VST2 Plugins/Henry Skillz - VST - HS-Crush",
+      "VST2 Plugins/Henry Skillz - VST - HS-Drive Sat",
+      "VST2 Plugins/Henry Skillz - VST - HS-HF Exciter",
+      "VST2 Plugins/Henry Skillz - VST - HS-Heat",
+      "VST2 Plugins/Henry Skillz - VST - HS-Para EQ",
+      "VST2 Plugins/Henry Skillz - VST - HS-Pump",
+      "VST2 Plugins/Henry Skillz - VST - HS-Saturator",
+      "VST2 Plugins/Henry Skillz - VST - HS-Scratch",
+      "VST2 Plugins/Henry Skillz - VST - HS-Talkbox",
+      "VST2 Plugins/Henry Skillz - VST - HS-Tube Strip"
+     ]
+    }
+   ]
+  }
  },
  "kaosample": {
   "layout": "autorun-fragment",
