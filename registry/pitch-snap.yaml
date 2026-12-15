@@ -28,7 +28,7 @@ notes: The README does not state a firmware number; it documents MPC Sample Knob
 tested:
 - by: vesahc
   firmware: '1.4.0.8'
-  note: 'Pitch Snap appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  note: 'Pitch Snap appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
   url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree

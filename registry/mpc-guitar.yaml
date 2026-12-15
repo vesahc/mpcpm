@@ -34,7 +34,7 @@ notes: The README's MPC Sample section says the effect targets Knob FX on firmwa
 tested:
 - by: vesahc
   firmware: '1.4.0.8'
-  note: 'MPC Guitar appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  note: 'MPC Guitar appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
   url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree

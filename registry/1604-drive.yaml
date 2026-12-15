@@ -29,7 +29,7 @@ notes: 'Copy-in shape: the archive''s `Clark F - VST - 1604 Drive/` folder goes 
 tested:
 - by: vesahc
   firmware: '1.4.0.8'
-  note: '1604 Drive appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  note: '1604 Drive appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
   url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
