@@ -23,8 +23,13 @@ requires:
   - 1.4.0.8
 hosts:
 - melodee-sample
-usage: Verbal Instrument is picked as the sound of a Plugin track; Verbal Sample is picked in a track
-  effect chain.
+usage: Verbal Instrument is picked as the sound of a Plugin track; Verbal Sample is a track
+  effect (SHIFT + KNOB FX), not an instrument. For live microphone input put Verbal Sample on a MIDI
+  track's effect chain after setting that track's Audio page to INPUT Mic and MONITOR On (Melodee 0.11.0).
+hazards:
+- 'Verbal Sample does not load on a Plugin track: it is an audio effect, not an instrument. Use a MIDI
+  track''s effect chain (SHIFT + KNOB FX) and its B3 EDIT - B2 MAP - Audio page with INPUT Mic and
+  MONITOR On for live input.'
 notes: 'The README says to copy the Verbal Instrument and Verbal Sample folders into Melodee/Plugins/;
   no root installer. The project states no stock firmware and the host is Melodee, so the claim follows
   Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 has not been tested. v0.2.2 is a pre-release: the instrument''s
