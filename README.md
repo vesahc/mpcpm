@@ -26,7 +26,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install mpcpm-0.4.4-py3-none-any.whl      # from the releases page
 ```
 
-From a clone, `pip install -e .` does the same. The wheel carries the thirteen verified
+From a clone, `pip install -e .` does the same. The wheel carries the forty-seven verified
 recipes and copies them to `~/.config/mpcpm/registry` on first run; a clone reads
 `registry/` in the tree instead. `MPCPM_REGISTRY` overrides either.
 
@@ -77,7 +77,7 @@ Four verbs, not four degrees of the same thing:
 |---|---|---|
 | **Remove** | moves the files into `.mpcpm/trash/` and keeps the record that puts them back | `restore <id>` |
 | **Park** | renames the menu folder to `_<name>` so the boot menu skips it. Nothing is deleted | `unpark` |
-| **Forget** | drops mpcpm's record of an adopted package. The files stay | `adopt` again |
+| **Forget** | drops mpcpm's record of an adopted package, or a removal record whose copy is gone. The files stay | `adopt` again |
 | **Delete** | deletes one trash folder for good | none; `empty-trash --all` is the bulk form |
 
 The page is one static file plus a JSON API on loopback, served from the same process.

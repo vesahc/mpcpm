@@ -1,0 +1,41 @@
+id: hdslave-cortex-filter
+name: hdslave Cortex Filter
+kind: plugin
+status: verified
+catalog_id: hdslave-cortex-filter
+tags:
+- plugin
+- clap
+- effect
+- filter
+summary: A stereo morphing filter (CLAP effect) with a 3D cube and response readout on the MPC screen.
+homepage: https://github.com/hdslave/hdslave-Cortex-Filter
+source:
+  type: github
+  repo: hdslave/hdslave-Cortex-Filter
+  asset: ^hdslave-Cortex-Filter-MPC-Sample-v.*\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.8
+hosts:
+- melodee-sample
+- hdslaveos
+notes: 'The MPC Sample build is the asset this pattern names; the same repo also publishes SP-16 and desktop
+  builds, which the pattern skips. The archive holds `Melodee/Plugins/hdslave/` with the .clap beside
+  its licences and docs, so the install copies the vendor folder and claims only the payload: several
+  hdslave plug-ins share that folder. The project READMEs state no stock firmware. They run inside Melodee
+  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 was tested on a 1.4.0.8 card: the plug-in lists and opens in Melodee.'
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'hdslave Cortex Filter lists in Melodee''s plugin browser and opens its screen on a 1.4.0.8
+    card.'
+  url: 'https://github.com/vesahc/mpcpm'
+install:
+- mode: tree
+  from: Melodee/Plugins/hdslave
+  to: Melodee/Plugins/hdslave
+  claims:
+  - Melodee/Plugins/hdslave/hdslave Cortex Filter.clap

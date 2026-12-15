@@ -1,0 +1,37 @@
+id: fleet-warzone-ssl9000jopen
+name: Fleet Warzone Ssl9000JOpen
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- compressor
+- mastering
+- knob-fx
+summary: An SSL 9000 J-style mastering chain, the Open Modern Hip-Hop board, as a stereo insert.
+homepage: https://github.com/billbiggah-sudo/top-10-boards-mpc
+source:
+  type: github
+  repo: billbiggah-sudo/top-10-boards-mpc
+  asset: ^ssl9000jopen-[\d.]+-mpc\.zip$
+requires:
+  firmware:
+  - 1.4.0.8
+usage: 'Knob FX: SHIFT and KNOB FX opens FX Select; choose Ssl9000JOpen.'
+notes: One of twelve separate plugin zips published in one release by top-10-boards-mpc; one recipe installs
+  one asset. The README says the effects run on the MPC Sample as Knob FX on firmware 1.4.0+ with Custom
+  Plug-In Support, copied into `VST2 Plugins`. The archive also carries INSTALL.txt and README.md at the
+  top level, not installed.
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'Fleet Warzone Ssl9000JOpen appears and runs in SampQOL and Melodee on a 1.4.0.8
+    card.'
+  url: 'https://github.com/vesahc/mpcpm'
+install:
+- mode: tree
+  from: Fleet Warzone - VST - Ssl9000JOpen
+  to: VST2 Plugins/Fleet Warzone - VST - Ssl9000JOpen
+  claims:
+  - VST2 Plugins/Fleet Warzone - VST - Ssl9000JOpen

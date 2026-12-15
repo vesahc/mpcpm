@@ -6,6 +6,20 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+- **Catalogue sorts now order the whole list, and where a thing runs is its own sort.**
+  `most starred`, `newest release`, `needs attention` and `name` apply globally again;
+  the host groups were forcing card rows above wider a starred row in another group.
+  `by where it runs` in the sort list keeps the old grouping (card, computer,
+  browser, docs) with stars inside each, and the host headings stay clickable there.
+- **The `runs in the stock app` filter is gone.** After the VST2 recipes stopped
+  carrying `hosts: [stock]` (so Catalogue files them under `installs to the card`),
+  the filter matched no verified recipe; its only hits were stock-host drafts, and
+  stock-app mods like ArpeggiGator never carried the host tag. Compatibility with
+  stock is now stated in each recipe's usage, notes and tested entries.
+- **Sorting the Card view by type keeps removed items in their own block.** `by type`
+  skipped the `On this card` / `Taken off this card` buckets, so GRIDZILLA and SampleBoot
+  sat among the installed OS and menu rows. The buckets are always drawn now, with the
+  type headings nested inside them.
 - **The header keeps each zone's alignment when it wraps, and stops wrapping card
   names.** Below 1180px each zone gets its own row: brand left, Card/Catalogue and the
   search box centred, firmware and boot menu against the right edge (#68). Above it the
@@ -32,6 +46,52 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+- **Twelve hdslave CLAP plug-ins verified.** Anvil, Cortex Filter, Foundry, Machine, MoonBass,
+  Mystik, Necronomicon, Nexus, Psychic, Reverie, Slink Synthesizer and the eleven-plug-in bundle
+  install from `Melodee/Plugins/hdslave/`, each claiming only its own `.clap` so several share the
+  folder. The asset patterns pin the MPC Sample builds, skipping the SP-16 and desktop zips the
+  same releases publish, and Machine and Reverie pin the release tag that last shipped an MPC
+  Sample build. The projects state no stock firmware, so the recipes claim both lines Melodee
+  runs on, 1.3.0.12 and 1.4.0.8, with `hosts:` set to Melodee and hdslaveOS. The bundle clashes
+  with the individual plug-ins on their shared `.clap` claims by design.
+- **Eighteen stock MPC VST2 plug-ins verified.** `1604 Drive`, `Disco Pole`, `MPC Guitar`,
+  `NAM Player`, `DJ Effects` and `Pitch Snap` plus the twelve Fleet Warzone effects from
+  `top-10-boards-mpc`, which publishes one zip per plug-in and so becomes twelve recipes. Each
+  installs its folder under `VST2 Plugins/`. The READMEs that state firmware say 1.4.0 or later
+  with Custom Plug-In Support, so the claims are `1.4.0.8`; `mpc-guitar` pins `v1.8.1` because its
+  newest release has no assets. `mpc-plugins` pins the aarch64 zip, skipping the armv7, SDK and
+  macOS builds in the same release, and installs only the zip's portable plug-in folder.
+  These recipes carry no `hosts: [stock]`: they install to the card's `VST2 Plugins/` and
+  run under whichever host reads it, so the Catalogue files them under `installs to the
+  card` (a stock-app host tag kept them out of that filter).
+- **Three more plug-ins verified.** `triphase-chorus` is a stock VST2 insert under `VST2 Plugins/`
+  for firmware 1.4.0.8, picking the `-mpc-sdk` zip rather than the macOS or Windows builds.
+  `verbal-sample` installs its Verbal Instrument and Verbal Sample folders into `Melodee/Plugins/`,
+  and `melodee-modules` its `Melodee Modules` folder, each claiming only its payload; their
+  projects state no stock firmware, so as Melodee hosts they claim both lines, 1.3.0.12 and 1.4.0.8.
+  Both VST2 recipes carry no `hosts: [stock]` so the Catalogue files them under `installs to
+  the card`; `melodee-modules` carries a hazard that it is an instrument plug-in whose
+  `Modules/` folder ships empty.
+- **Henry Skillz Free Effects verified as a VST2 Plugins bundle, not an installer.** The
+  `hs-effects-sampqol-v1.0.0` release carries one zip with sixteen effect folders under its
+  `VST2 Plugins` directory, copied straight to the card; the repo's newer releases are
+  single-effect zips, so the recipe pins the bundle tag. Claimed for `1.4.0.8` with
+  `hosts: sampqol-os` (SampQOL OS 0.5.2 or newer; 1.3 cannot load plugins). Also corrects
+  the draft's `plugin-installer` shape in `registry/layouts.json` to `card-folder`.
+- **Catalogue multi-select.** Installable rows carry a tick box and the toolbar's
+  `Install N selected` button runs them as one batch; the ticks stay ticked (and locked)
+  while the job runs and clear only as each package finishes, with a progress line under
+  the safety strip and the same count on the button. Selection survives filtering and
+  drops rows that stop being installable. An empty card's provisioning ticks now show
+  the same button instead of being hidden by the Card view's footer rule.
+- **A success line stays on the row.** Catalogue rows now show the `✓ ...` receipt too,
+  not only Card rows, and it lingers for a minute before clearing instead of vanishing
+  with the `installing N/M…` progress line.
+- **A blocked Catalogue row says why instead of offering Install.** GRIDZILLA showed
+  `Install` on a card whose boot slot MP Selector holds. The catalogue payload carries
+  `clash` and `clash_reason`, and a blocked row is dimmed with a `⚠ ... remove MP
+  Selector first` line and a `blocked` badge in place of the button. The clash line for
+  a refused Reinstall also names the package to remove now.
 - **README badges.** The README carries a row of badges under the version line: the
   `tests.yml` workflow status on `main`, the latest release, the MIT license, and
   Python `>=3.10`. The hand-maintained `N tests` count in the Tests section is gone;
@@ -39,6 +99,26 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Fixed
 
+- **The Card tab's kind strip counts what the card shows.** The strip was built from every
+  card-capable recipe rather than the card's own rows, so a card with 13 items read `All 47`
+  and offered a `Plug-in 34` tab that led to an empty list. The Card view now counts `on_card`
+  rows, matching the list below it.
+- **Recipe hazards show on the page.** `hazards:` rode in `/api/state` but no row printed it,
+  so games that stop for want of game data or ROMs looked broken with no note. Card and
+  Catalogue rows now print each hazard as a warn-coloured `⚠` line, and the Catalogue payload
+  carries `hazards` and `usage` too.
+- **The per-firmware build label sits on its own line.** The variant note under the version
+  wrapped beside the version on a short one and below a long one (`0.12.0` beside `1.4 build`,
+  `2.1A → 2.2J` with the label beneath); `.ver .meta` is now full-width and right-aligned, so
+  the label is always below the version.
+- **A refused Reinstall names the package to remove.** A tombstone whose boot slot is
+  held said `mpselector and gridzilla both claim the boot slot` and stopped there; the
+  way out is now on the line (`- remove MP Selector first`).
+- **A removal record with nothing left in the trash can be forgotten.** The page offered
+  Reinstall or nothing, so a refused tombstone (SampleBoot behind MP Selector) sat in
+  "Taken off this card" forever. Removed rows now carry a Forget button that drops the
+  tombstone, and `mpcpm forget <id>` does the same; a tombstone whose copy is still in the
+  trash is refused there ("Restore or Delete it first").
 - **A removed row with nothing left in the trash stops offering a restore.** Emptying the
   trash drops the copy and clears the tombstone's trash pointer, but the row still read
   "install again to restore" (#70). It now says the copy in the trash is gone; Reinstall

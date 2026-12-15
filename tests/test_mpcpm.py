@@ -513,6 +513,50 @@ def test_deleting_a_removal_keeps_the_record_that_it_was_removed(tmp_path, card)
     assert row.state == resolve.REMOVED
 
 
+def test_forget_drops_a_removal_record_whose_copy_is_gone(tmp_path, card):
+    from mpcpm import server
+
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    trash_rel = card.removed["thing"]["trash"]
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    # The copy is still in the trash: Restore or Delete is the choice, not Forget.
+    refused = app.forget(["thing"])
+    assert refused["forgotten"] == []
+    assert "still on the card" in refused["refused"][0]
+    assert "thing" in card.removed
+
+    install.delete_trashed(card, trash_rel)
+    assert card.removed["thing"]["trash"] is None
+    out = app.forget(["thing"])
+    assert out["forgotten"] == ["thing"] and out["refused"] == []
+    assert "thing" not in card.removed
+
+
+def test_catalogue_marks_and_explains_a_boot_slot_clash(tmp_path, card):
+    from mpcpm import server
+
+    steps = ["  - {mode: file, from: '*/autorun.sh', to: 'autorun.sh', claims: ['autorun.sh']}"]
+    write_recipe(tmp_path, id="mpselector", name="MP Selector", kind="launcher",
+                 repo="c/d", steps=steps)
+    write_recipe(tmp_path, id="gridzilla", name="GRIDZILLA", kind="os",
+                 repo="a/b", steps=steps)
+    state = card.state()
+    state.setdefault("installed", {})["mpselector"] = {
+        "version": "1.3.1", "sha256": "a" * 64, "files": [],
+        "claims": ["@boot"], "launcher": "mpselector"}
+    card.save_state(state)
+
+    app = server.App(Registry.load(tmp_path), card,
+                     github=FakeGitHub({"a/b": "1.4.0", "c/d": "1.3.1"}))
+    cat = {c["id"]: c for c in app.state()["catalogue"]}
+    assert cat["gridzilla"]["clash"] is True
+    assert "the boot slot" in cat["gridzilla"]["clash_reason"]
+    assert "remove MP Selector first" in cat["gridzilla"]["clash_reason"]
+
 def test_a_folder_the_card_will_not_give_up_keeps_its_row(tmp_path, card, monkeypatch):
     """rmtree reports nothing, so a survivor has to be looked for, not assumed."""
     recipe = write_recipe(tmp_path)
@@ -2911,7 +2955,7 @@ def test_the_seeded_copy_is_the_verified_set_and_no_drafts(tmp_path):
 
     assert reg.seed_registry(source, target) is True
     seeded = Registry.load(target)
-    assert len([r for r in seeded if r.verified]) == 13
+    assert len([r for r in seeded if r.verified]) == 47
     assert not [r for r in seeded if not r.verified]
     assert not (target / "drafts").exists()
     # Never overwrites: the second call is a no-op.

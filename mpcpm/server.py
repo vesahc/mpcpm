@@ -321,11 +321,10 @@ class App:
                 continue
             # Only the row's own clashes: conflicts audits the whole card, and the
             # same pre-existing fight was being printed on every installable row.
-            mine = [pair for pair in resolve.conflict_pairs(rows, self.card, {row.recipe.id})
-                    if row.recipe.id in (pair[0], pair[1])]
-            if mine:
+            line = resolve.clash_line_for(rows, self.card, row.recipe.id)
+            if line:
                 row.clash = True
-                row.reason += " (blocks install: " + resolve._clash_line(*mine[0]) + ")"
+                row.reason += " (blocks install: " + line + ")"
         # The card view answers "what can this card run"; a watched shop page with
         # no install steps is a catalogue entry, not a card item. It stays visible
         # there (and in search) without pretending it belongs on the card. A package
@@ -375,7 +374,7 @@ class App:
             # a sleeping volume.
             "scan": scan,
             "kinds": sorted({r.recipe.kind for r in visible}),
-            "catalogue": self.catalogue(found),
+            "catalogue": self.catalogue(found, rows),
             "catalogue_hint": self.catalogue_hint(),
             # What parking would do, computed here and written nowhere: the page
             # shows it and the button acts on it, so both read the same list.
@@ -566,7 +565,7 @@ class App:
         except Exception:  # noqa: BLE001 - a version we cannot order is not an update
             return None
 
-    def catalogue(self, found: list | None = None) -> list[dict]:
+    def catalogue(self, found: list | None = None, rows: list | None = None) -> list[dict]:
         """Everything known for this card's device family, installable or not."""
         stats = {}
         releases: dict = {}
@@ -602,6 +601,9 @@ class App:
             watch_read_at = None
             if recipe.watch_url and not recipe.repo and cached_watch(recipe.watch_url):
                 watch_read_at = watch_read(recipe.watch_url)
+            clash_reason = ""
+            if rows is not None and recipe.verified and target == "card":
+                clash_reason = resolve.clash_line_for(rows, self.card, recipe.id)
             out.append({
                 "id": recipe.id,
                 "name": recipe.name,
@@ -627,6 +629,8 @@ class App:
                 "pushed": stats.get(recipe.repo, {}).get("pushed"),
                 "released": (releases.get(recipe.repo) or {}).get("published"),
                 "summary": (recipe.summary or "")[:140],
+                "usage": recipe.usage or "",
+                "hazards": recipe.hazards,
                 "watch": bool(recipe.watch_url),
                 "watch_read_at": watch_read_at,
                 "layout": recipe.layout or inventory.get(recipe.id, ""),
@@ -642,6 +646,8 @@ class App:
                 "adoptable": bool(scanned.get(recipe.id) and scanned[recipe.id].adoptable),
                 "found_version": (scanned[recipe.id].version if recipe.id in scanned else None),
                 "staged": (staged.get(recipe.id) or {}).get("version"),
+                "clash": bool(clash_reason),
+                "clash_reason": clash_reason,
             })
         out.sort(key=lambda r: (r["kind"], -r["stars"], r["name"].lower()))
         return out
@@ -913,22 +919,38 @@ class App:
                     "firmware": self.card.firmware_recorded}
 
     def forget(self, ids: list[str]) -> dict:
-        """Drop adopted records, leaving every file where it is."""
+        """Drop adopted records, or a removal record with no trash copy left.
+
+        A removed row whose copy is gone has only its tombstone; forgetting that
+        clears the row and nothing else. A removal whose copy is still in the trash
+        is refused here: Restore or Delete is the choice that row offers.
+        """
         with self._lock:
             state = self.card.state()
             installed = state.get("installed", {})
+            removed = state.get("removed", {}) or {}
             dropped, refused = [], []
             for rid in ids:
                 entry = installed.get(rid)
-                if entry is None:
+                if entry is not None:
+                    if not entry.get("found"):
+                        refused.append(f"{rid}: installed by mpcpm, so its record is "
+                                       f"what remove works from")
+                    else:
+                        dropped.append(rid)
+                        installed.pop(rid, None)
+                    continue
+                tomb = removed.get(rid)
+                if tomb is None:
                     refused.append(f"{rid}: no record on this card")
-                elif not entry.get("found"):
-                    refused.append(f"{rid}: installed by mpcpm, so its record is what "
-                                   f"remove works from")
-                else:
-                    dropped.append(rid)
-            for rid in dropped:
-                installed.pop(rid, None)
+                    continue
+                rel = tomb.get("trash")
+                if rel and (self.card.root / rel).is_dir():
+                    refused.append(f"{rid}: its trash copy is still on the card - "
+                                   f"Restore or Delete it first")
+                    continue
+                dropped.append(rid)
+                removed.pop(rid, None)
             if dropped:
                 self.card.save_state(state)
                 self._card_changed(*dropped)

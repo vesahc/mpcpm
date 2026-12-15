@@ -199,6 +199,10 @@
          display:flex; gap:8px; align-items:center; justify-content:flex-end;
          flex-wrap:wrap; }
   .ver b { color:var(--fg); font-weight:600; }
+  /* A note under the version (the variant label) sits on its own full-width line,
+     right-aligned, so "1.4 build" lands below the version on every row instead of
+     beside a short one and below a long one. */
+  .ver .meta { flex-basis:100%; text-align:right; }
 
   .pill { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600;
           padding:3px 8px; border-radius:999px; border:1px solid var(--line);
@@ -282,6 +286,9 @@
   .safety { margin:10px 0 0; padding:7px 10px; font-size:11.5px; color:var(--warn);
             border-left:2px solid var(--warn); border-radius:0 6px 6px 0;
             background:color-mix(in srgb, var(--warn) 7%, transparent); }
+  .jobline { margin:10px 0 0; padding:7px 10px; font-size:12px; color:var(--accent);
+             border-left:2px solid var(--accent); border-radius:0 6px 6px 0;
+             background:color-mix(in srgb, var(--accent) 8%, transparent); }
 </style>
 </head>
 <body>
@@ -371,6 +378,7 @@
   <p class="safety" id="safety">⚠ Back up your card before any operation in this app.
     Verified means the install steps were checked, not that the package is safe:
     third-party packages install at your own risk.</p>
+  <p class="jobline" id="jobline" hidden></p>
 
   <div class="bar" id="bar">
     <div class="actions">
@@ -392,7 +400,6 @@
          hidden, which is the Card view. -->
     <div class="filters">
     <span id="checks">
-    <label class="check"><input type="checkbox" id="stockonly"> runs in stock app</label>
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="webonly"> opens in a browser</label>
@@ -406,6 +413,7 @@
         <option value="stars">most starred</option>
         <option value="released">newest release</option>
         <option value="kind" title="OS, boot menu, mod, plugin, game, tool">by type</option>
+        <option value="where">by where it runs</option>
         <option value="status">needs attention</option>
         <option value="name">name</option>
       </select>
@@ -479,9 +487,14 @@ const lastError = {};
 const carrying = new Set();
 const carryError = {};
 // What the last job did to this row. The bottom log is a transcript, and a row that
-// goes back to looking idle after an install reads as "nothing happened".
+// goes back to looking idle after an install reads as "nothing happened". The receipt
+// stays for a minute, then clears itself.
 const lastDone = {};
+const lastDoneTimers = {};
+const DONE_LINGER_MS = 60000;
 const picked = new Set();   // provisioning mode: what is ticked
+const catPicked = new Set();  // Catalogue batch install: ticked ids
+let syncPending = null;     // a batch ask that the server has not answered yet
 let shownRows = [];         // what is actually on screen, after filters and the limit
 // How many times a cold page has asked again, so a host that never answers does
 // not turn into a poll loop.
@@ -491,9 +504,9 @@ const SAVED_UI = (() => {
 })();
 // Sorts that exist. A saved choice from an older build must not fall through to
 // whichever branch happens to be last.
-const SORT_KEYS = ["stars", "released", "kind", "status", "name"];
+const SORT_KEYS = ["stars", "released", "kind", "where", "status", "name"];
 const ui = Object.assign(
-  { view: "card", kind: "all", sort: "stars", stockOnly: false, deskOnly: false, webOnly: false,
+  { view: "card", kind: "all", sort: "stars", deskOnly: false, webOnly: false,
   showAllFirmware: false,
     cardOnly: false, hideOnCard: false,
     dismissedLauncher: false, q: "", limit: 50 },
@@ -524,18 +537,17 @@ const WHERE = { desktop: "runs on this computer", browser: "runs in a browser",
 // row can even do: a stock-app mod patches the app, a system installs to the card, a
 // tool is carried for the computer. It is the grouping, and the chosen sort applies
 // inside each group.
-const WHERE_RANK = { card: 0, desktop: 1, stock: 2, browser: 3, docs: 4, other: 5 };
+const WHERE_RANK = { card: 0, desktop: 1, browser: 3, docs: 4, other: 5 };
 // The host group each filter narrows to: a heading is a button for its own block.
-const HOST_FILTER = { stock: "stockonly", card: "cardonly", desktop: "deskonly",
+const HOST_FILTER = { card: "cardonly", desktop: "deskonly",
                       browser: "webonly" };
-const HOST_UI = { stock: "stockOnly", card: "cardOnly", desktop: "deskOnly",
+const HOST_UI = { card: "cardOnly", desktop: "deskOnly",
                   browser: "webOnly" };
-const WHERE_GROUP = { stock: "runs in the stock app", card: "installs to the card",
+const WHERE_GROUP = { card: "installs to the card",
                       desktop: "runs on this computer", browser: "opens in a browser",
                       docs: "documentation", other: "elsewhere" };
 
 function whereOf(r) {
-  if (r.stock) return "stock";
   if (r.target === "card") return "card";
   return WHERE_RANK[r.target] !== undefined ? r.target : "other";
 }
@@ -622,7 +634,6 @@ function visibleRows() {
   const gone = trashedIds();
   let rows = state.rows.filter(r => !r.parked && !gone.has(r.id));
   if (ui.kind !== "all") rows = rows.filter(r => r.kind === ui.kind);
-  if (ui.stockOnly) rows = rows.filter(r => r.stock);
   rows = rows.filter(matchesQuery);
   if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
   else if (ui.sort === "released") {
@@ -632,8 +643,9 @@ function visibleRows() {
   else if (ui.sort === "status") {
     rows.sort((a, b) => (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
                         a.name.localeCompare(b.name));
-  } else {  // "kind": group by type, then by what needs attention, then name
-    rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
+  } else {  // "kind": group by type inside the card's own buckets, then attention, name
+    rows.sort((a, b) => (a.state === "removed" ? 1 : 0) - (b.state === "removed" ? 1 : 0) ||
+                        (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
                         (RANK[a.state] ?? 9) - (RANK[b.state] ?? 9) ||
                         a.name.localeCompare(b.name));
   }
@@ -673,6 +685,13 @@ function provisioning() {
   return state.rows.some(r => r.state === "new" && !r.clash);
 }
 
+// A Catalogue row that would offer Install: verified, fits this card, not on it,
+// and not blocked by a clash. Those are the ones a batch can carry.
+function catSelectable(r) {
+  return !!(r && r.target === "card" && r.verified && !r.on_card && !r.clash
+            && fitsFirmware(r));
+}
+
 function claimsClash(a, b) {
   const ca = new Set(a.claims || []);
   return (b.claims || []).some(c => ca.has(c));
@@ -710,7 +729,7 @@ function renderTabs() {
   // must not make All read 10 or remove the other tabs, or one click leaves the
   // strip with nowhere to go and reads as a freeze.
   const list = (ui.view === "catalogue" ? catalogueRows({ ignoreKind: true })
-    : (state.rows || []).filter(r => !r.parked && !gone.has(r.id))) || [];
+    : (state.rows || []).filter(r => r.on_card && !r.parked && !gone.has(r.id))) || [];
   const kinds = [["all", "All"]].concat(
     [...new Set(list.map(r => r.kind))].sort().map(k => [k, KIND_LABEL[k] || k]));
   kinds.forEach(([key, label]) => {
@@ -798,7 +817,6 @@ function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
     // is the desktop tools, the sites have their own box, and "installs to the card"
     // is the card block, so a stock-app patch that also lands on the card is not
     // counted twice.
-    if (ui.stockOnly) rows = rows.filter(r => whereOf(r) === "stock");
     if (ui.cardOnly) rows = rows.filter(r => whereOf(r) === "card");
     if (ui.deskOnly) rows = rows.filter(r => whereOf(r) === "desktop");
     if (ui.webOnly) rows = rows.filter(r => whereOf(r) === "browser");
@@ -808,15 +826,20 @@ function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
     if (ui.hideOnCard) rows = rows.filter(r => !r.recorded);
   }
   rows = rows.filter(matchesQuery);
-  if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0));
+  if (ui.sort === "stars") rows.sort((a, b) => (b.stars || 0) - (a.stars || 0) ||
+                                               a.name.localeCompare(b.name));
   else if (ui.sort === "released") {
     rows.sort((a, b) => (b.released || b.pushed || "").localeCompare(a.released || a.pushed || ""));
   }
   else if (ui.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
+  else if (ui.sort === "where") {
+    rows.sort((a, b) => (WHERE_RANK[whereOf(a)] ?? 9) - (WHERE_RANK[whereOf(b)] ?? 9) ||
+                        (b.stars || 0) - (a.stars || 0) ||
+                        a.name.localeCompare(b.name));
+  }
   else rows.sort((a, b) => (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99) ||
                           a.name.localeCompare(b.name));
-  // Sorting by where it runs comes first, with the chosen sort inside each group.
-  return byWhere(rows);
+  return rows;
 }
 
 // `searching` renders the whole catalogue with the tab's filters off, and it is the
@@ -832,8 +855,7 @@ function renderCatalogue(searching = false) {
   if (!rows.length) {
     // Name what emptied it. A filter that leaves an empty list looked like a fault
     // ("nothing in this view") rather than like the answer to a question.
-    const on = [ui.stockOnly ? "runs in stock app" : "",
-                ui.cardOnly ? "installs to the card" : "",
+    const on = [ui.cardOnly ? "installs to the card" : "",
                 ui.deskOnly ? "runs on a computer" : "",
                 ui.webOnly ? "opens in a browser" : "",
                 ui.hideOnCard ? "not installed" : ""].filter(Boolean);
@@ -846,22 +868,27 @@ function renderCatalogue(searching = false) {
   let lastKind = null;
   const hiddenByFirmware = ui.showAllFirmware || searching ? 0
     : (state.catalogue || []).filter(r => !fitsFirmware(r)).length;
+  const hostGrouped = ui.sort === "where";
   const perHost = {};
-  rows.forEach(r => { perHost[whereOf(r)] = (perHost[whereOf(r)] || 0) + 1; });
+  if (hostGrouped) {
+    rows.forEach(r => { perHost[whereOf(r)] = (perHost[whereOf(r)] || 0) + 1; });
+  }
   rows.forEach(r => {
-    const host = whereOf(r);
-    if (host !== last) {
-      const filter = HOST_FILTER[host];
-      const head = el(filter ? "button" : "div", filter ? "groupbtn" : "group",
-                      (WHERE_GROUP[host] || host) + (filter ? `  ${perHost[host]}` : ""));
-      if (filter) {
-        if (document.getElementById(filter).checked) head.classList.add("on");
-        head.title = `show only these ${perHost[host]}`;
-        head.onclick = () => setHostFilter(host);
+    if (hostGrouped) {
+      const host = whereOf(r);
+      if (host !== last) {
+        const filter = HOST_FILTER[host];
+        const head = el(filter ? "button" : "div", filter ? "groupbtn" : "group",
+                        (WHERE_GROUP[host] || host) + (filter ? `  ${perHost[host]}` : ""));
+        if (filter) {
+          if (document.getElementById(filter).checked) head.classList.add("on");
+          head.title = `show only these ${perHost[host]}`;
+          head.onclick = () => setHostFilter(host);
+        }
+        box.append(head);
+        last = host;
+        lastKind = null;
       }
-      box.append(head);
-      last = host;
-      lastKind = null;
     }
     // A type heading only means something when type is the chosen order; under any
     // other sort it would repeat the same heading every few rows.
@@ -872,6 +899,23 @@ function renderCatalogue(searching = false) {
     const row = el("div", "row cat");
     const left = el("div");
     const name = el("div", "name");
+    if (catSelectable(r)) {
+      const tick = el("input", "pick");
+      tick.type = "checkbox";
+      tick.checked = catPicked.has(r.id);
+      const locked = busy || !!syncPending
+        || !!(state.sync_job && state.sync_job.running);
+      tick.disabled = locked;
+      tick.title = locked
+        ? "Installing - the selection is locked until this batch finishes"
+        : "Tick to include this install in a batch";
+      tick.onchange = () => {
+        if (tick.checked) catPicked.add(r.id);
+        else catPicked.delete(r.id);
+        render();
+      };
+      name.append(tick);
+    }
     const label = r.name;
     const href = r.repo_url || r.homepage;
     if (href) {
@@ -941,6 +985,7 @@ function renderCatalogue(searching = false) {
       : (r.layout ? `layout recognised (${r.layout}), but no install steps yet`
                   : "no install steps yet: the archive layout is unrecognised");
     if (!fits && r.target === "card") row.classList.add("blocked");
+    if (r.clash && r.target === "card") row.classList.add("blocked");
     // Someone else's hardware evidence, and only for the firmware on this card:
     // a report about 1.3 says nothing about a 1.4 card. It is a report - say who
     // made it and link where, so it never reads like our own verification.
@@ -977,7 +1022,16 @@ function renderCatalogue(searching = false) {
       left.append(el("div", "meta", `page read ${ago(age)}`));
     }
     if (why) left.append(el("div", "meta why", why));
+    (r.hazards || []).forEach(h => left.append(el("div", "meta warnline", "⚠ " + h)));
+    if (r.clash && r.target === "card" && r.clash_reason) {
+      left.append(el("div", "meta warnline", "⚠ " + r.clash_reason));
+    }
     if (reported) left.append(reported);
+    if (lastError[r.id]) {
+      left.append(el("div", "meta why", "✗ " + lastError[r.id]));
+    } else if (lastDone[r.id]) {
+      left.append(el("div", "meta done", "✓ " + lastDone[r.id]));
+    }
 
     // The right line, in the Card row's words and order: the version, the state pill,
     // then the date (which the Card row has no place for), with the action in its own
@@ -1075,6 +1129,10 @@ function renderCatalogue(searching = false) {
     } else if (r.target === "card" && r.on_card) {
       // Recognised with nothing to track: the version column names it, and the row's
       // own line says there are no install steps. No badge repeating the version.
+    } else if (r.target === "card" && r.verified && fits && r.clash) {
+      const b = el("span", "badge", "blocked");
+      b.title = r.clash_reason || "";
+      badge.append(b);
     } else if (r.target === "card" && r.verified && fits) {
       const b = el("button", "invite", "Install");
       b.title = `downloads and installs ${r.latest || "the latest release"} to this card`;
@@ -1103,8 +1161,29 @@ function renderCatalogue(searching = false) {
     box.append(row);
   });
 
-  for (const id of ["update", "installall", "dry"]) {
+  for (const id of ["update", "dry"]) {
     document.getElementById(id).hidden = true;
+  }
+  const instBtn = document.getElementById("installall");
+  const job = state.sync_job || {};
+  const active = job.running || !!syncPending;
+  const canPick = rows.some(catSelectable);
+  instBtn.hidden = !(canPick || catPicked.size > 0 || active);
+  if (active) {
+    const total = job.running ? (job.total || 0) : (syncPending.total || 0);
+    const done = job.running ? Math.min((job.done || 0) + 1, total || 1) : 1;
+    const dryRun = job.running ? job.dry_run : (syncPending ? syncPending.dryRun : false);
+    instBtn.textContent = `${dryRun ? "Checking" : "Installing"} ${done}/${total || "?"}…`;
+    instBtn.title = job.current ? "Working on " + job.current : "";
+    instBtn.disabled = true;
+  } else {
+    instBtn.textContent = catPicked.size ? `Install ${catPicked.size} selected` : "Select items";
+    instBtn.title = "Tick the installable rows, then install them in one batch";
+    instBtn.disabled = busy || catPicked.size === 0;
+    instBtn.onclick = () => {
+      const ids = [...catPicked];
+      sync(ids, false);
+    };
   }
   const newer = (state.catalogue || []).filter(r => r.installed && r.newer &&
                                                    r.newer !== r.installed).length;
@@ -1620,9 +1699,33 @@ async function parkOne(id, name) {
   await refresh();
 }
 
+function renderJobLine() {
+  const jl = document.getElementById("jobline");
+  const j = (state && state.sync_job) || {};
+  const running = j.running || !!syncPending;
+  if (!running) {
+    jl.hidden = true;
+    jl.textContent = "";
+    return;
+  }
+  const total = j.running ? (j.total || 0) : (syncPending.total || 0);
+  const done = j.running ? Math.min((j.done || 0) + 1, total || 1) : 1;
+  const currentId = j.running ? j.current : "";
+  const cur = currentId
+    ? (((state.rows || []).find(r => r.id === currentId) || {}).name || currentId)
+    : "";
+  const dryRun = j.running ? j.dry_run : (syncPending ? syncPending.dryRun : false);
+  const verb = dryRun ? "Checking" : "Installing";
+  jl.textContent = `${verb} ${total} package${total === 1 ? "" : "s"}` +
+    (total ? ` - ${done}/${total}` : "") + (cur ? ` ${cur}` : "") +
+    "… this can take a few minutes. Ticks stay until each package finishes.";
+  jl.hidden = false;
+}
+
 function render() {
   if (!state || !state.card) return;   // first paint can beat /api/state
   const s = state;
+  renderJobLine();
   // Card-only actions; the catalogue view hides them (it has per-row actions).
   for (const id of ["update", "installall", "dry"]) {
     document.getElementById(id).hidden = false;
@@ -1632,6 +1735,10 @@ function render() {
     if (!s.rows.find(r => r.id === id && (r.state === "new" || r.state === "removed"))) {
       picked.delete(id);
     }
+  }
+  for (const id of [...catPicked]) {
+    const r = (s.catalogue || []).find(x => x.id === id);
+    if (!catSelectable(r)) catPicked.delete(id);
   }
   // The checks are the Catalogue's filter row. Without them (the Card view, and
   // search, which hides the checks too) that row holds only the sort control, so it
@@ -1768,19 +1875,19 @@ function render() {
   const kindGrouped = ui.sort === "kind" && ui.kind === "all";
   const prov = provisioning();
   rows.forEach(r => {
-    if (!kindGrouped) {
-      // Two different claims share this list: what is on the card, and what is
-      // recorded as having been taken off it. Side by side they read as one list
-      // of card contents, so say which is which.
-      const bucket = r.state === "removed" ? "off" : "on";
-      if (bucket !== lastBucket) {
-        box.append(el("div", "group", bucket === "on"
-          ? `On this card · ${rows.filter(x => x.state !== "removed").length}`
-          : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
-        lastBucket = bucket;
-      }
-    } else if (ui.sort === "kind" && ui.kind === "all" && r.kind !== lastKind) {
-      box.append(el("div", "group", KIND_LABEL[r.kind] || r.kind));
+    // Two different claims share this list: what is on the card, and what is
+    // recorded as having been taken off it. Side by side they read as one list
+    // of card contents, so say which is which - under every sort, including type.
+    const bucket = r.state === "removed" ? "off" : "on";
+    if (bucket !== lastBucket) {
+      box.append(el("div", "group", bucket === "on"
+        ? `On this card · ${rows.filter(x => x.state !== "removed").length}`
+        : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
+      lastBucket = bucket;
+      lastKind = null;
+    }
+    if (kindGrouped && r.kind !== lastKind) {
+      box.append(el("div", "meta groupkind", KIND_LABEL[r.kind] || r.kind));
       lastKind = r.kind;
     }
     // A build the firmware refuses is a warning, not a broken card: SampleBoot
@@ -1897,6 +2004,11 @@ function render() {
     if (r.installed && r.device_action) {
       left.append(el("div", "meta why", "on the MPC: " + r.device_action));
     }
+    // A hazard is something with consequences the recipe records: missing game
+    // data, ROMs to supply, a prompt that breaks something. It rode in state but
+    // no row printed it, so a game that stops for want of data looked broken.
+    (r.hazards || []).forEach(h =>
+      left.append(el("div", "meta warnline", "⚠ " + h)));
 
     // Progress and its receipt go last. Everything above describes the package; this
     // line is what the tool is doing to it right now, and it reads as a footnote to
@@ -2000,6 +2112,14 @@ function render() {
       b.onclick = () => forgetOne(r.id, r.name);
       act.append(b);
     }
+    // A removal record whose copy is gone has nothing left to restore; Forget
+    // drops the record so the row stops sitting in "Taken off this card".
+    if (r.state === "removed") {
+      const b = el("button", "ghost", "Forget");
+      b.title = "Drops the removal record. Its copy is already gone, so nothing else changes";
+      b.onclick = () => forgetOne(r.id, r.name, true);
+      act.append(b);
+    }
 
     row.append(left, ver, pill, act);
     box.append(row);
@@ -2011,7 +2131,7 @@ function render() {
 
   const ready = updatable(rows);
   const fresh = installable(rows);
-  const narrowed = ui.kind !== "all" || ui.stockOnly;
+  const narrowed = ui.kind !== "all";
 
   const btn = document.getElementById("update");
   btn.textContent = ready.length
@@ -2056,10 +2176,10 @@ function render() {
                  + "No file is written, and Forget undoes it";
   adoptBtn.disabled = busy || adoptable.length < 2;
   adoptBtn.onclick = () => adoptMany(adoptable.map(r => r.id));
-  // Nothing on this page installs: a package that is not on the card belongs to the
-  // Catalogue, which has the filters for it. The footer says how many fit and takes
-  // you there with those filters already set.
-  document.getElementById("installall").hidden = true;
+  // Nothing on this page installs unless it is an empty card being provisioned: a
+  // package that is not on the card belongs to the Catalogue, which has the filters
+  // for it and its own batch ticks. The footer says how many fit and takes you there.
+  document.getElementById("installall").hidden = !prov;
   document.getElementById("dry").title =
     "Shows what the two buttons above would do, without downloading anything";
   const foot = document.getElementById("foot");
@@ -2186,7 +2306,9 @@ document.getElementById("tokensave").onclick = async () => {
 
 async function sync(ids, dryRun) {
   if (busy) return;
-  busy = true; render();
+  busy = true;
+  syncPending = { total: ids.length, dryRun: !!dryRun };
+  render();
   const names = new Map(((state && state.rows) || []).map(r => [r.id, r.name]));
   log(`${dryRun ? "checking" : "installing"} ${ids.length} package` +
       `${ids.length === 1 ? "" : "s"}…`);
@@ -2222,6 +2344,12 @@ async function sync(ids, dryRun) {
                 (r.retired ? ` · old folder to the trash` : "");
           }
           if (r.ok) {
+            clearTimeout(lastDoneTimers[r.id]);
+            lastDoneTimers[r.id] = setTimeout(() => {
+              delete lastDone[r.id];
+              delete lastDoneTimers[r.id];
+              if (state) render();
+            }, DONE_LINGER_MS);
             log(`${dryRun ? "would install" : "installed"} ${r.name || r.id} ` +
                 `${r.version || ""} - ${r.files || 0} files` +
                 (r.device_action ? `\n   on the MPC: ${r.device_action}` : ""));
@@ -2236,6 +2364,7 @@ async function sync(ids, dryRun) {
   } catch (e) {
     log("✗ " + e, true);
   } finally {
+    syncPending = null;
     busy = false;
     await refresh();
   }
@@ -2404,11 +2533,15 @@ async function adoptMany(ids) {
   await refresh();
 }
 
-async function forgetOne(id, name) {
+async function forgetOne(id, name, removed = false) {
   const ok = confirm(
-    `Forget the record for ${name}?\n\n` +
-    `The files stay exactly where they are; mpcpm only stops tracking it, and you ` +
-    `can adopt it again at any time.`);
+    removed
+      ? `Forget the removal record for ${name}?\n\n` +
+        `The copy in the trash is gone; this clears the record so ${name} is no ` +
+        `longer listed as removed. Nothing else on the card changes.`
+      : `Forget the record for ${name}?\n\n` +
+        `The files stay exactly where they are; mpcpm only stops tracking it, and you ` +
+        `can adopt it again at any time.`);
   if (!ok) return;
   try {
     const res = await fetch("/api/forget", {
@@ -2417,7 +2550,8 @@ async function forgetOne(id, name) {
     });
     const data = await res.json();
     if (data.ok && (data.forgotten || []).length) {
-      log(`forgot ${name}; its files are exactly as they were`);
+      log(removed ? `forgot the removal record for ${name}`
+                  : `forgot ${name}; its files are exactly as they were`);
     } else {
       const why = (data.refused || data.errors || ["failed"]).join("; ");
       log("✗ " + why, true);
@@ -2749,7 +2883,6 @@ document.querySelectorAll("#viewswitch button").forEach(b => {
 
 // Restore the controls from what was saved last time.
 document.getElementById("sort").value = ui.sort;
-document.getElementById("stockonly").checked = ui.stockOnly;
 document.getElementById("q").value = ui.q || "";
 document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";

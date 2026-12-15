@@ -1,0 +1,39 @@
+id: mpc-nam-player
+name: NAM Player
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- nam
+- profile-player
+- knob-fx
+summary: A Neural Amp Modeler (A1/A2) profile player for the MPC Sample, run as a Knob FX, with a web
+  UI over USB.
+homepage: https://github.com/iwazowsky/mpc-nam-player
+source:
+  type: github
+  repo: iwazowsky/mpc-nam-player
+  asset: ^nam-player-.*-mpc\.zip$
+catalog_id: mpc-nam-player
+requires:
+  firmware:
+  - 1.4.0.8
+usage: 'Knob FX: the two knobs pick the profile folder and model. Put your .nam captures in NAM Profiles/
+  at the card root.'
+notes: The README requires firmware 1.4.0 or later and records a 1.4.0.8 MPC Sample run on 25 November
+  2026. Your own .nam profiles live in `NAM Profiles/` at the card root, beside `VST2 Plugins/` on purpose
+  so updating the plugin never touches them; this recipe installs the plugin only, which carries two demo
+  profiles.
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'NAM Player appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
+install:
+- mode: tree
+  from: Vazgen - VST - NAM Player
+  to: VST2 Plugins/Vazgen - VST - NAM Player
+  claims:
+  - VST2 Plugins/Vazgen - VST - NAM Player

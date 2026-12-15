@@ -1,0 +1,38 @@
+id: triphase-chorus
+name: TriPhase Chorus (Proxi)
+kind: plugin
+status: verified
+catalog_id: triphase-chorus
+tags:
+- plugin
+- vst
+- effect
+- chorus
+- knob-fx
+summary: A circuit model of the Kawai SX-240 Ensemble triple-phase bucket-brigade chorus, run as Knob
+  FX on the MPC Sample.
+homepage: https://github.com/mansj/triphase-chorus
+source:
+  type: github
+  repo: mansj/triphase-chorus
+  asset: ^TriPhase-Chorus-.*-mpc-sdk\.zip$
+requires:
+  firmware:
+  - 1.4.0.8
+usage: 'MIDI Config: enable Dev Enhancements (Beta) and Custom Plug-In Support. Load it as an insert effect;
+  it is listed as TriPhase Chorus.'
+notes: The release publishes macOS, Windows and -mpc-sdk zips; the -mpc-sdk zip carries the importer folder
+  for MPC standalones with both arm32 and arm64 builds, and is the MPC Sample build. The README requires
+  MPC Sample firmware v1.4.0 or later with Custom Plug-In Support and says to copy the folder to VST2
+  Plugins. The archive's INSTALL.txt and README.md at the top level are not installed.
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'TriPhase Chorus appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
+install:
+- mode: tree
+  from: Proxi - VST - TriPhase Chorus
+  to: VST2 Plugins/Proxi - VST - TriPhase Chorus
+  claims:
+  - VST2 Plugins/Proxi - VST - TriPhase Chorus

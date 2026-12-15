@@ -377,16 +377,35 @@ def annotate_reinstalls(rows: list[Row], card: Card) -> list[Row]:
     obstacle is a path claim, so it is asked for here rather than in the resolver,
     which only sees one recipe at a time.
     """
+    names = {r.recipe.id: r.recipe.name for r in rows}
     for row in rows:
         if row.state != State.REMOVED:
             continue
-        clash = conflicts(rows, card, {row.recipe.id})
-        if not clash:
+        line = clash_line_for(rows, card, row.recipe.id)
+        if not line:
             continue
         row.reinstallable = False
-        row.reason += "; a reinstall would be refused: " + clash[0].replace(
-            " - only one can own it", "")
+        row.reason += "; a reinstall would be refused: " + line
     return rows
+
+
+def clash_line_for(rows: list[Row], card: Card, rid: str) -> str:
+    """A blocking clash line for one package, naming the installed package to remove.
+
+    The way out belongs on the line: `mpselector and gridzilla both claim the boot
+    slot` sends a reader looking for a path when the answer is one Remove away.
+    Empty string when nothing blocks it.
+    """
+    pairs = [p for p in conflict_pairs(rows, card, {rid}) if rid in (p[0], p[1])]
+    if not pairs:
+        return ""
+    owner, other, path = pairs[0]
+    line = _clash_line(owner, other, path).replace(" - only one can own it", "")
+    blocker = other if owner == rid else owner
+    if blocker in card.installed:
+        names = {r.recipe.id: r.recipe.name for r in rows}
+        line += f" - remove {names.get(blocker, blocker)} first"
+    return line
 
 
 def conflict_pairs(rows: list[Row], card: Card, selected: set[str] | None = None,

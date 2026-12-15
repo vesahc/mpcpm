@@ -29,7 +29,7 @@ the ceiling from 60 requests an hour to 5000; see the README for how to make one
 |---|---|---|---|
 | **Remove** | an installed one, whose files mpcpm wrote | moves them into `.mpcpm/trash/<stamp>-<id>/` and keeps the record that puts them back | `restore <id>` |
 | **Park** | a system this firmware refuses, SampleBoot only | renames `autorun/mods/<Name>` to `_<Name>`, so the menu skips it. Nothing is deleted | `unpark` |
-| **Forget** | an adopted one, whose files mpcpm never wrote | drops mpcpm's record of it. The files stay where they are | `adopt` again |
+| **Forget** | an adopted one, whose files mpcpm never wrote; or a removed one whose copy is gone | drops mpcpm's record of it (for a removed one, the tombstone only). The files stay where they are | `adopt` again |
 | **Delete** | a trash row, either kind | deletes that one trash folder for good | none; `empty-trash --all` is the bulk form |
 
 `remove --forget` drops a removal record without restoring it. Nothing is deleted by
@@ -146,10 +146,10 @@ plain Akai app is not evidence the mod failed.
 
 ## The catalogue, and the 60-request wall
 
-Thirteen recipes are verified by hand and committed. The rest is generated: `mpcpm
+Forty-seven recipes are verified by hand and committed. The rest is generated: `mpcpm
 import` clones the [samplemods.com](https://samplemods.com/) catalogue and adds the
 runmpc listing, writing about 130 drafts into gitignored directories, so a fresh clone
-has thirteen packages rather than a catalogue, and the page says so. That data belongs
+has forty-seven packages rather than a catalogue, and the page says so. That data belongs
 to Sample Mods, is licensed CC BY 4.0, and every draft carries its source in a
 `catalog:` field.
 

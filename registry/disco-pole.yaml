@@ -1,0 +1,38 @@
+id: disco-pole
+name: Disco Pole
+kind: plugin
+status: verified
+tags:
+- plugin
+- vst
+- effect
+- filter
+- knob-fx
+summary: A resonant four-pole low-pass Knob FX with input drive and envelope modulation, inspired by the
+  Waldorf MiniWorks 4-Pole.
+homepage: https://github.com/baktagurk/disco-pole
+source:
+  type: github
+  repo: baktagurk/disco-pole
+  asset: ^disco-pole-.*\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+catalog_id: disco-pole
+requires:
+  firmware:
+  - 1.4.0.8
+usage: 'MIDI Config: enable Dev Enhancements (Beta) and Custom Plug-In Support. SHIFT and KNOB FX opens
+  FX Select; choose Disco Pole.'
+notes: 'Copy-in shape: the archive''s `Clark F - VST - Disco Pole/` folder goes under `VST2 Plugins/`;
+  the top-level user guide is not installed. The README and user guide require firmware 1.4.0 or later
+  with Custom Plug-In Support.'
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'Disco Pole appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
+install:
+- mode: tree
+  from: Clark F - VST - Disco Pole
+  to: VST2 Plugins/Clark F - VST - Disco Pole
+  claims:
+  - VST2 Plugins/Clark F - VST - Disco Pole

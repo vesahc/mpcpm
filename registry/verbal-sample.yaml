@@ -1,0 +1,54 @@
+id: verbal-sample
+name: Verbal Sample
+kind: plugin
+status: verified
+catalog_id: verbal-sample
+tags:
+- plugin
+- melodee
+- synth
+- vocal
+- pitch
+summary: 'Two ARM64 Melodee plug-ins from Verbal by Paul Weigl: the Verbal Instrument synth and the Verbal
+  Sample pitch-tracking effect.'
+homepage: https://github.com/MartialsArt82/verbal-sample
+source:
+  type: github
+  repo: MartialsArt82/verbal-sample
+  asset: ^Verbal-Sample-.*-mpc-sample\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.8
+hosts:
+- melodee-sample
+usage: Verbal Instrument is picked as the sound of a Plugin track; Verbal Sample is a track
+  effect (SHIFT + KNOB FX), not an instrument. For live microphone input put Verbal Sample on a MIDI
+  track's effect chain after setting that track's Audio page to INPUT Mic and MONITOR On (Melodee 0.11.0).
+hazards:
+- 'Verbal Sample does not load on a Plugin track: it is an audio effect, not an instrument. Use a MIDI
+  track''s effect chain (SHIFT + KNOB FX) and its B3 EDIT - B2 MAP - Audio page with INPUT Mic and
+  MONITOR On for live input.'
+notes: 'The README says to copy the Verbal Instrument and Verbal Sample folders into Melodee/Plugins/;
+  no root installer. The project states no stock firmware and the host is Melodee, so the claim follows
+  Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 was tried on a 1.4.0.8 card: Verbal Instrument loads on a Plugin track in Melodee; Verbal Sample has not been loaded. v0.2.2 is a pre-release: the instrument''s
+  hardware testing is pending, and the effect''s MIDI-track microphone route was confirmed on Melodee
+  0.11.0. The release also carries previews and guides, which are not installed.'
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'Verbal Instrument loads on a Plugin track in Melodee on a 1.4.0.8 card; Verbal Sample effect
+    has not been loaded.'
+  url: 'https://github.com/vesahc/mpcpm'
+install:
+- mode: tree
+  from: Verbal Instrument
+  to: Melodee/Plugins/Verbal Instrument
+  claims:
+  - Melodee/Plugins/Verbal Instrument/VerbalInstrument.so
+- mode: tree
+  from: Verbal Sample
+  to: Melodee/Plugins/Verbal Sample
+  claims:
+  - Melodee/Plugins/Verbal Sample/VerbalSample.so

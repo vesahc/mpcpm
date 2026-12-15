@@ -223,50 +223,34 @@
   }
  },
  "hdslave-anvil-synth": {
-  "layout": "stock-plugin",
-  "title": "plug-in binaries for the stock firmware",
-  "checked": "2026-12-07",
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-15",
   "proposed": {
    "install": [
     {
-     "mode": "file",
-     "from": "Plugins/Anvil.clap",
-     "to": "Plugins/Anvil.clap",
-     "claims": [
-      "Plugins/Anvil.clap"
-     ]
-    },
-    {
      "mode": "tree",
-     "from": "PluginDocs/hdslave Anvil-docs",
-     "to": "PluginDocs/hdslave Anvil-docs",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
      "claims": [
-      "PluginDocs/hdslave Anvil-docs"
+      "Melodee/Plugins/hdslave/hdslave Anvil.clap"
      ]
     }
    ]
   }
  },
  "hdslave-cortex-filter": {
-  "layout": "stock-plugin",
-  "title": "plug-in binaries for the stock firmware",
-  "checked": "2026-12-07",
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-15",
   "proposed": {
    "install": [
     {
-     "mode": "file",
-     "from": "Plugins/CortexFilter.clap",
-     "to": "Plugins/CortexFilter.clap",
-     "claims": [
-      "Plugins/CortexFilter.clap"
-     ]
-    },
-    {
      "mode": "tree",
-     "from": "PluginDocs/hdslave Cortex Filter-docs",
-     "to": "PluginDocs/hdslave Cortex Filter-docs",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
      "claims": [
-      "PluginDocs/hdslave Cortex Filter-docs"
+      "Melodee/Plugins/hdslave/hdslave Cortex Filter.clap"
      ]
     }
    ]
@@ -392,50 +376,34 @@
   }
  },
  "hdslave-reverie-synth": {
-  "layout": "stock-plugin",
-  "title": "plug-in binaries for the stock firmware",
-  "checked": "2026-12-07",
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-15",
   "proposed": {
    "install": [
     {
-     "mode": "file",
-     "from": "Plugins/Reverie.clap",
-     "to": "Plugins/Reverie.clap",
-     "claims": [
-      "Plugins/Reverie.clap"
-     ]
-    },
-    {
      "mode": "tree",
-     "from": "PluginDocs/hdslave Reverie-docs",
-     "to": "PluginDocs/hdslave Reverie-docs",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
      "claims": [
-      "PluginDocs/hdslave Reverie-docs"
+      "Melodee/Plugins/hdslave/hdslave Reverie.clap"
      ]
     }
    ]
   }
  },
  "hdslave-slink-synth": {
-  "layout": "stock-plugin",
-  "title": "plug-in binaries for the stock firmware",
-  "checked": "2026-12-07",
+  "layout": "melodee-plugin",
+  "title": "plug-ins Melodee loads from its own folder",
+  "checked": "2026-12-15",
   "proposed": {
    "install": [
     {
-     "mode": "file",
-     "from": "Plugins/TB-MPC-3-P-0.clap",
-     "to": "Plugins/TB-MPC-3-P-0.clap",
-     "claims": [
-      "Plugins/TB-MPC-3-P-0.clap"
-     ]
-    },
-    {
      "mode": "tree",
-     "from": "PluginDocs/hdslave Slink-docs",
-     "to": "PluginDocs/hdslave Slink-docs",
+     "from": "Melodee/Plugins/hdslave",
+     "to": "Melodee/Plugins/hdslave",
      "claims": [
-      "PluginDocs/hdslave Slink-docs"
+      "Melodee/Plugins/hdslave/hdslave TB-MPC-3-P-0.clap"
      ]
     }
    ]
@@ -496,9 +464,36 @@
   }
  },
  "hs-mpc-free": {
-  "layout": "plugin-installer",
-  "title": "a package that ships its own installer script",
-  "checked": "2026-12-07"
+  "layout": "card-folder",
+  "title": "one folder, nothing that runs",
+  "checked": "2026-12-15",
+  "proposed": {
+   "install": [
+    {
+     "mode": "tree",
+     "from": "*/VST2 Plugins",
+     "to": "VST2 Plugins",
+     "claims": [
+      "VST2 Plugins/Henry Skillz - VST - HS-25 Mod",
+      "VST2 Plugins/Henry Skillz - VST - HS-30 Delay",
+      "VST2 Plugins/Henry Skillz - VST - HS-40 Effect",
+      "VST2 Plugins/Henry Skillz - VST - HS-Bass Focus",
+      "VST2 Plugins/Henry Skillz - VST - HS-Bus Compressor",
+      "VST2 Plugins/Henry Skillz - VST - HS-Channel Strip",
+      "VST2 Plugins/Henry Skillz - VST - HS-Crush",
+      "VST2 Plugins/Henry Skillz - VST - HS-Drive Sat",
+      "VST2 Plugins/Henry Skillz - VST - HS-HF Exciter",
+      "VST2 Plugins/Henry Skillz - VST - HS-Heat",
+      "VST2 Plugins/Henry Skillz - VST - HS-Para EQ",
+      "VST2 Plugins/Henry Skillz - VST - HS-Pump",
+      "VST2 Plugins/Henry Skillz - VST - HS-Saturator",
+      "VST2 Plugins/Henry Skillz - VST - HS-Scratch",
+      "VST2 Plugins/Henry Skillz - VST - HS-Talkbox",
+      "VST2 Plugins/Henry Skillz - VST - HS-Tube Strip"
+     ]
+    }
+   ]
+  }
  },
  "kaosample": {
   "layout": "autorun-fragment",

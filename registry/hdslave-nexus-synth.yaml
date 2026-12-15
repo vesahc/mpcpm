@@ -1,0 +1,39 @@
+id: hdslave-nexus-synth
+name: hdslave Nexus
+kind: plugin
+status: verified
+catalog_id: hdslave-nexus-synth
+tags:
+- plugin
+- clap
+- synth
+summary: Mutable Instruments Plaits' 24 models as a polyphonic CLAP synth.
+homepage: https://github.com/hdslave/hdslave-Nexus-Synth
+source:
+  type: github
+  repo: hdslave/hdslave-Nexus-Synth
+  asset: ^hdslave-Nexus-MPC-Sample-v.*\.zip$
+  sha256_asset: \.zip\.sha256$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.8
+hosts:
+- melodee-sample
+- hdslaveos
+notes: 'The MPC Sample build is the asset this pattern names; the same repo also publishes SP-16 and desktop
+  builds, which the pattern skips. The archive holds `Melodee/Plugins/hdslave/` with the .clap beside
+  its licences and docs, so the install copies the vendor folder and claims only the payload: several
+  hdslave plug-ins share that folder. The project READMEs state no stock firmware. They run inside Melodee
+  and hdslaveOS, so the firmware claim follows Melodee''s lines, 1.3.0.12 and 1.4.0.8; 1.4 was tested on a 1.4.0.8 card: the plug-in lists and opens in Melodee.'
+tested:
+- by: vesahc
+  firmware: '1.4.0.8'
+  note: 'hdslave Nexus lists in Melodee''s plugin browser and opens its screen on a 1.4.0.8 card.'
+  url: 'https://github.com/vesahc/mpcpm'
+install:
+- mode: tree
+  from: Melodee/Plugins/hdslave
+  to: Melodee/Plugins/hdslave
+  claims:
+  - Melodee/Plugins/hdslave/hdslave Nexus.clap
