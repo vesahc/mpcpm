@@ -18,8 +18,6 @@ catalog_id: mpc-plugins
 requires:
   firmware:
   - 1.4.0.8
-hosts:
-- stock
 usage: 'Knob FX: knob 1 is the Macro knob, centre is off and either end drives the effect.'
 notes: The release publishes armv7, aarch64, SDK and macOS zips; the aarch64 build is the MPC Sample one.
   The README says MPC Sample effects run as Knob FX on firmware 1.4.0 or later with Custom Plug-In Support,

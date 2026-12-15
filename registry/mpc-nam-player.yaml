@@ -20,8 +20,6 @@ catalog_id: mpc-nam-player
 requires:
   firmware:
   - 1.4.0.8
-hosts:
-- stock
 usage: 'Knob FX: the two knobs pick the profile folder and model. Put your .nam captures in NAM Profiles/
   at the card root.'
 notes: The README requires firmware 1.4.0 or later and records a 1.4.0.8 MPC Sample run on 25 November

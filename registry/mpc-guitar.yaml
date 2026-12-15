@@ -25,8 +25,6 @@ variants:
   release: v1.8.1
   asset: ^mpc-guitar-.*-mpc\.zip$
   label: MPC Sample build
-hosts:
-- stock
 usage: 'Knob FX: knobs 1 to 3 are Gain, Tone and Mix; SHIFT and knob 1 selects the cab. Your own IRs go
   in Content/IRs/ inside the plugin folder.'
 notes: The README's MPC Sample section says the effect targets Knob FX on firmware 1.4.0+, with Custom
