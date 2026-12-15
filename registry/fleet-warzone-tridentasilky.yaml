@@ -26,7 +26,7 @@ notes: One of twelve separate plugin zips published in one release by top-10-boa
 tested:
 - by: vesahc
   firmware: '1.4.0.8'
-  note: 'Fleet Warzone TridentASilky appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8
+  note: 'Fleet Warzone TridentASilky appears and runs in SampQOL and Melodee on a 1.4.0.8
     card.'
   url: 'https://github.com/vesahc/mpcpm'
 install:

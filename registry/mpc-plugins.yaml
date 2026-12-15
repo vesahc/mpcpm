@@ -26,7 +26,7 @@ notes: The release publishes armv7, aarch64, SDK and macOS zips; the aarch64 bui
 tested:
 - by: vesahc
   firmware: '1.4.0.8'
-  note: 'DJ Effects appears and runs in SampQOL 0.5.2 and in Melodee on a 1.4.0.8 card.'
+  note: 'DJ Effects appears and runs in SampQOL and Melodee on a 1.4.0.8 card.'
   url: 'https://github.com/vesahc/mpcpm'
 install:
 - mode: tree
