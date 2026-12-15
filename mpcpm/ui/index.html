@@ -2010,6 +2010,14 @@ function render() {
       b.onclick = () => forgetOne(r.id, r.name);
       act.append(b);
     }
+    // A removal record whose copy is gone has nothing left to restore; Forget
+    // drops the record so the row stops sitting in "Taken off this card".
+    if (r.state === "removed") {
+      const b = el("button", "ghost", "Forget");
+      b.title = "Drops the removal record. Its copy is already gone, so nothing else changes";
+      b.onclick = () => forgetOne(r.id, r.name, true);
+      act.append(b);
+    }
 
     row.append(left, ver, pill, act);
     box.append(row);
@@ -2414,11 +2422,15 @@ async function adoptMany(ids) {
   await refresh();
 }
 
-async function forgetOne(id, name) {
+async function forgetOne(id, name, removed = false) {
   const ok = confirm(
-    `Forget the record for ${name}?\n\n` +
-    `The files stay exactly where they are; mpcpm only stops tracking it, and you ` +
-    `can adopt it again at any time.`);
+    removed
+      ? `Forget the removal record for ${name}?\n\n` +
+        `The copy in the trash is gone; this clears the record so ${name} is no ` +
+        `longer listed as removed. Nothing else on the card changes.`
+      : `Forget the record for ${name}?\n\n` +
+        `The files stay exactly where they are; mpcpm only stops tracking it, and you ` +
+        `can adopt it again at any time.`);
   if (!ok) return;
   try {
     const res = await fetch("/api/forget", {
@@ -2427,7 +2439,8 @@ async function forgetOne(id, name) {
     });
     const data = await res.json();
     if (data.ok && (data.forgotten || []).length) {
-      log(`forgot ${name}; its files are exactly as they were`);
+      log(removed ? `forgot the removal record for ${name}`
+                  : `forgot ${name}; its files are exactly as they were`);
     } else {
       const why = (data.refused || data.errors || ["failed"]).join("; ");
       log("✗ " + why, true);

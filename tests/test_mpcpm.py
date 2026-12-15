@@ -513,6 +513,29 @@ def test_deleting_a_removal_keeps_the_record_that_it_was_removed(tmp_path, card)
     assert row.state == resolve.REMOVED
 
 
+def test_forget_drops_a_removal_record_whose_copy_is_gone(tmp_path, card):
+    from mpcpm import server
+
+    recipe = write_recipe(tmp_path)
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"0123456789"})
+    install.apply(recipe, archive, "deadbeef", card, "1.0")
+    install.uninstall(recipe, card)
+    trash_rel = card.removed["thing"]["trash"]
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({}))
+
+    # The copy is still in the trash: Restore or Delete is the choice, not Forget.
+    refused = app.forget(["thing"])
+    assert refused["forgotten"] == []
+    assert "still on the card" in refused["refused"][0]
+    assert "thing" in card.removed
+
+    install.delete_trashed(card, trash_rel)
+    assert card.removed["thing"]["trash"] is None
+    out = app.forget(["thing"])
+    assert out["forgotten"] == ["thing"] and out["refused"] == []
+    assert "thing" not in card.removed
+
+
 def test_a_folder_the_card_will_not_give_up_keeps_its_row(tmp_path, card, monkeypatch):
     """rmtree reports nothing, so a survivor has to be looked for, not assumed."""
     recipe = write_recipe(tmp_path)

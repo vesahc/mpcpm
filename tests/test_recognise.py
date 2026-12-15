@@ -459,6 +459,7 @@ def test_a_tombstone_does_not_offer_a_reinstall_that_would_clash(tmp_path):
     assert boot.reinstallable is False
     assert "a reinstall would be refused" in boot.reason
     assert "the boot slot" in boot.reason
+    assert "remove MP Selector first" in boot.reason
 
 
 def test_a_tombstone_on_a_free_boot_slot_still_offers_itself(tmp_path):

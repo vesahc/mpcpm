@@ -377,15 +377,21 @@ def annotate_reinstalls(rows: list[Row], card: Card) -> list[Row]:
     obstacle is a path claim, so it is asked for here rather than in the resolver,
     which only sees one recipe at a time.
     """
+    names = {r.recipe.id: r.recipe.name for r in rows}
     for row in rows:
         if row.state != State.REMOVED:
             continue
-        clash = conflicts(rows, card, {row.recipe.id})
-        if not clash:
+        pairs = [p for p in conflict_pairs(rows, card, {row.recipe.id})
+                 if row.recipe.id in (p[0], p[1])]
+        if not pairs:
             continue
         row.reinstallable = False
-        row.reason += "; a reinstall would be refused: " + clash[0].replace(
-            " - only one can own it", "")
+        owner, other, path = pairs[0]
+        line = _clash_line(owner, other, path).replace(" - only one can own it", "")
+        blocker = other if owner == row.recipe.id else owner
+        if blocker in card.installed:
+            line += f" - remove {names.get(blocker, blocker)} first"
+        row.reason += "; a reinstall would be refused: " + line
     return rows
 
 

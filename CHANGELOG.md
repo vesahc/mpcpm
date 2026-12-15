@@ -77,6 +77,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   wrapped beside the version on a short one and below a long one (`0.12.0` beside `1.4 build`,
   `2.1A → 2.2J` with the label beneath); `.ver .meta` is now full-width and right-aligned, so
   the label is always below the version.
+- **A refused Reinstall names the package to remove.** A tombstone whose boot slot is
+  held said `mpselector and gridzilla both claim the boot slot` and stopped there; the
+  way out is now on the line (`- remove MP Selector first`).
+- **A removal record with nothing left in the trash can be forgotten.** The page offered
+  Reinstall or nothing, so a refused tombstone (SampleBoot behind MP Selector) sat in
+  "Taken off this card" forever. Removed rows now carry a Forget button that drops the
+  tombstone, and `mpcpm forget <id>` does the same; a tombstone whose copy is still in the
+  trash is refused there ("Restore or Delete it first").
 - **A removed row with nothing left in the trash stops offering a restore.** Emptying the
   trash drops the copy and clears the tombstone's trash pointer, but the row still read
   "install again to restore" (#70). It now says the copy in the trash is gone; Reinstall
