@@ -1156,6 +1156,10 @@ function renderCatalogue(searching = false) {
       const b = el("span", "badge", "blocked");
       b.title = r.clash_reason || "";
       badge.append(b);
+    } else if (r.target === "card" && r.verified && fits && r.manual) {
+      const b = el("span", "badge", "manual download");
+      b.title = `install with: mpcpm add ${r.id} <zip>`;
+      badge.append(b);
     } else if (r.target === "card" && r.verified && fits) {
       const b = el("button", "invite", "Install");
       b.title = `downloads and installs ${r.latest || "the latest release"} to this card`;
@@ -2084,6 +2088,9 @@ function render() {
     // line is what the tool is doing to it right now, and it reads as a footnote to
     // the row rather than something wedged between the state and the evidence.
     const working = workingLine(r);
+    if (r.manual && r.state === "update") {
+      left.append(el("div", "meta why", `install with: mpcpm add ${r.id} <zip>`));
+    }
     if (working) left.append(working);
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
@@ -2150,7 +2157,7 @@ function render() {
               + "No file is written";
       b.onclick = () => adoptOne(r.id, r.name);
       act.append(b);
-    } else if ((r.state === "update" || r.state === "new") && !r.clash) {
+    } else if ((r.state === "update" || r.state === "new") && !r.clash && !r.manual) {
       const b = el("button", "", r.state === "new" ? "Install" : "Update");
       b.onclick = () => sync([r.id], false);
       act.append(b);
