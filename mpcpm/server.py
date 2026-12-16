@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import urllib.parse
 import subprocess
 import sys
@@ -563,6 +564,12 @@ class App:
         newest = cached(recipe.repo)
         if pinned is None or newest is None:
             return None
+        pattern = recipe.asset_for(self.card.firmware)
+        try:
+            if not any(re.search(pattern, a.name) for a in newest.assets):
+                return None
+        except re.error:
+            pass
         try:
             return (newest.version
                     if compare_versions(newest.version, pinned.version) > 0 else None)
