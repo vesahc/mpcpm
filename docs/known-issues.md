@@ -4,6 +4,35 @@ Things seen on a real MPC Sample that are open. Every entry says what was run, w
 happened, and what it needs. Nothing here is a claim about a package that has not
 been tried.
 
+## Pending hardware checks
+
+Recipes carry the evidence they already have (`tested:`, firmware claims, the
+`untested` tag on a line with no report), not what is still queued to try. These
+are the checks that need the cards; each closes by adding a `tested:` entry (or
+widening a claim only after an observed boot).
+
+- **MP DOOM 1.0.4 (`mp-doom`, added in #112).** No `tested:` entry yet; the README
+  says the author tested it on 1.3.0.12. Needs a boot on the 1.3.0.12 card, or on a
+  1.4.0.8 card hosted under MP Selector with `--force-firmware` (`sync --only
+  mp-doom --force-firmware`), then a `tested:` entry (and a 1.4 claim if it runs).
+- **MPC Simple 1.0 Beta 17 (`mpc-simple`, promoted in #113).** Manual recipe, so no
+  `mpcpm add` run yet. Needs `mpcpm add --card <card> mpc-simple
+  ~/Downloads/MPC-Simple-1.0-Beta-17.zip` and a boot on the 1.3.0.12 card; a 1.4
+  attempt on a menu-less card or copy with Developer Mode on; and the nested
+  hosting test (#115): `autorun/mods/MPC-Simple/{autorun,MPC-Simple}` under
+  SampleBoot, or `firmware/mpc-simple/` with `name` and `akai` under MP Selector.
+  The existing `tested:` entry is SampleBoot's 1.0.6 table, not our install steps.
+- **HS Boot v0.1.0-preview.6 (`hs-boot`, verified in #124).** Needs a boot on a
+  spare 1.4.0.8 card (Developer Mode, accept the run-script prompt; menu should
+  list Stock) and a 1.3.0.12 card, whose builds the project still calls developer
+  previews. That is why the recipe shows `untested` on a 1.3 card until a report
+  exists.
+- **GRIDZILLA 1.4 (`gridzilla`).** Software-side boot-slot clash (banner names it,
+  menu rows blocked) was confirmed on a scratch card. Hardware boot from a
+  launcherless card, and the known SampleBoot menu-start failure, are deferred: the
+  install writes a device-side startup callback (`/data/gridzilla-startup/1.4-r1`)
+  that has to be removed with its own recovery script.
+
 ## MPC Cave Story 1.0.0 - loads, then stops for want of game data
 
 - **Card:** 1.4.0.8, MP Selector 1.3.1, installed as `firmware/mpc-cavestory/`.
