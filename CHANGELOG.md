@@ -5,7 +5,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 ## [Unreleased]
 
 ### Added
-
 - **Per-variant install steps.** `variants[].install` replaces the recipe's `install:`
   for that firmware line, for packages whose archive shape changes between lines.
   HS Boot is the case: its 1.3 zip is one `autorun/` tree, its 1.4 zip puts
@@ -15,7 +14,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   the variant's steps. `install_destinations` covers every variant's destinations.
   Without a matching variant (or a firmware) the recipe's own steps apply, so recipes
   without `variants:` are unchanged.
-
 - **HS Boot verified.** `hs-boot` installs the HS Boot boot menu (preview 6) for both
   firmware lines: the 1.3 zip is one `autorun/` tree, the 1.4 zip puts `autorun.sh`,
   `autorun.json`, `autorun.check`, `boot/` and `os/` at the card root, each through its
@@ -27,7 +25,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   says the 1.3 builds are developer previews, carried as a hazard. `card.detect_launcher`
   recognises HS Boot from `boot/hsboot` plus `autorun.json` (1.4) or the same pair under
   `autorun/` (1.3).
-
 - **A pinned firmware line says so, and warns when it trails upstream.** A variant with
   `release:` is compared against its own tag, so a newer upstream release passing it by was
   invisible: the row read "up to date". `resolve.pin_summary` states the recipe's pin shape
@@ -36,7 +33,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   prints it as a row note, and `/api/state` carries `pin` and `pin_behind` on both Card rows
   and catalogue rows, read from the cache only. The pin itself is still moved by a recipe
   edit; nothing advances it automatically.
-
 - **MP DOOM verified.** `mp-doom` is a DOOM port that boots from the card's `autorun/`
   folder and quits back to the stock app on a short power press. The asset pattern pins
   `mp-doom-*-starter.zip` (the release also ships a Windows/Mac full-setup zip and a
@@ -44,7 +40,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   zip. The README states it was tested on 1.3.0.12, so that is the only line claimed.
   A hazard says the starter carries the shareware episode only, and the hosted
   MP Selector block keeps the catalogue's copy-in shape without a 1.4 boot claim.
-
 - **MPC Simple promoted from a watched draft to a verified manual recipe.** The archive
   layout came from Beta 17's SD Card folder: a tree `SD Card/autorun` to the card's
   `autorun/`, a file `SD Card/autorun.sh` to the root (the 1.4 boot entry), and a tree
@@ -63,7 +58,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   on 1.4, Boot Thingy `autorun/apps/mpc-simple/autorun`) and lists no MP Selector.
 
 ### Changed
-
 - **The first `/api/state` of a run no longer waits on the release sweep.** `_prefetch`
   fired the lookups together and then waited up to `PREFETCH_BUDGET` (2.5 s) before the
   first paint; now it hands the sweep to a background thread and returns at once, so the
@@ -72,7 +66,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   job finishes, so a second request mid-sweep starts nothing. Last open item of #30.
 
 ### Fixed
-
 - **A card with packages but no boot menu says what blocks the menu.** The banner
   fell through to "No boot menu is available for this card" whenever a package on
   the card claimed the boot slot, because the launcher rows drop out of the
@@ -81,6 +74,10 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   nothing blocks the menu, the banner says to install it from the Catalogue (the
   Card tab lists no launcher rows to point at) and offers a button into the
   Catalogue.
+- **A recent watched-page reading no longer adds a line to the row.** `page read` is
+  printed on its own line only once the reading is older than a day, matching the
+  release-reading rule; under a day the age rides on the state line's tooltip. A
+  manual package's Card row had grown three meta lines beside the others.
 
 ## [0.5.0] - 2026-12-15
 
