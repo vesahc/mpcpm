@@ -45,6 +45,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   nothing blocks the menu, the banner says to install it from the Catalogue (the
   Card tab lists no launcher rows to point at) and offers a button into the
   Catalogue.
+### Changed
+
+- **The first `/api/state` of a run no longer waits on the release sweep.** `_prefetch`
+  fired the lookups together and then waited up to `PREFETCH_BUDGET` (2.5 s) before the
+  first paint; now it hands the sweep to a background thread and returns at once, so the
+  page paints from the cache and the rows with nothing yet read "not read yet" until the
+  page's own retry picks up the filled cache. The single-flight flag stays up until every
+  job finishes, so a second request mid-sweep starts nothing. Last open item of #30.
 
 ## [0.5.0] - 2026-12-15
 
