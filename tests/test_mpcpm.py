@@ -3456,3 +3456,29 @@ def test_the_first_state_request_does_not_wait_for_the_prefetch(tmp_path, card, 
         time.sleep(0.05)
     assert row["state"] == "new" and row["latest"] == "1.0"
     assert github.calls.count("a/b") == 1
+
+
+def test_tools_without_releases_are_not_counted_as_unreadable(tmp_path, card, monkeypatch):
+    from mpcpm import server, stock as stock_module
+    from mpcpm.source import SourceError
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    d = tmp_path / "reg"
+    d.mkdir()
+    for rid, repo in (("no-rel", "a/no-rel"), ("dead", "a/dead")):
+        (d / f"{rid}.yaml").write_text(
+            f"id: {rid}\nname: {rid}\nkind: tool\nstatus: draft\n"
+            f"source: {{type: github, repo: {repo}, asset: '\\.zip$'}}\n"
+            "runs_on: [desktop]\nrequires: {firmware: []}\n")
+
+    class GH:
+        def latest_release(self, repo):
+            if repo == "a/no-rel":
+                raise SourceError(f"{repo}: no releases published")
+            raise SourceError("API rate limit exceeded")
+
+    app = server.App(Registry.load(d), card, github=GH())
+    out = {t["id"]: t for t in app.tools()}
+    assert out["no-rel"]["no_release"] is True and out["no-rel"]["error"] == ""
+    assert out["dead"]["error"] == "API rate limit exceeded"
+    assert out["dead"]["no_release"] is False

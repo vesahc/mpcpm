@@ -36,6 +36,12 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   release-reading rule; under a day the age rides on the state line's tooltip. A
   manual package's Card row had grown three meta lines beside the others.
 
+- **Check app updates no longer calls repos without releases "could not be read".** Most
+  of the desktop tool repos publish no release at all; GitHub answers that fine, and
+  `/api/tools` now reports them as `no_release`, with the log reading `33 tools checked,
+  18 have no published release` and only real failures (`rate limit`, network) counted
+  in red as `could not be read`.
+
 ## [0.5.0] - 2026-12-15
 
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card
