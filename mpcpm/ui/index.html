@@ -621,6 +621,18 @@ function watchAge(r, container) {
   }
   const target = container.lastElementChild || container;
   target.title = target.title ? `${target.title} · ${text}` : text;
+
+}
+
+// A verified recipe that carries hardware reports for some firmware lines but not
+// this card's: a compact tag says so instead of a paragraph, and a recipe with no
+// reports at all is untested by implication (the verified chip makes no boot claim).
+function noReportForCard(r) {
+  const reports = r.tested || [];
+  if (!r.verified || !reports.length) return false;
+  const fw = (state && state.card && state.card.firmware) || "";
+  return !reports.some(t => t && (t.firmware === fw
+    || (isSeries(fw) && seriesOf(t.firmware) === fw)));
 }
 
 function workingLine(r) {
@@ -970,6 +982,12 @@ function renderCatalogue(searching = false) {
         ? "install steps read against the real release, not a boot test"
         : "no install steps yet: listed for reference";
       name.append(status);
+      if (noReportForCard(r)) {
+        const u = el("span", "tag untested", "untested");
+        u.title = `install steps verified, but no hardware report for `
+          + `${(state.card.firmware || "this firmware")} on record`;
+        name.append(u);
+      }
     }
     if (r.manual) {
       const m = el("span", "tag manual", "manual");
@@ -1986,6 +2004,12 @@ function render() {
     // name and its link, ahead of the badges that describe the install.
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
     if (r.verified) name.append(el("span", "tag verified", "verified"));
+    if (noReportForCard(r)) {
+      const u = el("span", "tag untested", "untested");
+      u.title = `install steps verified, but no hardware report for `
+        + `${(state.card.firmware || "this firmware")} on record`;
+      name.append(u);
+    }
     if (r.manual) {
       const m = el("span", "tag manual", "manual");
       m.title = "installed from a local archive, not a fetched release; mpcpm tracks it through the page it watches";
@@ -2116,7 +2140,9 @@ function render() {
     }
 
     let [cls, label] = PILL[r.state] || ["p-blk", r.state];
-    if (softBlocked) {
+    // A refused launcher is critical (dimmed row) but the pill still names the
+    // firmware it fails against; "held" on its own says nothing actionable.
+    if (softBlocked || (r.not_compatible && r.kind === "launcher")) {
       cls = "p-up";
       // What is refused here is the newest release, not the thing on the card: a
       // 1.6D that runs does not become "not compatible" because 2.1A wants 1.4.
