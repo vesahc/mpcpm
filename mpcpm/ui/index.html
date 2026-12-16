@@ -610,6 +610,22 @@ function renderSearch() {
 // A verified recipe that carries hardware reports for some firmware lines but not
 // this card's: a compact tag says so instead of a paragraph, and a recipe with no
 // reports at all is untested by implication (the verified chip makes no boot claim).
+// A watched page is a cached reading. Past a day the row says so on its own line,
+// the way a stale release reading does; a recent reading rides on the state line's
+// tooltip, because a manual row with its own age line sits three lines tall beside
+// the others.
+function watchAge(r, container) {
+  if (!r.watch_read_at) return;
+  const age = Math.max(0, Date.now() / 1000 - r.watch_read_at);
+  const text = `page read ${ago(age)}`;
+  if (age > 24 * 3600) {
+    container.append(el("div", "meta", text));
+    return;
+  }
+  const target = container.lastElementChild || container;
+  target.title = target.title ? `${target.title} · ${text}` : text;
+}
+
 function noReportForCard(r) {
   const reports = r.tested || [];
   if (!r.verified || !reports.length) return false;
@@ -1038,12 +1054,7 @@ function renderCatalogue(searching = false) {
     left.append(name, el("div", "meta where", WHERE_GROUP[whereOf(r)] || "elsewhere"),
                 el("div", "meta", r.summary || ""),
                 workingLine(r) || "");
-    if (r.watch_read_at) {
-      // A watched page is a cached reading: name its age inline, because a tooltip
-      // nobody finds is not a stale-value warning.
-      const age = Math.max(0, Date.now() / 1000 - r.watch_read_at);
-      left.append(el("div", "meta", `page read ${ago(age)}`));
-    }
+    watchAge(r, left);
     if (why) left.append(el("div", "meta why", why));
     (r.hazards || []).forEach(h => left.append(el("div", "meta warnline", "⚠ " + h)));
     if (r.clash && r.target === "card" && r.clash_reason) {
@@ -2048,11 +2059,7 @@ function render() {
       if (r.notes) line.title = r.notes;
       left.append(line);
     }
-    if (r.watch_read_at) {
-      // A watched page is a cached reading: print its age inline, not on hover.
-      const age = Math.max(0, Date.now() / 1000 - r.watch_read_at);
-      left.append(el("div", "meta", `page read ${ago(age)}`));
-    }
+    watchAge(r, left);
     if (softBlocked && !r.installed) {
       // The warning belongs to the listing: it is this build's problem, not the
       // card's, and it survives whatever else the page is doing. Which firmware it
