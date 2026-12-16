@@ -103,6 +103,11 @@ class Variant:
     asset: str = ""
     release: str | None = None
     label: str | None = None
+    # Some projects ship a different archive shape per line as well as a different
+    # asset: HS Boot's 1.3 zip is a single `autorun/` tree while its 1.4 zip puts
+    # `autorun.sh`, `boot/` and `os/` at the archive root. A variant's own `install:`
+    # replaces the recipe's steps for that line; absent, the recipe's steps apply.
+    steps: list[Step] = field(default_factory=list)
 
     @property
     def lines(self) -> str:
@@ -150,11 +155,20 @@ def parse_variants(raw, rid: str, default_asset: str = "") -> list[Variant]:
         if not asset:
             raise RegistryError(f"{rid}: variant for {printable} needs an 'asset' pattern")
         release = item.get("release")
+        steps: list[Step] = []
+        if item.get("install") is not None:
+            if not isinstance(item.get("install"), list) or not item.get("install"):
+                raise RegistryError(f"{rid}: variant for {printable} needs a non-empty 'install' list")
+            steps = [Step.parse(s, rid) for s in item["install"]]
+            for step in steps:
+                if not step.claims:
+                    raise RegistryError(f"{rid}: step '{step.dst}' declares no claims")
         out.append(Variant(
             firmware=firmware,
             asset=asset,
             release=str(release).strip() if release else None,
             label=(str(item["label"]).strip() if item.get("label") else None),
+            steps=steps,
         ))
     return out
 
@@ -274,7 +288,7 @@ class Recipe:
         """Every path `install:` writes, which is all `purge` has to go on when a
         card carries a package with no record of it."""
         out: list[str] = []
-        for step in self.install:
+        for step in self.install + [s for v in self.variants for s in v.steps]:
             path = step.dst.strip("/") or step.dst
             if step.mode != "touch" and path not in out:
                 out.append(path)
@@ -381,15 +395,25 @@ class Recipe:
         return self.check_firmware(firmware, release_version)[0]
 
     # ---- install layout ----------------------------------------------
-    def steps_for(self, launcher: str | None) -> list[Step]:
+    def steps_for(self, launcher: str | None, firmware: str | None = None) -> list[Step]:
         """Install steps for this card, remapped when a launcher hosts the system.
 
         Under MP Selector a system is not a root takeover: it is a folder inside
         firmware/ owned by the selector. Under SampleBoot it is a folder in
         autorun/mods/ that additionally needs a name file for the menu entry.
+
+        `firmware` picks the steps of the variant whose own `install:` replaces the
+        recipe's for that line, when the archive itself has a different shape per
+        line. Without a firmware, or when the variant declares none, the recipe's
+        own steps apply.
         """
+        own = self.install
+        if firmware:
+            variant = self.variant_for(firmware)
+            if variant is not None and variant.steps:
+                own = variant.steps
         if not launcher or launcher not in self.hosted:
-            return self.install
+            return own
 
         spec = self.hosted[launcher]
         base = str(spec["base"]).format(id=self.id, name=self.name)
@@ -408,7 +432,7 @@ class Recipe:
                 skip_if_exists=[f"{base}/{p}" for p in s.skip_if_exists],
                 content=s.content,
             )
-            for s in self.install
+            for s in own
         ]
         for rel, template in (spec.get("write") or {}).items():
             steps.append(Step(mode="text", dst=f"{base}/{rel}", claims=[base],
@@ -424,9 +448,19 @@ class Recipe:
     # at power-on, which is silent and looks like a broken card.
     BOOT_SLOT = frozenset({"autorun", "autorun.sh"})
 
-    def claims_for(self, launcher: str | None) -> set[str]:
+    def claims_for(self, launcher: str | None = None, firmware: str | None = None) -> set[str]:
+        # Without a firmware on the table (a report block, a lock file for a card
+        # with no firmware set), union every line's steps so a shape that only one
+        # line uses is not silently left out of the claims.
+        if firmware is None and any(v.steps for v in self.variants):
+            steps: list[Step] = []
+            for variant in self.variants:
+                first = variant.firmware[0].version if variant.firmware else None
+                steps.extend(self.steps_for(launcher, first))
+        else:
+            steps = self.steps_for(launcher, firmware)
         out: set[str] = set()
-        for step in self.steps_for(launcher):
+        for step in steps:
             out.update(step.claims)
         if out & self.BOOT_SLOT:
             out.add("@boot")

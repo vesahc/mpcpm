@@ -281,7 +281,7 @@ def _adopted_claims(entry: Found, card: Card, launcher: str | None) -> list[str]
     menu_rel = MENU_DIRS.get(launcher or "")
     if menu_rel and entry.path.startswith(menu_rel + "/"):
         return [entry.path]
-    return sorted(entry.recipe.claims_for(launcher))
+    return sorted(entry.recipe.claims_for(launcher, card.firmware))
 
 
 def adopt(entry: Found, card: Card) -> dict:
@@ -310,7 +310,8 @@ def adopt(entry: Found, card: Card) -> dict:
                 files.append(str(path.relative_to(card.root)))
         root_entry = card.root / ROOT_ENTRY
         if root_entry.is_file() and any(
-                step.dst.strip("/") == ROOT_ENTRY for step in entry.recipe.install):
+                step.dst.strip("/") == ROOT_ENTRY for step in entry.recipe.install
+                + [s for v in entry.recipe.variants for s in v.steps]):
             files.append(ROOT_ENTRY)
     launcher = card.detect_launcher()
     state = card.state()

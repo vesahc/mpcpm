@@ -461,7 +461,7 @@ class App:
                 "stars": r.stars,
                 "pushed": r.pushed,
                 "released": r.released,
-                "claims": sorted(r.recipe.claims_for(self.card.detect_launcher())),
+                "claims": sorted(r.recipe.claims_for(self.card.detect_launcher(), self.card.firmware)),
                 "tags": r.recipe.tags,
                 "device_action": r.recipe.device_action,
                 "notes": r.recipe.notes or "",
