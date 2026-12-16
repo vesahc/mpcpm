@@ -144,12 +144,18 @@ patches.** ArpeggiGator draws nothing until you are inside 16 Levels: hold SHIFT
 for its B1/B2/B3 captions, and SHIFT + DATA for its engine library. A boot showing the
 plain Akai app is not evidence the mod failed.
 
+**HS Boot** is the third verified menu. It boots both lines from one card: on 1.4 it
+writes the root `autorun.sh` plus `boot/` and `os/`, on 1.3 a single `autorun/` tree.
+Its 1.3 builds are still developer previews per the project README, and mpcpm does not
+host systems under it yet: add one the way its README says, by copying the OS's release
+`autorun` folder into `autorun/os/<name>/` on 1.3 or `os/<name>/` on 1.4.
+
 ## The catalogue, and the 60-request wall
 
-Forty-seven recipes are verified by hand and committed. The rest is generated: `mpcpm
+Forty-eight recipes are verified by hand and committed. The rest is generated: `mpcpm
 import` clones the [samplemods.com](https://samplemods.com/) catalogue and adds the
 runmpc listing, writing about 130 drafts into gitignored directories, so a fresh clone
-has forty-seven packages rather than a catalogue, and the page says so. That data belongs
+has forty-eight packages rather than a catalogue, and the page says so. That data belongs
 to Sample Mods, is licensed CC BY 4.0, and every draft carries its source in a
 `catalog:` field.
 

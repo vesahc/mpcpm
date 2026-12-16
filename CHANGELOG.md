@@ -15,6 +15,17 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   the variant's steps. `install_destinations` covers every variant's destinations.
   Without a matching variant (or a firmware) the recipe's own steps apply, so recipes
   without `variants:` are unchanged.
+- **HS Boot verified.** `hs-boot` installs the HS Boot boot menu (preview 6) for both
+  firmware lines: the 1.3 zip is one `autorun/` tree, the 1.4 zip puts `autorun.sh`,
+  `autorun.json`, `autorun.check`, `boot/` and `os/` at the card root, each through its
+  variant's `install:`. The latest tag preview.7 carries only `SHA256SUMS.txt`, so both
+  lines pin `v0.1.0-preview.6`, and the asset patterns pin the plain builds rather than
+  the Records, SD Card, Carousel or official editions. `sha256_asset` pins
+  `SHA256SUMS.txt`, whose hashes match both zips. Firmware claims follow the project's
+  table (1.3.0.12, 1.4.0.7, 1.4.0.8); the README records a 1.4.0.8 hardware run and
+  says the 1.3 builds are developer previews, carried as a hazard. `card.detect_launcher`
+  recognises HS Boot from `boot/hsboot` plus `autorun.json` (1.4) or the same pair under
+  `autorun/` (1.3).
 
 ## [0.5.0] - 2026-12-15
 
