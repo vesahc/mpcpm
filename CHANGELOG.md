@@ -35,6 +35,17 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   and catalogue rows, read from the cache only. The pin itself is still moved by a recipe
   edit; nothing advances it automatically.
 
+### Fixed
+
+- **A card with packages but no boot menu says what blocks the menu.** The banner
+  fell through to "No boot menu is available for this card" whenever a package on
+  the card claimed the boot slot, because the launcher rows drop out of the
+  installable set on the clash. It now names the package that owns the slot and
+  the way out: remove it first, then install the menu from the Catalogue. When
+  nothing blocks the menu, the banner says to install it from the Catalogue (the
+  Card tab lists no launcher rows to point at) and offers a button into the
+  Catalogue.
+
 ## [0.5.0] - 2026-12-15
 
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card

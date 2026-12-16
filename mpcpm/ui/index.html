@@ -1333,14 +1333,41 @@ function renderLauncherBanner() {
   const ready = (s.rows || []).filter(r => r.kind === "launcher" && !r.clash &&
                                     (r.state === "new" || r.state === "removed"));
   const blocked = (s.rows || []).filter(r => r.kind === "launcher" && r.state === "held");
+  // A card can hold packages and no menu: a root-installed system or a mod that
+  // claims the boot slot. The menu rows then drop out of `ready` because of the
+  // clash, and the old text said "no boot menu is available" without naming the
+  // obstacle. Name the package that owns the slot and the way out.
+  const owners = (s.rows || []).filter(r => r.on_card && r.state !== "removed"
+    && r.kind !== "launcher"
+    && (r.claims || []).some(c => c === "@boot" || c === "autorun"));
+  const door = () => {
+    const go = el("button", "quiet", "Open the Catalogue");
+    go.onclick = () => {
+      ui.view = "catalogue";
+      ui.cardOnly = true;
+      ui.showAllFirmware = false;
+      saveUi();
+      render();
+    };
+    return go;
+  };
 
-  if (ready.length) {
+  if (ready.length && owners.length) {
+    const who = owners.map(r => r.name).join(" and ");
+    const plural = owners.length > 1;
+    text.textContent = `${who} ${plural ? "own" : "owns"} the boot slot, so no boot menu `
+      + `can install while ${plural ? "they are" : "it is"} there. Remove `
+      + `${plural ? "them" : "it"} first, then install ${ready.map(r => r.name).join(" or ")} `
+      + `from the Catalogue.`;
+    actions.append(door());
+  } else if (ready.length) {
     const names = ready.map(r => r.name).join(" or ");
     text.textContent = provisioning()
       ? `Empty card: tick what you want below, then Install N selected. Pick one boot `
         + `menu first (${names}) - the alternatives want the same root files.`
       : `Without one the MPC boots the stock app, and any system you install here will `
-        + `never appear. Install ${names} from the list below.`;
+        + `never appear. Install ${names} from the Catalogue.`;
+    actions.append(door());
   } else {
     text.textContent = blocked.length
       ? "No boot menu works on the firmware recorded for this card, so check the firmware " +
