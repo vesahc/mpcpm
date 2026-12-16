@@ -3534,3 +3534,29 @@ def test_tools_without_releases_are_not_counted_as_unreadable(tmp_path, card, mo
     assert out["no-rel"]["no_release"] is True and out["no-rel"]["error"] == ""
     assert out["dead"]["error"] == "API rate limit exceeded"
     assert out["dead"]["no_release"] is False
+
+
+
+def test_an_adopted_manual_copy_reports_a_newer_build_on_its_page(tmp_path, card, monkeypatch):
+    from mpcpm import source
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    page = tmp_path / "feed.xml"
+    page.write_text("<title>/MPC-Simple-1.0-Beta-17.zip</title>")
+    path = tmp_path / "simple.yaml"
+    path.write_text(
+        "id: simple\nname: Simple\nkind: os\nstatus: verified\n"
+        "source: {type: manual}\n"
+        f"watch: {{url: '{page}', pattern: '<title>(.*?)</title>'}}\n"
+        "requires: {firmware: ['1.3.0.12']}\n"
+        "install:\n"
+        "  - {mode: tree, from: autorun, to: autorun, claims: ['autorun']}\n")
+    recipe = Recipe.load(path)
+    st = card.state()
+    st["installed"]["simple"] = {
+        "version": "1.0b5", "sha256": "", "checksum_source": None, "files": [],
+        "claims": ["autorun"], "launcher": None, "installed_at": 0, "source_url": None}
+    card.save_state(st)
+    row = resolve.evaluate(recipe, card, FakeGitHub({}))
+    assert row.state == resolve.State.UPDATE
+    assert "newer build" in row.reason
