@@ -2,6 +2,15 @@
 
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+### Fixed
+
+- **A recent watched-page reading no longer adds a line to the row.** `page read` is
+  printed on its own line only once the reading is older than a day, matching the
+  release-reading rule; under a day the age rides on the state line's tooltip. A
+  manual package's Card row had grown three meta lines beside the others.
+
 ## [0.5.0] - 2026-12-15
 
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card
