@@ -2936,7 +2936,9 @@ document.getElementById("checktools").onclick = async () => {
     const data = await res.json();
     toolUpdates = Object.fromEntries((data.tools || []).map(t => [t.id, t]));
     const failed = (data.tools || []).filter(t => t.error).length;
+    const noRel = (data.tools || []).filter(t => t.no_release).length;
     log(`${Object.keys(toolUpdates).length} tools checked` +
+        (noRel ? `, ${noRel} have no published release` : "") +
         (failed ? `, ${failed} could not be read` : ""), failed > 0);
   } catch (e) {
     log("✗ " + e, true);
