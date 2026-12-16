@@ -359,8 +359,8 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     if installed_version is None:
         row.state = State.NEW
         build = f"{row.variant} - " if row.variant else ""
-        row.reason = (f"{build}not installed "
-                      f"({len(recipe.claims_for(card.detect_launcher()))} path claim(s))")
+        paths = {c for c in recipe.claims_for(card.detect_launcher()) if c != "@boot"}
+        row.reason = f"{build}not installed ({len(paths)} path claim(s))"
         return row
 
     # Adopted packages were read off the card, so there may be no version to
@@ -396,6 +396,12 @@ def pin_summary(recipe: Recipe, behind: str | None = None) -> str | None:
     """
     if not recipe.pinned_tags:
         return None
+    # Every line on the same tag reads as one sentence: HS Boot pins both its lines
+    # to the same preview, and "1.3.x pinned to X, 1.4.x pinned to X" is just noise.
+    if (all(v.release for v in recipe.variants)
+            and len({v.release for v in recipe.variants}) == 1):
+        tag = recipe.variants[0].release
+        return f"pinned to {tag}" + (f" (upstream is at {behind})" if behind else "")
     parts: list[str] = []
     seen: set[str] = set()
     for variant in recipe.variants:

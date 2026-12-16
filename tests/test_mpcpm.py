@@ -3273,3 +3273,15 @@ def test_the_page_state_carries_the_pin_for_rows_and_catalogue(tmp_path, card, m
     assert row["pin_behind"] == "2.1A"
     entry = next(r for r in state["catalogue"] if r["id"] == "thing")
     assert entry["pin"] == row["pin"] and entry["pin_behind"] == "2.1A"
+
+
+def test_a_pin_shared_by_every_line_reads_as_one_sentence(tmp_path):
+    """HS Boot pins both lines to the same preview; that is one sentence, not two."""
+    recipe = write_variant_recipe(tmp_path, variants="""- firmware: ["1.4.0.8"]
+  release: v0.3.0
+  asset: ^x\\.zip$
+- firmware: ["1.3.0.12"]
+  release: v0.3.0
+  asset: ^x\\.zip$""")
+    assert resolve.pin_summary(recipe) == "pinned to v0.3.0"
+    assert resolve.pin_summary(recipe, "0.4.0") == "pinned to v0.3.0 (upstream is at 0.4.0)"
