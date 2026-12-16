@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import re
 import time
 
 from .card import Card
@@ -91,6 +92,24 @@ HOST_ALIASES = {"melodee-sample": "melodee", "mpselector": "mpselector",
                 "mpc-sample-tracker": "mpctracker"}
 
 
+def _names_newer(display: str, installed_version: str) -> bool:
+    """Does the version a watched page displays beat what the card has?
+
+    Used only when no baseline token was recorded (an adopted copy): the page's
+    text may carry a version ("1.0-Beta-17") or a filename containing one, and
+    version_key reads the digits out of either. A bare hash token names no version.
+    """
+    text = (display or "").strip()
+    if not text or not re.search(r"\d", text) or len(text) > 120:
+        return False
+    if re.fullmatch(r"[0-9a-f]{8,}", text):
+        return False
+    try:
+        return compare_versions(text, installed_version) > 0
+    except Exception:               # noqa: BLE001 - an unorderable string is not a claim
+        return False
+
+
 def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str | None,
                 cached_only: bool = False) -> Row:
     """A project with no repo: installable by hand, trackable through a page."""
@@ -123,6 +142,15 @@ def _manual_row(recipe: Recipe, installed: dict | None, installed_version: str |
     if not installed_version:
         row = Row(recipe, State.REVIEW, None, None,
                   f"manual download; install with {add_hint}")
+        row.detail = token
+        row.watch_read_at = read_at
+        return row
+    if not seen and _names_newer(display, installed_version):
+        # Adopted before a baseline token was recorded: compare what the page
+        # names with the label the menu showed, so an adopted older copy (MPC
+        # Simple 1.0b5 while the feed names 1.0-Beta-17) still reports the update.
+        row = Row(recipe, State.UPDATE, installed_version, None,
+                  "watched page names a newer build - grab it")
         row.detail = token
         row.watch_read_at = read_at
         return row

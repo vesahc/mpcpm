@@ -2,6 +2,16 @@
 
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+### Fixed
+
+- **An adopted manual package reports a newer build on its watched page.** Adopt
+  records no baseline token, so `_manual_row` only ever returned current: an adopted
+  MPC Simple 1.0b5 ignored the feed naming Beta 17. With no baseline recorded, the
+  version in the page's display is now compared with the installed label
+  (`1.0-Beta-17` beats `1.0b5`), and a newer one resolves as an update.
+
 ## [0.5.0] - 2026-12-15
 
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card
