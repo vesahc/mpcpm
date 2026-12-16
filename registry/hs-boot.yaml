@@ -1,0 +1,120 @@
+id: hs-boot
+name: HS Boot
+kind: launcher
+status: verified
+tags:
+- boot-menu
+- launcher
+price: free
+summary: SD-card boot menu loader for the MPC Sample. Pick Stock or any installed system at power-on;
+  Records, SD Card, Classic and Carousel themes.
+homepage: https://github.com/Holla-Back-Entertainment/hs-boot-loader
+source:
+  type: github
+  repo: Holla-Back-Entertainment/hs-boot-loader
+  asset: ^hs-boot-loader-1\.4\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+requires:
+  firmware:
+  - 1.3.0.12
+  - 1.4.0.7
+  - 1.4.0.8
+# The release ships a different archive shape per line: the 1.3 zip is one
+# autorun/ tree, the 1.4 zip puts the boot entry and the loader folders at the
+# archive root. The latest tag (preview.7) carries only SHA256SUMS.txt, so both
+# lines pin preview.6, and the asset patterns pin the plain builds rather than
+# the Records, SD Card, Carousel or official editions published beside them.
+variants:
+- firmware: ['1.3.0.12']
+  release: v0.1.0-preview.6
+  asset: ^hs-boot-loader-1\.3\.zip$
+  label: 1.3 build
+  install:
+  - mode: tree
+    from: autorun
+    to: autorun
+    claims:
+    - autorun
+- firmware: ['1.4.0.7', '1.4.0.8']
+  release: v0.1.0-preview.6
+  asset: ^hs-boot-loader-1\.4\.zip$
+  label: 1.4 build
+  install:
+  - mode: file
+    from: autorun.sh
+    to: autorun.sh
+    claims:
+    - autorun.sh
+  - mode: file
+    from: autorun.json
+    to: autorun.json
+    claims:
+    - autorun.json
+  - mode: file
+    from: autorun.check
+    to: autorun.check
+    claims:
+    - autorun.check
+  - mode: tree
+    from: boot
+    to: boot
+    claims:
+    - boot
+  - mode: tree
+    from: os
+    to: os
+    claims:
+    - os
+tested:
+- by: HS Boot README (author)
+  firmware: 1.4.0.8
+  note: first hardware run on 26 Nov 2026 passed Akai's autorun prompt, the menu on screen, a native
+    entry that ran and exited back to the menu, and Stock; Classic and Carousel loaded on 1.4.0.8
+  url: https://github.com/Holla-Back-Entertainment/hs-boot-loader#readme
+usage: 'Power on: the menu lists Stock and any system placed in autorun/os/ (1.3) or os/ (1.4).
+  Turn the encoder to choose and push to boot; SHIFT + turn switches the Records and SD Card themes.'
+hazards:
+- The 1.3 builds are published as developer previews. The README says the 1.3 runner was exercised
+  in Virtual MPC Sample and still needs a physical-device pass.
+- On 1.4, Developer Mode must be on and Akai's run-script prompt answered Yes on every boot; without
+  both the card boots stock.
+device_action: >-
+  On 1.4: hold SHIFT and press Pad 8 (MIDI Config), Dev Enhancements (Beta), Developer Mode on,
+  then insert the card and answer Yes to the run-the-script prompt. The prompt comes back on every
+  boot. On 1.3.0.12 the firmware runs the loader from autorun/ with no prompt.
+install:
+- mode: file
+  from: autorun.sh
+  to: autorun.sh
+  claims:
+  - autorun.sh
+- mode: file
+  from: autorun.json
+  to: autorun.json
+  claims:
+  - autorun.json
+- mode: file
+  from: autorun.check
+  to: autorun.check
+  claims:
+  - autorun.check
+- mode: tree
+  from: boot
+  to: boot
+  claims:
+  - boot
+- mode: tree
+  from: os
+  to: os
+  claims:
+  - os
+notes: >-
+  Layout read from both preview.6 zips (13 entries each). The 1.4 zip holds autorun.sh, autorun.json,
+  autorun.check, boot/ (boot.sh, back.sh, sd-access.sh, hsboot, hs-menukey.so and licences) and an os/
+  folder with a README; the 1.3 zip holds the same files under autorun/. The top-level install repeats
+  the 1.4 steps as a fallback; each line's own install runs. SHA256SUMS.txt hashes match the two
+  pinned zips. The project's firmware table lists 1.3.0.12 and 1.4.0.7 or 1.4.0.8, and the hardware
+  run recorded in the README is on 1.4.0.8. OS entries are a copy of the OS's release autorun folder
+  under autorun/os/<name>/ on 1.3 and os/<name>/ on 1.4; hosting under HS Boot is not modelled by
+  mpcpm yet, so that copy is manual. mpcpm recognises HS Boot from boot/hsboot plus autorun.json
+  (1.4) or autorun/boot/hsboot plus autorun/autorun.json (1.3).
