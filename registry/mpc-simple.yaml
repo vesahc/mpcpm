@@ -1,0 +1,81 @@
+id: mpc-simple
+name: MPC Simple
+kind: os
+status: verified
+catalog_id: mpc-simple
+summary: 'Custom operating system for the MPC Sample, written from scratch on JUCE: programs, a shared
+  sample pool and MPC2000XL-style sequence editing.'
+homepage: https://mpcsimple.com/
+tags:
+- os
+- sequencer
+- classic-mpc
+- stems
+price: free
+source:
+  type: manual
+# The feed's channel pubDate is regenerated on every request, so a whole-body hash
+# changed every time it was read. The first item's title is the newest file name.
+watch:
+  url: 'https://sourceforge.net/projects/mpcsimple/rss?path=/'
+  pattern: '<item>\s*<title><!\[CDATA\[(.*?)\]\]>'
+version: '1.0 Beta 17'
+requires:
+  firmware:
+  - 1.3.0.12
+compat:
+  sampleboot:
+    status: Works
+    versions: 1.0 Beta 1 - Beta 14
+    checked_by: Tested
+    notes: ''
+  mpselector:
+    status: Works
+    versions: 1.0 Beta 11
+    checked_by: Tested
+    notes: ''
+tested:
+- by: SampleBoot 1.0.6 changelog
+  firmware: 1.3.0.12
+  note: their compatibility list records MPC Simple 1.0 Beta 14 running under SampleBoot on 1.3.0.12,
+    a claim about the system, not about this recipe's install steps
+  url: https://github.com/pxcm/SampleBoot/blob/main/CHANGELOG.md
+usage: The card boots into MPC Simple. To go back to stock, press the power button then F3 (SHUT
+  DOWN), remove the card and switch on.
+hazards:
+- Public beta - the author warns it may still have bugs, so keep backups of the projects that matter
+  to you.
+install:
+- mode: file
+  from: SD Card/autorun.sh
+  to: autorun.sh
+  claims:
+  - autorun.sh
+- mode: tree
+  from: SD Card/autorun
+  to: autorun
+  claims:
+  - autorun
+- mode: tree
+  from: SD Card/MPC-Simple
+  to: MPC-Simple
+  claims:
+  - MPC-Simple
+notes: >-
+  Manual download: the full card zip is published only on SourceForge (MPC-Simple-1.0-Beta-17.zip),
+  whose downloads this box cannot reach; the author's GitHub mikefeedback/mpc-simple-releases
+  carries update packages only (System/mpcsimple and System/start.sh), not the card layout.
+  Download the zip, unzip it, and install with 'mpcpm add mpc-simple <zip>'. The archive root also
+  holds the operator's manual, quick start and release notes PDFs plus a Windows USB fix script;
+  the payload is everything inside its SD Card folder. autorun/ holds launcher.sh, autorun.json,
+  autorun.check, the mpcsimple-msg helper and menu cover files; the root autorun.sh is the 1.4 boot
+  entry, and MPC-Simple/ holds Models (stem separation) and System (the program, start.sh and the
+  FFmpeg licence). The Quick Start says it was tested on stock firmware 1.3.0.12 and that is the
+  only line claimed here; the root autorun.sh is what 1.4 runs (with Developer Mode on), so 1.4 is
+  worth a boot test, and the claim widens only on an observed boot. Boot menus are documented by
+  the Quick Start but not modelled as hosted blocks: the MPC-Simple folder must stay at the card
+  root while only the autorun folder moves into the menu's systems folder (SampleBoot
+  autorun/mods/MPC-Simple; HS Boot autorun/os/MPC-Simple on 1.3 and os/MPC-Simple on 1.4; D.S.B
+  Boot the same; Boot Thingy autorun/apps/mpc-simple/autorun), and a hosted block prefixes every
+  step so it would bury MPC-Simple inside the mod folder. MP Selector is not in the Beta 17 boot
+  menu list; the compat table's row refers to the old Beta 11.
