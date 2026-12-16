@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import re
 import time
 
 from .card import Card
@@ -285,11 +286,21 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         except SourceError:
             newest = None
         if newest is not None:
+            # A newer tag that publishes no build for this line is not an update
+            # this pin is holding back: HS Boot's preview.7 carries only a checksum
+            # file while preview.6 ships the zips. Only warn when upstream offers
+            # an asset matching the pattern this build uses.
+            pattern = row.asset or recipe.asset
             try:
-                if compare_versions(newest.version, latest) > 0:
-                    row.pin_behind = newest.version
-            except Exception:       # noqa: BLE001 - an unorderable tag is not a claim
-                pass
+                offers = any(re.search(pattern, a.name) for a in newest.assets)
+            except re.error:
+                offers = True
+            if offers:
+                try:
+                    if compare_versions(newest.version, latest) > 0:
+                        row.pin_behind = newest.version
+                except Exception:   # noqa: BLE001 - an unorderable tag is not a claim
+                    pass
     if cached_only:
         stats_of = getattr(github, "cached_stats", None) or getattr(
             github, "repo_stats", lambda r: {})
@@ -400,8 +411,11 @@ def pin_summary(recipe: Recipe, behind: str | None = None) -> str | None:
     # to the same preview, and "1.3.x pinned to X, 1.4.x pinned to X" is just noise.
     if (all(v.release for v in recipe.variants)
             and len({v.release for v in recipe.variants}) == 1):
-        tag = recipe.variants[0].release
-        return f"pinned to {tag}" + (f" (upstream is at {behind})" if behind else "")
+        # Every line on one tag: the row's version column already names it, so say
+        # nothing unless a usable upstream build is passing the pin by.
+        if not behind:
+            return None
+        return f"pinned to {recipe.variants[0].release} (upstream is at {behind})"
     parts: list[str] = []
     seen: set[str] = set()
     for variant in recipe.variants:

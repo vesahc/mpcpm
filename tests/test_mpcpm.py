@@ -3283,5 +3283,5 @@ def test_a_pin_shared_by_every_line_reads_as_one_sentence(tmp_path):
 - firmware: ["1.3.0.12"]
   release: v0.3.0
   asset: ^x\\.zip$""")
-    assert resolve.pin_summary(recipe) == "pinned to v0.3.0"
+    assert resolve.pin_summary(recipe) is None
     assert resolve.pin_summary(recipe, "0.4.0") == "pinned to v0.3.0 (upstream is at 0.4.0)"
