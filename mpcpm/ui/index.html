@@ -2940,11 +2940,20 @@ document.getElementById("checktools").onclick = async () => {
     const res = await fetch("/api/tools");
     const data = await res.json();
     toolUpdates = Object.fromEntries((data.tools || []).map(t => [t.id, t]));
-    const failed = (data.tools || []).filter(t => t.error).length;
+    const errors = (data.tools || []).filter(t => t.error).map(t => t.error);
+    const failed = errors.length;
     const noRel = (data.tools || []).filter(t => t.no_release).length;
     log(`${Object.keys(toolUpdates).length} tools checked` +
         (noRel ? `, ${noRel} have no published release` : "") +
         (failed ? `, ${failed} could not be read` : ""), failed > 0);
+    if (failed) {
+      // Name why, once: sixteen identical "rate limit" lines are noise, one line
+      // saying which reason (and how many of each) is the answer.
+      const reasons = new Map();
+      errors.forEach(e => reasons.set(e, (reasons.get(e) || 0) + 1));
+      [...reasons.entries()].slice(0, 3).forEach(([msg, n]) =>
+        log(`  ${n} × ${msg}`.slice(0, 160)));
+    }
   } catch (e) {
     log("✗ " + e, true);
   } finally {
