@@ -1372,8 +1372,8 @@ function renderLauncherBanner() {
   } else if (ready.length) {
     const names = ready.map(r => r.name).join(" or ");
     text.textContent = provisioning()
-      ? `Empty card: tick what you want below, then Install N selected. Pick one boot `
-        + `menu first (${names}) - the alternatives want the same root files.`
+      ? `Empty card: install a boot menu first (${names}) from the list below - the `
+        + `alternatives want the same root files.`
       : `Without one the MPC boots the stock app, and any system you install here will `
         + `never appear. Install that first: ${names} below.`;
   } else {
@@ -1952,7 +1952,10 @@ function render() {
 
     const left = el("div");
     const name = el("div", "name");
-    if (prov && !r.clash && (r.state === "new" || r.state === "removed")) {
+    // A boot menu cannot be batch-ticked: only one can own the card, so the menu
+    // rows carry their own Install button and the tick stays for the rest.
+    if (prov && r.kind !== "launcher" && !r.clash
+        && (r.state === "new" || r.state === "removed")) {
       const tick = el("input", "pick");
       tick.type = "checkbox";
       tick.checked = picked.has(r.id);
@@ -2248,7 +2251,10 @@ function render() {
   // Nothing on this page installs unless it is an empty card being provisioned: a
   // package that is not on the card belongs to the Catalogue, which has the filters
   // for it and its own batch ticks. The footer says how many fit and takes you there.
-  document.getElementById("installall").hidden = !prov;
+  // Nothing to batch-install on an empty card: the only rows there are the boot
+  // menus, which cannot be ticked (one owns the card), so each installs from its
+  // own button.
+  document.getElementById("installall").hidden = true;
   document.getElementById("dry").title =
     "Shows what the two buttons above would do, without downloading anything";
   const foot = document.getElementById("foot");
