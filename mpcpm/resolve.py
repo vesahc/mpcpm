@@ -370,8 +370,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
     if installed_version is None:
         row.state = State.NEW
         build = f"{row.variant} - " if row.variant else ""
-        paths = {c for c in recipe.claims_for(card.detect_launcher()) if c != "@boot"}
-        row.reason = f"{build}not installed ({len(paths)} path claim(s))"
+        row.reason = f"{build}not installed"
         return row
 
     # Adopted packages were read off the card, so there may be no version to
