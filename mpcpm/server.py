@@ -434,6 +434,10 @@ class App:
                 # instead of saying "not compatible" and leaving the reader to guess.
                 "firmware": [str(req) for req in r.recipe.firmware_claims],
                 "variant": r.variant,
+                # The recipe's pin shape, stated on the row: which line is pinned
+                # to which tag, and the upstream release it now trails, if any.
+                "pin": resolve.pin_summary(r.recipe, r.pin_behind),
+                "pin_behind": r.pin_behind,
                 # A tombstone whose build this card refuses has nothing to offer.
                 "reinstallable": r.reinstallable,
                 # Adopted records were read off the card, not installed by us: the
@@ -535,6 +539,31 @@ class App:
         release = self._release_cached(recipe)
         return release.cached_at if release is not None else None
 
+    def _pin_behind(self, recipe) -> str | None:
+        """The upstream version a pinned line trails, read from the cache only.
+
+        A pinned variant is compared against its own tag, so the newest release
+        passing it by is invisible unless the recipe is read against upstream.
+        Both releases are already cached: latest_release and every pinned tag are
+        warmed by the prefetch.
+        """
+        pin = recipe.release_pin_for(self.card.firmware)
+        if not pin:
+            return None
+        cached_at = getattr(self.github, "cached_release_at", None)
+        cached = getattr(self.github, "cached_release", None)
+        if not (callable(cached_at) and callable(cached)):
+            return None
+        pinned = cached_at(recipe.repo, pin)
+        newest = cached(recipe.repo)
+        if pinned is None or newest is None:
+            return None
+        try:
+            return (newest.version
+                    if compare_versions(newest.version, pinned.version) > 0 else None)
+        except Exception:           # noqa: BLE001 - an unorderable tag is not a claim
+            return None
+
     def _latest(self, recipe) -> str:
         """Newest known release version, from cache only - no request per row."""
         if not recipe.repo:
@@ -604,6 +633,7 @@ class App:
             clash_reason = ""
             if rows is not None and recipe.verified and target == "card":
                 clash_reason = resolve.clash_line_for(rows, self.card, recipe.id)
+            pin_behind = self._pin_behind(recipe)
             out.append({
                 "id": recipe.id,
                 "name": recipe.name,
@@ -623,6 +653,8 @@ class App:
                     (scanned[recipe.id].version if recipe.id in scanned else None)),
                 "latest": self._latest(recipe),
                 "latest_read_at": self._latest_read_at(recipe),
+                "pin": resolve.pin_summary(recipe, pin_behind),
+                "pin_behind": pin_behind,
                 "homepage": recipe.homepage or "",
                 "repo_url": f"https://github.com/{recipe.repo}" if recipe.repo else "",
                 "stars": int(stats.get(recipe.repo, {}).get("stars") or 0),

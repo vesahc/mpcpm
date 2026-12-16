@@ -26,6 +26,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   says the 1.3 builds are developer previews, carried as a hazard. `card.detect_launcher`
   recognises HS Boot from `boot/hsboot` plus `autorun.json` (1.4) or the same pair under
   `autorun/` (1.3).
+- **A pinned firmware line says so, and warns when it trails upstream.** A variant with
+  `release:` is compared against its own tag, so a newer upstream release passing it by was
+  invisible: the row read "up to date". `resolve.pin_summary` states the recipe's pin shape
+  (`1.4.x follows latest, 1.3.x pinned to v1.6D`), and `Row.pin_behind` names the newest
+  release when it is newer than the pin (`(upstream is at 2.1A)`, shown in amber). `check`
+  prints it as a row note, and `/api/state` carries `pin` and `pin_behind` on both Card rows
+  and catalogue rows, read from the cache only. The pin itself is still moved by a recipe
+  edit; nothing advances it automatically.
 
 ## [0.5.0] - 2026-12-15
 

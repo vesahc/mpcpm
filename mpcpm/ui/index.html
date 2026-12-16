@@ -1026,6 +1026,14 @@ function renderCatalogue(searching = false) {
     if (r.clash && r.target === "card" && r.clash_reason) {
       left.append(el("div", "meta warnline", "⚠ " + r.clash_reason));
     }
+    if (r.pin) {
+      const pin = el("div", "meta" + (r.pin_behind ? " warnline" : ""),
+                     (r.pin_behind ? "⚠ " : "") + r.pin);
+      pin.title = r.pin_behind
+        ? "the line stays on its pinned release until the recipe moves the pin"
+        : "the recipe pins this firmware line to one release";
+      left.append(pin);
+    }
     if (reported) left.append(reported);
     if (lastError[r.id]) {
       left.append(el("div", "meta why", "✗ " + lastError[r.id]));
@@ -2009,6 +2017,16 @@ function render() {
     // no row printed it, so a game that stops for want of data looked broken.
     (r.hazards || []).forEach(h =>
       left.append(el("div", "meta warnline", "⚠ " + h)));
+    if (r.pin) {
+      // A pinned line is judged against its own tag, so "up to date" would be the
+      // wrong sentence when upstream has moved past the pin.
+      const pin = el("div", "meta" + (r.pin_behind ? " warnline" : ""),
+                     (r.pin_behind ? "⚠ " : "") + r.pin);
+      pin.title = r.pin_behind
+        ? "the line stays on its pinned release until the recipe moves the pin"
+        : "the recipe pins this firmware line to one release";
+      left.append(pin);
+    }
 
     // Progress and its receipt go last. Everything above describes the package; this
     // line is what the tool is doing to it right now, and it reads as a footnote to
