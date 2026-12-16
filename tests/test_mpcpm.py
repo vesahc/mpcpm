@@ -3494,3 +3494,16 @@ def test_a_manual_os_installs_from_a_hand_downloaded_archive(tmp_path, card):
     assert not (card.root / "windows-10-usb-fix.cmd").exists()
     state = json.loads((card.root / ".mpcpm/state.json").read_text())
     assert state["installed"]["mpc-simple"]["version"] == "1.0 Beta 17"
+
+
+
+def test_a_pin_shared_by_every_line_reads_as_one_sentence(tmp_path):
+    """HS Boot pins both lines to the same preview; that is one sentence, not two."""
+    recipe = write_variant_recipe(tmp_path, variants="""- firmware: ["1.4.0.8"]
+  release: v0.3.0
+  asset: ^x\\.zip$
+- firmware: ["1.3.0.12"]
+  release: v0.3.0
+  asset: ^x\\.zip$""")
+    assert resolve.pin_summary(recipe) == "pinned to v0.3.0"
+    assert resolve.pin_summary(recipe, "0.4.0") == "pinned to v0.3.0 (upstream is at 0.4.0)"
