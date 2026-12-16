@@ -1252,7 +1252,10 @@ function renderStoreBanner() {
   // Only for a card with nothing on it. "N packages could go here" is what the
   // Catalogue is for, and a banner repeating it is one more thing to read on a
   // page whose job is to describe what the card holds.
-  if (!state || !state.card || ui.view !== "card" || onCard.length) {
+  // The launcher banner already speaks for a card with no menu, and the menu rows
+  // sit right below it: a second banner saying the same thing is noise.
+  if (!state || !state.card || ui.view !== "card" || onCard.length
+      || !state.card.launcher) {
     hideBanner(banner, "storetext");
     return;
   }
