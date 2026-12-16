@@ -3221,3 +3221,29 @@ def test_a_variant_without_firmware_is_refused(tmp_path):
     bad = """- asset: ^x\\.zip$"""
     with pytest.raises(RegistryError):
         write_variant_recipe(tmp_path, variants=bad)
+
+
+def test_tools_without_releases_are_not_counted_as_unreadable(tmp_path, card, monkeypatch):
+    from mpcpm import server, stock as stock_module
+    from mpcpm.source import SourceError
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    d = tmp_path / "reg"
+    d.mkdir()
+    for rid, repo in (("no-rel", "a/no-rel"), ("dead", "a/dead")):
+        (d / f"{rid}.yaml").write_text(
+            f"id: {rid}\nname: {rid}\nkind: tool\nstatus: draft\n"
+            f"source: {{type: github, repo: {repo}, asset: '\\.zip$'}}\n"
+            "runs_on: [desktop]\nrequires: {firmware: []}\n")
+
+    class GH:
+        def latest_release(self, repo):
+            if repo == "a/no-rel":
+                raise SourceError(f"{repo}: no releases published")
+            raise SourceError("API rate limit exceeded")
+
+    app = server.App(Registry.load(d), card, github=GH())
+    out = {t["id"]: t for t in app.tools()}
+    assert out["no-rel"]["no_release"] is True and out["no-rel"]["error"] == ""
+    assert out["dead"]["error"] == "API rate limit exceeded"
+    assert out["dead"]["no_release"] is False

@@ -671,7 +671,8 @@ class App:
             entries.append({"id": recipe.id, "name": recipe.name, "kind": recipe.kind,
                             "repo_url": f"https://github.com/{recipe.repo}",
                             "homepage": recipe.homepage or "", "latest": None,
-                            "error": "", "carried": bool(staged.get(recipe.id))})
+                            "no_release": False, "error": "",
+                            "carried": bool(staged.get(recipe.id))})
         if only_installed:
             entries = [e for e in entries if e["carried"]]
 
@@ -680,7 +681,13 @@ class App:
                 entry["latest"] = self.github.latest_release(
                     self.registry.get(entry["id"]).repo).version
             except SourceError as exc:
-                entry["error"] = str(exc)
+                # A repo that never published a release is a fact about the tool,
+                # not a failed lookup: GitHub answered. Counting it as unread made
+                # a normal sweep look broken (22 of 33 "could not be read").
+                if "no releases published" in str(exc).lower():
+                    entry["no_release"] = True
+                else:
+                    entry["error"] = str(exc)
             return entry
 
         if not entries:
