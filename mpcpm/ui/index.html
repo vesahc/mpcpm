@@ -44,9 +44,13 @@
      the remaining room instead of being locked to the midpoint. */
   header { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px;
            align-items:center; margin-bottom:4px; }
-  .headside { display:flex; gap:12px; align-items:center; min-width:0; }
+  .headside { display:flex; gap:12px; align-items:center; min-width:0; flex-wrap:nowrap; }
   .headside.right { justify-content:flex-end; }
-  .headside h1 { margin:0; }
+  .headside h1 { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  /* The path truncates rather than wrapping onto a second line: the row has spare
+     room beside it, and a wrapped volume name pushed the card identity off its line. */
+  .headside span#cardpath { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #cardpick { flex:0 0 auto; }
   .headmid { display:flex; gap:10px; align-items:center; }
   /* Too narrow for three zones: each zone takes a row of its own, with its own
      alignment. The brand stays left, the switch and the search box stay centred,
@@ -1342,44 +1346,34 @@ function renderLauncherBanner() {
   const text = document.getElementById("launchertext");
   actions.textContent = "";
 
-  const ready = (s.rows || []).filter(r => r.kind === "launcher" && !r.clash &&
-                                    (r.state === "new" || r.state === "removed"));
-  const blocked = (s.rows || []).filter(r => r.kind === "launcher" && r.state === "held");
   // A card can hold packages and no menu: a root-installed system or a mod that
-  // claims the boot slot. The menu rows then drop out of `ready` because of the
-  // clash, and the old text said "no boot menu is available" without naming the
-  // obstacle. Name the package that owns the slot and the way out.
+  // claims the boot slot. The menu rows then clash, which empties `ready`; the
+  // banner still has to name the obstacle rather than fall through to "no boot
+  // menu is available". Menu rows are drawn on the Card page below, so the banner
+  // names them and points down.
+  const candidates = (s.rows || []).filter(r => r.kind === "launcher" &&
+                                     (r.state === "new" || r.state === "removed"));
+  const ready = candidates.filter(r => !r.clash);
+  const blocked = (s.rows || []).filter(r => r.kind === "launcher" && r.state === "held");
   const owners = (s.rows || []).filter(r => r.on_card && r.state !== "removed"
     && r.kind !== "launcher"
     && (r.claims || []).some(c => c === "@boot" || c === "autorun"));
-  const door = () => {
-    const go = el("button", "quiet", "Open the Catalogue");
-    go.onclick = () => {
-      ui.view = "catalogue";
-      ui.cardOnly = true;
-      ui.showAllFirmware = false;
-      saveUi();
-      render();
-    };
-    return go;
-  };
 
-  if (ready.length && owners.length) {
+  if (owners.length) {
     const who = owners.map(r => r.name).join(" and ");
     const plural = owners.length > 1;
+    const menus = candidates.length
+      ? candidates.map(r => r.name).join(" or ") : "a boot menu";
     text.textContent = `${who} ${plural ? "own" : "owns"} the boot slot, so no boot menu `
       + `can install while ${plural ? "they are" : "it is"} there. Remove `
-      + `${plural ? "them" : "it"} first, then install ${ready.map(r => r.name).join(" or ")} `
-      + `from the Catalogue.`;
-    actions.append(door());
+      + `${plural ? "them" : "it"} first, then install ${menus} from the list below.`;
   } else if (ready.length) {
     const names = ready.map(r => r.name).join(" or ");
     text.textContent = provisioning()
       ? `Empty card: tick what you want below, then Install N selected. Pick one boot `
         + `menu first (${names}) - the alternatives want the same root files.`
       : `Without one the MPC boots the stock app, and any system you install here will `
-        + `never appear. Install ${names} from the Catalogue.`;
-    actions.append(door());
+        + `never appear. Install that first: ${names} below.`;
   } else {
     text.textContent = blocked.length
       ? "No boot menu works on the firmware recorded for this card, so check the firmware " +
@@ -1792,7 +1786,9 @@ function render() {
   // rides on the action row instead of sitting alone under it.
   document.getElementById("bar").classList.toggle("onerow", ui.view !== "catalogue");
   document.getElementById("cardname").textContent = s.card.name;
-  document.getElementById("cardpath").textContent = s.card.path;
+  const cardpath = document.getElementById("cardpath");
+  cardpath.textContent = s.card.path;
+  cardpath.title = s.card.path;
   const ver = document.getElementById("appver");
   // Written once per value: the poll runs every few seconds and this is static.
   if (s.build && s.build.version && ver.textContent !== "v" + s.build.version) {
@@ -1907,10 +1903,13 @@ function render() {
   renderStoreBanner();
 
   // The Card view is about this card: what is on it, and what the card says about
-  // it. What could be installed here is the Catalogue's question, and it has its
-  // own firmware filter; keeping both in one list put a 1.4-only build next to a
-  // system that is running, which reads as a contradiction.
-  const allRows = visibleRows().filter(r => r.on_card);
+  // it. With no boot menu on the card the menus are the card's next business, so
+  // they are listed first, each with its own action (or blocked by the owner of
+  // the boot slot); once one is installed the list goes back to card contents.
+  const noMenu = !s.card.launcher;
+  const menuRows = noMenu ? visibleRows().filter(r => r.kind === "launcher") : [];
+  const cardRows = visibleRows().filter(r => r.on_card && r.kind !== "launcher");
+  const allRows = menuRows.concat(cardRows);
   const rows = limitRows(allRows);
   shownRows = rows;
   const box = document.getElementById("rows");
@@ -1925,11 +1924,14 @@ function render() {
     // Two different claims share this list: what is on the card, and what is
     // recorded as having been taken off it. Side by side they read as one list
     // of card contents, so say which is which - under every sort, including type.
-    const bucket = r.state === "removed" ? "off" : "on";
+    const isMenu = noMenu && r.kind === "launcher";
+    const bucket = isMenu ? "menu" : r.state === "removed" ? "off" : "on";
     if (bucket !== lastBucket) {
-      box.append(el("div", "group", bucket === "on"
-        ? `On this card · ${rows.filter(x => x.state !== "removed").length}`
-        : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
+      box.append(el("div", "group", bucket === "menu"
+        ? `Boot menu · pick one`
+        : bucket === "on"
+          ? `On this card · ${rows.filter(x => x.state !== "removed" && !(noMenu && x.kind === "launcher")).length}`
+          : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
       lastBucket = bucket;
       lastKind = null;
     }
@@ -2008,8 +2010,14 @@ function render() {
     // summary by replacing that call is how the whole Card view lost its names.
     left.append(name);
     if (r.summary) left.append(el("div", "meta", r.summary));
-    if (r.reason || r.notes) {
-      const line = el("div", "meta", r.reason || "");
+    // A found row's version and state are already in the right column ("1.0b5 · found"),
+    // so the "on the card (1.0b5)" lead is the same fact twice; keep only the tail.
+    let stateText = r.reason || "";
+    if (r.state === "found") {
+      stateText = stateText.replace(/^on the card(?: \([^)]*\))?(?:;\s*)?/, "");
+    }
+    if (stateText || r.notes) {
+      const line = el("div", "meta", stateText);
       if (r.notes) line.title = r.notes;
       left.append(line);
     }
