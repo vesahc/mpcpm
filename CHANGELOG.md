@@ -4,16 +4,30 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
 
+### Added
+
+- **With no boot menu on the card, the menus are listed on the Card page.** A
+  "Boot menu · pick one" group leads the list with HS Boot, MP Selector and
+  SampleBoot (whichever the registry knows), each with its own Install action; a
+  1.4-only menu on a 1.3 card shows its refusal. When a package owns the boot slot
+  the menu rows are blocked and the top banner names the package to remove; once a
+  menu is installed the group disappears and the list goes back to card contents.
+
 ### Fixed
 
-- **A card with packages but no boot menu says what blocks the menu.** The banner
+- **A card with packages but no boot menu names what blocks the menu.** The banner
   fell through to "No boot menu is available for this card" whenever a package on
-  the card claimed the boot slot, because the launcher rows drop out of the
-  installable set on the clash. It now names the package that owns the slot and
-  the way out: remove it first, then install the menu from the Catalogue. When
-  nothing blocks the menu, the banner says to install it from the Catalogue (the
-  Card tab lists no launcher rows to point at) and offers a button into the
-  Catalogue.
+  the card claimed the boot slot: the launcher rows drop out of the installable set
+  on the clash, so the old check never saw a ready menu. It now names the package
+  that owns the slot (whatever the launcher rows say) and points at the menu rows
+  below. When nothing blocks the menu, it says to install one of the menus listed
+  below.
+- **A found row no longer repeats its version.** The right column already shows
+  `1.0b5 · found`, so the "on the card (1.0b5)" lead is dropped; a tail such as
+  "catalogue only, no install steps yet" stays.
+- **The card path in the header truncates instead of wrapping.** The card name and
+  path stay on one line, with the path ellipsised and its full value on hover, so
+  the identity row no longer wraps onto a second line beside the spare room.
 
 ## [0.5.0] - 2026-12-15
 
