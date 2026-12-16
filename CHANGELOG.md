@@ -3,9 +3,65 @@
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
-
 ### Added
 
+- **Per-variant install steps.** `variants[].install` replaces the recipe's `install:`
+  for that firmware line, for packages whose archive shape changes between lines.
+  HS Boot is the case: its 1.3 zip is one `autorun/` tree, its 1.4 zip puts
+  `autorun.sh`, `boot/` and `os/` at the archive root. `steps_for(launcher, firmware)`
+  and `claims_for(launcher, firmware)` take the firmware now, plan/apply/remove, the
+  resolver, recognition and the page pass the card's build, and hosted bases remap
+  the variant's steps. `install_destinations` covers every variant's destinations.
+  Without a matching variant (or a firmware) the recipe's own steps apply, so recipes
+  without `variants:` are unchanged.
+- **HS Boot verified.** `hs-boot` installs the HS Boot boot menu (preview 6) for both
+  firmware lines: the 1.3 zip is one `autorun/` tree, the 1.4 zip puts `autorun.sh`,
+  `autorun.json`, `autorun.check`, `boot/` and `os/` at the card root, each through its
+  variant's `install:`. The latest tag preview.7 carries only `SHA256SUMS.txt`, so both
+  lines pin `v0.1.0-preview.6`, and the asset patterns pin the plain builds rather than
+  the Records, SD Card, Carousel or official editions. `sha256_asset` pins
+  `SHA256SUMS.txt`, whose hashes match both zips. Firmware claims follow the project's
+  table (1.3.0.12, 1.4.0.7, 1.4.0.8); the README records a 1.4.0.8 hardware run and
+  says the 1.3 builds are developer previews, carried as a hazard. `card.detect_launcher`
+  recognises HS Boot from `boot/hsboot` plus `autorun.json` (1.4) or the same pair under
+  `autorun/` (1.3).
+- **A pinned firmware line says so, and warns when it trails upstream.** A variant with
+  `release:` is compared against its own tag, so a newer upstream release passing it by was
+  invisible: the row read "up to date". `resolve.pin_summary` states the recipe's pin shape
+  (`1.4.x follows latest, 1.3.x pinned to v1.6D`), and `Row.pin_behind` names the newest
+  release when it is newer than the pin (`(upstream is at 2.1A)`, shown in amber). `check`
+  prints it as a row note, and `/api/state` carries `pin` and `pin_behind` on both Card rows
+  and catalogue rows, read from the cache only. The pin itself is still moved by a recipe
+  edit; nothing advances it automatically.
+- **MP DOOM verified.** `mp-doom` is a DOOM port that boots from the card's `autorun/`
+  folder and quits back to the stock app on a short power press. The asset pattern pins
+  `mp-doom-*-starter.zip` (the release also ships a Windows/Mac full-setup zip and a
+  source zip) and `sha256_asset` pins `SHA256SUMS.txt`, whose hash matches the starter
+  zip. The README states it was tested on 1.3.0.12, so that is the only line claimed.
+  A hazard says the starter carries the shareware episode only, and the hosted
+  MP Selector block keeps the catalogue's copy-in shape without a 1.4 boot claim.
+- **MPC Simple promoted from a watched draft to a verified manual recipe.** The archive
+  layout came from Beta 17's SD Card folder: a tree `SD Card/autorun` to the card's
+  `autorun/`, a file `SD Card/autorun.sh` to the root (the 1.4 boot entry), and a tree
+  `SD Card/MPC-Simple` for the program, Models and licence files; the PDFs and the
+  Windows USB fix script sit outside `SD Card/` and are not installed. It installs with
+  `mpcpm add mpc-simple <zip>`, since the full card zip is published only on
+  SourceForge while the GitHub releases repo carries update packages only. The watch
+  now reads the first RSS item's title instead of hashing the whole feed, whose channel
+  pubDate changes on every request and would have reported a change every time.
+  `version` is Beta 17; firmware stays 1.3.0.12, the only claim the draft and the
+  SampleBoot table support. No hosted block: the Quick Start keeps the MPC-Simple
+  folder at the card root while only autorun/ moves into a menu's systems folder, and
+  a hosted block prefixes every step, so MPC Simple stays a root install until extra
+  root folders are modelled. The Quick Start documents the menu paths (SampleBoot
+  `autorun/mods/MPC-Simple`, HS Boot `autorun/os/MPC-Simple` on 1.3 and `os/MPC-Simple`
+  on 1.4, Boot Thingy `autorun/apps/mpc-simple/autorun`) and lists no MP Selector.
+- **With no boot menu on the card, the menus are listed on the Card page.** A
+  "Boot menu · pick one" group leads the list with HS Boot, MP Selector and
+  SampleBoot (whichever the registry knows), each with its own Install action; a
+  1.4-only menu on a 1.3 card shows its refusal. When a package owns the boot slot
+  the menu rows are blocked and the top banner names the package to remove; once a
+  menu is installed the group disappears and the list goes back to card contents.
 ### Changed
 
 - **The first `/api/state` of a run no longer waits on the release sweep.** `_prefetch`
@@ -14,7 +70,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   page paints from the cache and the rows with nothing yet read "not read yet" until the
   page's own retry picks up the filled cache. The single-flight flag stays up until every
   job finishes, so a second request mid-sweep starts nothing. Last open item of #30.
-
 ### Fixed
 
 - **A card with packages but no boot menu names what blocks the menu.** The banner
@@ -24,26 +79,21 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   that owns the slot (whatever the launcher rows say) and points at the menu rows
   below. When nothing blocks the menu, it says to install one of the menus listed
   below.
-
 - **A found row no longer repeats its version.** The right column already shows
   `1.0b5 · found`, so the "on the card (1.0b5)" lead is dropped; a tail such as
   "catalogue only, no install steps yet" stays.
-
 - **The card path in the header truncates instead of wrapping.** The card name and
   path stay on one line, with the path ellipsised and its full value on hover, so
   the identity row no longer wraps onto a second line beside the spare room.
-
 - **A recent watched-page reading no longer adds a line to the row.** `page read` is
   printed on its own line only once the reading is older than a day, matching the
   release-reading rule; under a day the age rides on the state line's tooltip. A
   manual package's Card row had grown three meta lines beside the others.
-
 - **Check app updates no longer calls repos without releases "could not be read".** Most
   of the desktop tool repos publish no release at all; GitHub answers that fine, and
   `/api/tools` now reports them as `no_release`, with the log reading `33 tools checked,
   18 have no published release` and only real failures (`rate limit`, network) counted
   in red as `could not be read`.
-
 - **An adopted manual package reports a newer build on its watched page.** Adopt
   records no baseline token, so `_manual_row` only ever returned current: an adopted
   MPC Simple 1.0b5 ignored the feed naming Beta 17. With no baseline recorded, the
