@@ -3221,3 +3221,83 @@ def test_a_variant_without_firmware_is_refused(tmp_path):
     bad = """- asset: ^x\\.zip$"""
     with pytest.raises(RegistryError):
         write_variant_recipe(tmp_path, variants=bad)
+
+
+VARIANT_STEPS_RECIPE = """
+id: hs
+name: HS
+kind: launcher
+status: verified
+summary: test
+source:
+  type: github
+  repo: i/h
+  asset: ^hs-.*\\.zip$
+requires:
+  firmware: ["1.4.0.8"]
+variants:
+- firmware: ["1.3.0.12"]
+  asset: ^hs-1\\.3\\.zip$
+  label: 1.3 build
+  install:
+  - {mode: tree, from: autorun, to: autorun, claims: ['autorun']}
+- firmware: ["1.4.0.8"]
+  asset: ^hs-1\\.4\\.zip$
+  label: 1.4 build
+  install:
+  - {mode: file, from: autorun.sh, to: autorun.sh, claims: ['autorun.sh']}
+  - {mode: tree, from: boot, to: boot, claims: ['boot']}
+  - {mode: tree, from: os, to: os, claims: ['os']}
+install:
+- {mode: tree, from: autorun, to: autorun, claims: ['autorun']}
+"""
+
+
+def test_a_variant_can_replace_the_install_steps_for_its_line(tmp_path, card):
+    """HS Boot's shape: one line's archive is a tree, the other's is root files."""
+    import dataclasses
+
+    from mpcpm import install as install_module
+
+    path = tmp_path / "hs.yaml"
+    path.write_text(VARIANT_STEPS_RECIPE)
+    recipe = Recipe.load(path)
+
+    assert [s.dst for s in recipe.steps_for(None, "1.3.0.12")] == ["autorun"]
+    assert [s.dst for s in recipe.steps_for(None, "1.4.0.8")] == [
+        "autorun.sh", "boot", "os"]
+    # Without a firmware the recipe's own steps are the fallback.
+    assert [s.dst for s in recipe.steps_for(None)] == ["autorun"]
+    # Claims follow the line: a 1.4 card is not made to clash on autorun/.
+    assert recipe.claims_for(None, "1.3.0.12") == {"autorun", "@boot"}
+    assert recipe.claims_for(None, "1.4.0.8") == {
+        "autorun.sh", "boot", "os", "@boot"}
+    assert recipe.claims_for(None) == {"autorun", "autorun.sh", "boot", "os", "@boot"}
+    assert set(recipe.install_destinations) == {"autorun", "autorun.sh", "boot", "os"}
+
+    # Hosting remaps the variant's own steps, not the recipe's default ones.
+    recipe = dataclasses.replace(recipe, hosted={"mpselector": {"base": "firmware/{id}"}})
+    assert [s.dst for s in recipe.steps_for("mpselector", "1.4.0.8")] == [
+        "firmware/hs/autorun.sh", "firmware/hs/boot", "firmware/hs/os"]
+    assert recipe.claims_for("mpselector", "1.4.0.8") == {"firmware/hs"}
+
+    # The install itself follows the card's line.
+    card.record_firmware("1.4.0.8")
+    archive = make_zip(tmp_path / "hs-1.4.zip", {
+        "autorun.sh": b"#!/bin/sh\n", "boot/hsboot": b"bin", "os/README.txt": b"os"})
+    changes = install_module.plan(recipe, archive, card, "1.0")
+    assert {c.rel for c in changes} == {"autorun.sh", "boot/hsboot", "os/README.txt"}
+    install_module.apply(recipe, archive, "deadbeef", card, "1.0")
+    assert (card.root / "autorun.sh").exists()
+    assert (card.root / "boot/hsboot").exists()
+    assert (card.root / "os/README.txt").exists()
+    assert not (card.root / "autorun").exists()
+
+
+def test_a_variant_install_without_claims_is_refused(tmp_path):
+    bad = """- firmware: ["1.4.0.8"]
+  asset: ^x\\.zip$
+  install:
+  - {mode: tree, from: autorun, to: autorun}"""
+    with pytest.raises(RegistryError):
+        write_variant_recipe(tmp_path, variants=bad)

@@ -155,6 +155,13 @@ variants:
 - A host file template may use `{firmware}`, which renders the card's own build. MP
   Selector's `akai` entry is exactly that: the file has to name the firmware the
   entry is for, so a 1.3 card must not get a 1.4 claim in its menu.
+- A variant can replace the install steps for its line with its own `install:`.
+  Some projects change the archive shape between lines as well as the asset: HS
+  Boot's 1.3 zip is one `autorun/` tree, its 1.4 zip puts `autorun.sh`, `boot/` and
+  `os/` at the archive root. `steps_for(launcher, firmware)` takes the matching
+  variant's steps when it declares them, and `claims_for(launcher, firmware)` reads
+  the claims from those same steps, so a 1.4 card claims `autorun.sh`, `boot/` and
+  `os/` rather than `autorun/`. Hosted bases remap the variant's steps the same way.
 - Recipes without `variants:` behave exactly as before.
 
 Three more fields answer "will this even run here":

@@ -277,7 +277,7 @@ def cmd_plan(args) -> int:
     launcher = card.detect_launcher()
     root_owners = [r.recipe for r in selected
                    if any(p in ("autorun", "autorun.sh")
-                          for p in r.recipe.claims_for(launcher))]
+                          for p in r.recipe.claims_for(launcher, card.firmware))]
     if launcher is None and len(root_owners) > 1:
         menus = sorted(rec.name for rec in root_owners if rec.kind == "launcher")
         others = sorted(rec.name for rec in root_owners if rec.kind != "launcher")
@@ -501,7 +501,7 @@ def cmd_lock(args) -> int:
             "repo": recipe.repo if recipe else None,
             "asset": recipe.asset_for(card.firmware) if recipe else None,
             "firmware": [str(f) for f in recipe.firmware_claims] if recipe else [],
-            "claims": sorted(recipe.claims_for(card.detect_launcher())) if recipe else [],
+            "claims": sorted(recipe.claims_for(card.detect_launcher(), card.firmware)) if recipe else [],
             "installed_at": datetime.fromtimestamp(entry["installed_at"]).isoformat(timespec="seconds"),
         }
     lock = {

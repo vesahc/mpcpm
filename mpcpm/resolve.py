@@ -335,7 +335,7 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         row.state = State.NEW
         build = f"{row.variant} - " if row.variant else ""
         row.reason = (f"{build}not installed "
-                      f"({len(recipe.claims_for(card.detect_launcher()))} path claim(s))")
+                      f"({len(recipe.claims_for(card.detect_launcher(), firmware))} path claim(s))")
         return row
 
     # Adopted packages were read off the card, so there may be no version to
@@ -428,7 +428,7 @@ def conflict_pairs(rows: list[Row], card: Card, selected: set[str] | None = None
         # An installed package's claims are whatever they were when it was written;
         # recomputing them from the launcher present *now* invents conflicts.
         recorded = (card.installed.get(row.recipe.id) or {}).get("claims")
-        claims = set(recorded) if recorded else row.recipe.claims_for(launcher)
+        claims = set(recorded) if recorded else row.recipe.claims_for(launcher, card.firmware)
         for path in sorted(claims):
             if path in owners:
                 pairs.append((owners[path], row.recipe.id, path))

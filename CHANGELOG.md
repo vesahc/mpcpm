@@ -2,6 +2,20 @@
 
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+### Added
+
+- **Per-variant install steps.** `variants[].install` replaces the recipe's `install:`
+  for that firmware line, for packages whose archive shape changes between lines.
+  HS Boot is the case: its 1.3 zip is one `autorun/` tree, its 1.4 zip puts
+  `autorun.sh`, `boot/` and `os/` at the archive root. `steps_for(launcher, firmware)`
+  and `claims_for(launcher, firmware)` take the firmware now, plan/apply/remove, the
+  resolver, recognition and the page pass the card's build, and hosted bases remap
+  the variant's steps. `install_destinations` covers every variant's destinations.
+  Without a matching variant (or a firmware) the recipe's own steps apply, so recipes
+  without `variants:` are unchanged.
+
 ## [0.5.0] - 2026-12-15
 
 Thirty-four verified plug-in recipes, batch installs from the Catalogue, and a pass of card

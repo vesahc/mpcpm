@@ -60,7 +60,7 @@ def plan(recipe: Recipe, archive: Path, card: Card, version: str = "") -> list[C
     changes: list[Change] = []
     with zipfile.ZipFile(archive) as zf:
         names = zf.namelist()
-        for step in recipe.steps_for(card.detect_launcher()):
+        for step in recipe.steps_for(card.detect_launcher(), card.firmware):
             if step.mode == "text":
                 target = step.dst
                 _safe(target)
@@ -208,7 +208,7 @@ def _apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
     # 2. Write.
     with zipfile.ZipFile(archive) as zf:
         names = zf.namelist()
-        for step in recipe.steps_for(card.detect_launcher()):
+        for step in recipe.steps_for(card.detect_launcher(), card.firmware):
             if step.mode == "text":
                 target = card.root / step.dst
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -252,7 +252,7 @@ def _apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
 
     # 2b. An adopted package can have been living under a name of its own, which the
     # recipe does not write to. Retire it before recording, so the menu has one entry.
-    steps = recipe.steps_for(card.detect_launcher())
+    steps = recipe.steps_for(card.detect_launcher(), card.firmware)
     retired = _retire_adopted(card, previous, steps, recipe.id)
 
     # 3. Record, in the card's own state file. Claims are stored as installed, so
@@ -267,7 +267,7 @@ def _apply(recipe: Recipe, archive: Path, sha256: str, card: Card, version: str,
         # whether anyone else ever agreed with it.
         "checksum_source": checksum_source,
         "files": files,
-        "claims": sorted(recipe.claims_for(launcher)),
+        "claims": sorted(recipe.claims_for(launcher, card.firmware)),
         "launcher": launcher,
         "installed_at": time.time(),
         "source_url": source_url,
