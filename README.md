@@ -57,7 +57,7 @@ pip install mpcpm-0.5.0-py3-none-any.whl
 mpcpm --version
 ```
 
-From a clone, `pip install -e .` does the same. The wheel carries the forty-eight
+From a clone, `pip install -e .` does the same. The wheel carries the fifty
 verified recipes and copies them to `~/.config/mpcpm/registry` on first run; a clone
 reads `registry/` in the tree instead. `MPCPM_REGISTRY` overrides either.
 

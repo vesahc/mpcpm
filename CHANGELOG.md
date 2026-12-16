@@ -15,6 +15,7 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   the variant's steps. `install_destinations` covers every variant's destinations.
   Without a matching variant (or a firmware) the recipe's own steps apply, so recipes
   without `variants:` are unchanged.
+
 - **HS Boot verified.** `hs-boot` installs the HS Boot boot menu (preview 6) for both
   firmware lines: the 1.3 zip is one `autorun/` tree, the 1.4 zip puts `autorun.sh`,
   `autorun.json`, `autorun.check`, `boot/` and `os/` at the card root, each through its
@@ -26,6 +27,7 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   says the 1.3 builds are developer previews, carried as a hazard. `card.detect_launcher`
   recognises HS Boot from `boot/hsboot` plus `autorun.json` (1.4) or the same pair under
   `autorun/` (1.3).
+
 - **A pinned firmware line says so, and warns when it trails upstream.** A variant with
   `release:` is compared against its own tag, so a newer upstream release passing it by was
   invisible: the row read "up to date". `resolve.pin_summary` states the recipe's pin shape
@@ -35,24 +37,6 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   and catalogue rows, read from the cache only. The pin itself is still moved by a recipe
   edit; nothing advances it automatically.
 
-### Fixed
-
-- **A card with packages but no boot menu says what blocks the menu.** The banner
-  fell through to "No boot menu is available for this card" whenever a package on
-  the card claimed the boot slot, because the launcher rows drop out of the
-  installable set on the clash. It now names the package that owns the slot and
-  the way out: remove it first, then install the menu from the Catalogue. When
-  nothing blocks the menu, the banner says to install it from the Catalogue (the
-  Card tab lists no launcher rows to point at) and offers a button into the
-  Catalogue.
-### Changed
-
-- **The first `/api/state` of a run no longer waits on the release sweep.** `_prefetch`
-  fired the lookups together and then waited up to `PREFETCH_BUDGET` (2.5 s) before the
-  first paint; now it hands the sweep to a background thread and returns at once, so the
-  page paints from the cache and the rows with nothing yet read "not read yet" until the
-  page's own retry picks up the filled cache. The single-flight flag stays up until every
-  job finishes, so a second request mid-sweep starts nothing. Last open item of #30.
 - **MP DOOM verified.** `mp-doom` is a DOOM port that boots from the card's `autorun/`
   folder and quits back to the stock app on a short power press. The asset pattern pins
   `mp-doom-*-starter.zip` (the release also ships a Windows/Mac full-setup zip and a
@@ -60,6 +44,7 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   zip. The README states it was tested on 1.3.0.12, so that is the only line claimed.
   A hazard says the starter carries the shareware episode only, and the hosted
   MP Selector block keeps the catalogue's copy-in shape without a 1.4 boot claim.
+
 - **MPC Simple promoted from a watched draft to a verified manual recipe.** The archive
   layout came from Beta 17's SD Card folder: a tree `SD Card/autorun` to the card's
   `autorun/`, a file `SD Card/autorun.sh` to the root (the 1.4 boot entry), and a tree
@@ -76,6 +61,26 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   root folders are modelled. The Quick Start documents the menu paths (SampleBoot
   `autorun/mods/MPC-Simple`, HS Boot `autorun/os/MPC-Simple` on 1.3 and `os/MPC-Simple`
   on 1.4, Boot Thingy `autorun/apps/mpc-simple/autorun`) and lists no MP Selector.
+
+### Changed
+
+- **The first `/api/state` of a run no longer waits on the release sweep.** `_prefetch`
+  fired the lookups together and then waited up to `PREFETCH_BUDGET` (2.5 s) before the
+  first paint; now it hands the sweep to a background thread and returns at once, so the
+  page paints from the cache and the rows with nothing yet read "not read yet" until the
+  page's own retry picks up the filled cache. The single-flight flag stays up until every
+  job finishes, so a second request mid-sweep starts nothing. Last open item of #30.
+
+### Fixed
+
+- **A card with packages but no boot menu says what blocks the menu.** The banner
+  fell through to "No boot menu is available for this card" whenever a package on
+  the card claimed the boot slot, because the launcher rows drop out of the
+  installable set on the clash. It now names the package that owns the slot and
+  the way out: remove it first, then install the menu from the Catalogue. When
+  nothing blocks the menu, the banner says to install it from the Catalogue (the
+  Card tab lists no launcher rows to point at) and offers a button into the
+  Catalogue.
 
 ## [0.5.0] - 2026-12-15
 
