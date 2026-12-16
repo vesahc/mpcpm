@@ -53,6 +53,13 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   page paints from the cache and the rows with nothing yet read "not read yet" until the
   page's own retry picks up the filled cache. The single-flight flag stays up until every
   job finishes, so a second request mid-sweep starts nothing. Last open item of #30.
+- **MP DOOM verified.** `mp-doom` is a DOOM port that boots from the card's `autorun/`
+  folder and quits back to the stock app on a short power press. The asset pattern pins
+  `mp-doom-*-starter.zip` (the release also ships a Windows/Mac full-setup zip and a
+  source zip) and `sha256_asset` pins `SHA256SUMS.txt`, whose hash matches the starter
+  zip. The README states it was tested on 1.3.0.12, so that is the only line claimed.
+  A hazard says the starter carries the shareware episode only, and the hosted
+  MP Selector block keeps the catalogue's copy-in shape without a 1.4 boot claim.
 
 ## [0.5.0] - 2026-12-15
 

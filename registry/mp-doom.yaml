@@ -1,0 +1,42 @@
+id: mp-doom
+name: MP DOOM
+kind: game
+status: verified
+summary: A classic DOOM port for the MPC Sample that starts from an SD card, runs in memory and returns
+  to the stock sampler when you quit.
+homepage: https://philwoolley.com/mpdoom/
+tags:
+- doom
+- fps
+price: free
+source:
+  type: github
+  repo: fomoPhil/mp-doom
+  asset: ^mp-doom-.*-starter\.zip$
+  sha256_asset: ^SHA256SUMS\.txt$
+requires:
+  firmware:
+  - 1.3.0.12
+usage: DOOM starts on its own when the card boots. Short Power press quits back to the MPC.
+hazards:
+- The starter build carries the shareware episode only. Ultimate DOOM comes from the project's own
+  Windows and Mac setup, which builds it from a GOG offline installer you supply.
+hosted:
+  mpselector:
+    base: firmware/{id}
+    write:
+      name: MP DOOM
+      akai: '{firmware}'
+install:
+- mode: tree
+  from: SD/autorun
+  to: autorun
+  claims:
+  - autorun
+notes: 'The project README states it was tested on firmware 1.3.0.12, and that is the only line
+  claimed here. The release also ships a full-setup zip (a Windows and Mac installer that builds
+  Ultimate DOOM from a GOG installer) and a source zip, so the asset pattern pins the starter
+  build. The archive wraps its payload in SD/autorun, which is the card root autorun/ folder; the
+  rest of the archive is docs and validation files. Saves live in MPC-DOOM/saves/ at the card root.
+  The catalogue compat table lists MP Selector 1.0.4 as working, so the hosted block keeps that
+  copy-in shape, but MP Selector 1.3.1 is 1.4-only and no 1.4 boot is claimed.'
