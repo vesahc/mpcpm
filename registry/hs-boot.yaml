@@ -73,9 +73,6 @@ tested:
   url: https://github.com/Holla-Back-Entertainment/hs-boot-loader#readme
 usage: 'Power on: the menu lists Stock and any system placed in autorun/os/ (1.3) or os/ (1.4).
   Turn the encoder to choose and push to boot; SHIFT + turn switches the Records and SD Card themes.'
-hazards:
-- The 1.3 builds are published as developer previews. The README says the 1.3 runner was exercised
-  in Virtual MPC Sample and still needs a physical-device pass.
 device_action: >-
   On 1.4: hold SHIFT and press Pad 8 (MIDI Config), Dev Enhancements (Beta), Developer Mode on,
   then insert the card and answer Yes to the run-the-script prompt. The prompt comes back on every
@@ -115,4 +112,7 @@ notes: >-
   run recorded in the README is on 1.4.0.8. OS entries are a copy of the OS's release autorun folder
   under autorun/os/<name>/ on 1.3 and os/<name>/ on 1.4; hosting under HS Boot is not modelled by
   mpcpm yet, so that copy is manual. mpcpm recognises HS Boot from boot/hsboot plus autorun.json
-  (1.4) or autorun/boot/hsboot plus autorun/autorun.json (1.3).
+  (1.4) or autorun/boot/hsboot plus autorun/autorun.json (1.3). The 1.3 builds are published as
+  developer previews: the README says the 1.3 runner was exercised in Virtual MPC Sample and still
+  needs a physical-device pass. That is why the tested entry cites 1.4.0.8 only, and the page shows
+  an untested tag on a 1.3 card.
