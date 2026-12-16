@@ -179,6 +179,7 @@
          background:color-mix(in srgb, var(--fg) 7%, transparent); }
   .tag.topic { background:color-mix(in srgb, var(--fg) 4%, transparent); }
   .tag.verified { color:var(--ok); }
+  .tag.untested, .badge.untested { color:var(--warn); border-color:var(--warn); }
   .tag.paid { color:var(--warn); }
   .ver a.openlink { color:var(--accent); text-decoration:none; font-weight:600; }
   .ver a.openlink:hover { text-decoration:underline; }
@@ -976,17 +977,18 @@ function renderCatalogue(searching = false) {
     // guide has no install steps and a desktop app never lands on the card, so neither
     // carries the chip.
     if (r.target === "card") {
-      const status = el("span", "badge " + (r.verified ? "ok" : "none"),
-                        r.verified ? "verified" : "draft");
-      status.title = r.verified
-        ? "install steps read against the real release, not a boot test"
-        : "no install steps yet: listed for reference";
-      name.append(status);
       if (noReportForCard(r)) {
-        const u = el("span", "tag untested", "untested");
-        u.title = `install steps verified, but no hardware report for `
-          + `${(state.card.firmware || "this firmware")} on record`;
-        name.append(u);
+        const un = el("span", "badge untested", "untested");
+        un.title = `install steps checked against the release, but no hardware report `
+          + `for ${(state.card.firmware || "this firmware")} on record`;
+        name.append(un);
+      } else {
+        const status = el("span", "badge " + (r.verified ? "ok" : "none"),
+                          r.verified ? "verified" : "draft");
+        status.title = r.verified
+          ? "install steps read against the real release, not a boot test"
+          : "no install steps yet: listed for reference";
+        name.append(status);
       }
     }
     if (r.manual) {
@@ -2003,12 +2005,16 @@ function render() {
     // The star count is about the project, not about this card, so it sits with the
     // name and its link, ahead of the badges that describe the install.
     if (r.stars) name.append(el("span", "stars", "★" + r.stars));
-    if (r.verified) name.append(el("span", "tag verified", "verified"));
+    // One chip or the other: on a line with no hardware report the row says
+    // untested (install steps still checked, see the tooltip), rather than
+    // claiming verified for a build nobody ran here.
     if (noReportForCard(r)) {
       const u = el("span", "tag untested", "untested");
-      u.title = `install steps verified, but no hardware report for `
-        + `${(state.card.firmware || "this firmware")} on record`;
+      u.title = `install steps checked against the release, but no hardware report `
+        + `for ${(state.card.firmware || "this firmware")} on record`;
       name.append(u);
+    } else if (r.verified) {
+      name.append(el("span", "tag verified", "verified"));
     }
     if (r.manual) {
       const m = el("span", "tag manual", "manual");
