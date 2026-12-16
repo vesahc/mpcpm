@@ -525,7 +525,7 @@ const PILL = {
   // On the card with no record: not an install, and not the tool's to update yet.
   found: ["p-new", "found"],
   held: ["p-blk", "held"], review: ["p-blk", "review"], removed: ["p-blk", "removed"],
-  unknown: ["p-blk", "?"],
+  unknown: ["p-blk", "checking"],
   error: ["p-err", "error"],
 };
 const RANK = { update: 0, found: 1, new: 2, error: 3, current: 4, held: 5, removed: 6,
@@ -2315,7 +2315,10 @@ async function refresh(retry = true, fresh = false) {
             || (state.stock && state.stock.pending);
   if (cold && coldTries < 4) {
     coldTries += 1;
-    setTimeout(() => refresh(), 2000);
+    // The background warm-up answers in well under a second on a normal
+    // connection; ask again sooner the first times so a cold row does not sit
+    // there reading "checking" for two seconds.
+    setTimeout(() => refresh(), coldTries <= 2 ? 600 : 2000);
   } else if (!cold) {
     coldTries = 0;
   }
