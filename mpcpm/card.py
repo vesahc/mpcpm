@@ -16,10 +16,14 @@ from . import __version__
 STATE_DIR = ".mpcpm"
 STATE_FILE = "state.json"
 
-# Markers used to identify a launcher from the card alone.
+# Markers used to identify a launcher from the card alone. Each launcher lists
+# alternative marker sets: a launcher (HS Boot) lays its files out differently on
+# 1.3 and 1.4, so either set being present identifies it.
 LAUNCHER_MARKERS = {
-    "sampleboot": ["autorun/sampleboot/sampleboot.sh"],
-    "mpselector": ["autorun/mpc-select"],
+    "sampleboot": [("autorun/sampleboot/sampleboot.sh",)],
+    "mpselector": [("autorun/mpc-select",)],
+    "hs-boot": [("boot/hsboot", "autorun.json"),
+                ("autorun/boot/hsboot", "autorun/autorun.json")],
 }
 # The line a menu shows for one of its entries: a name, then usually a version.
 MENU_LABEL_FILES = {"sampleboot": "sampleboot.txt", "mpselector": "name"}
@@ -271,16 +275,23 @@ class Card:
         return self._state_view().get("parked", {})
 
     # ---- probing -----------------------------------------------------
-    def detect_launcher(self) -> str | None:
-        for launcher, markers in LAUNCHER_MARKERS.items():
+    def _launcher_markers(self, launcher: str) -> tuple[str, ...] | None:
+        for markers in LAUNCHER_MARKERS.get(launcher, []):
             if all((self.root / m).exists() for m in markers):
+                return markers
+        return None
+
+    def detect_launcher(self) -> str | None:
+        for launcher in LAUNCHER_MARKERS:
+            if self._launcher_markers(launcher) is not None:
                 return launcher
         return None
 
     def launcher_path(self) -> str | None:
         """The launcher's own folder, as the card holds it."""
-        for launcher, markers in LAUNCHER_MARKERS.items():
-            if all((self.root / m).exists() for m in markers):
+        for launcher in LAUNCHER_MARKERS:
+            markers = self._launcher_markers(launcher)
+            if markers is not None:
                 return str(Path(markers[0]).parent)
         return None
 

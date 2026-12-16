@@ -2955,7 +2955,7 @@ def test_the_seeded_copy_is_the_verified_set_and_no_drafts(tmp_path):
 
     assert reg.seed_registry(source, target) is True
     seeded = Registry.load(target)
-    assert len([r for r in seeded if r.verified]) == 47
+    assert len([r for r in seeded if r.verified]) == 48
     assert not [r for r in seeded if not r.verified]
     assert not (target / "drafts").exists()
     # Never overwrites: the second call is a no-op.
@@ -3301,3 +3301,18 @@ def test_a_variant_install_without_claims_is_refused(tmp_path):
   - {mode: tree, from: autorun, to: autorun}"""
     with pytest.raises(RegistryError):
         write_variant_recipe(tmp_path, variants=bad)
+
+
+def test_hs_boot_is_recognised_as_the_launcher_on_both_lines(tmp_path):
+    """HS Boot lays its files out differently on 1.3 and 1.4; either identifies it."""
+    for rels in (("autorun/boot/hsboot", "autorun/autorun.json"),
+                 ("boot/hsboot", "autorun.json")):
+        root = tmp_path / ("card-" + rels[1].replace("/", "-"))
+        for rel in rels:
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+        assert Card(root).detect_launcher() == "hs-boot"
+    bare = tmp_path / "bare"
+    (bare / "autorun").mkdir(parents=True)
+    assert Card(bare).detect_launcher() is None
