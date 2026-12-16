@@ -8,7 +8,7 @@ row carries the state it has on *your* card: installed, current, update availabl
 held because your stock firmware refuses it, parked. Installing is how it acts on what
 it finds. Works with MPC Sample cards on firmware 1.3.0.12 and 1.4.0.8.
 
-Version **0.5.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
+Version **0.6.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 [![Tests](https://github.com/vesahc/mpcpm/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/vesahc/mpcpm/actions/workflows/tests.yml)
 [![Latest release](https://img.shields.io/github/v/release/vesahc/mpcpm?sort=semver)](https://github.com/vesahc/mpcpm/releases/latest)
@@ -48,12 +48,12 @@ its own README and install rules. mpcpm turns that into one managed list for fir
 
 ## Install
 
-Requires Python 3.10+. Download `mpcpm-0.5.0-py3-none-any.whl` from the
+Requires Python 3.10+. Download `mpcpm-0.6.0-py3-none-any.whl` from the
 [releases page](https://github.com/vesahc/mpcpm/releases/latest), then:
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install mpcpm-0.5.0-py3-none-any.whl
+pip install mpcpm-0.6.0-py3-none-any.whl
 mpcpm --version
 ```
 

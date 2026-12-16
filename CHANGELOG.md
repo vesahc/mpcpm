@@ -2,7 +2,11 @@
 
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-16
+
+Per-firmware build steps, HS Boot verified, the boot menus on the Card page, and the
+fixes picked up while testing on hardware.
+
 ### Added
 
 - **Per-variant install steps.** `variants[].install` replaces the recipe's `install:`
