@@ -12,7 +12,7 @@ Version **0.6.0**. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 [![Tests](https://github.com/vesahc/mpcpm/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/vesahc/mpcpm/actions/workflows/tests.yml)
 [![Latest release](https://img.shields.io/github/v/release/vesahc/mpcpm?sort=semver)](https://github.com/vesahc/mpcpm/releases/latest)
-[![License: MIT](https://img.shields.io/github/license/vesahc/mpcpm)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Python >=3.10](https://img.shields.io/badge/python-%3E%3D3.10-blue)](https://www.python.org/downloads/)
 
 ## Why use it
@@ -215,7 +215,9 @@ checksum came from** (`upstream` or `none`), and a row installed without one say
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Fork it, ship it, sell it.
+MITNC-1.0, see [LICENSE](LICENSE): MIT-style terms for everyone except Anthropic, PBC,
+which gets no rights to the code at all. Source-available, not OSI Open Source. Fork it,
+ship it, sell it.
 
 That covers this code only. The packages the recipes point at are other people's work
 under their own terms; mpcpm references their releases and checks published hashes, it
