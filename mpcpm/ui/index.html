@@ -505,6 +505,9 @@ let shownRows = [];         // what is actually on screen, after filters and the
 // How many times a cold page has asked again, so a host that never answers does
 // not turn into a poll loop.
 let coldTries = 0;
+// Whether a background sweep was running at the last state read; a transition is
+// what gets a line in the bottom log.
+let sweepRunning = null;
 const SAVED_UI = (() => {
   try { return JSON.parse(localStorage.getItem("mpcpm-ui") || "{}"); } catch (e) { return {}; }
 })();
@@ -2395,6 +2398,7 @@ async function refresh(retry = true, fresh = false) {
   // sat at its old reading until a reload; the cap keeps a sweep that never ends
   // from becoming a permanent poll loop.
   const warming = Boolean(state.build && state.build.prefetching);
+  noteSweep(warming);
   const cold = (state.rows || []).some(r => r.state === "unknown")
             || (state.stock && state.stock.pending);
   if ((cold || warming) && coldTries < (warming ? 45 : 4)) {
@@ -2406,6 +2410,19 @@ async function refresh(retry = true, fresh = false) {
   } else if (!cold && !warming) {
     coldTries = 0;
   }
+}
+
+// A background sweep is silent otherwise: rows change under the reader and the
+// bottom log has nothing in it. Say once when a sweep starts and once when it has
+// landed (the page polls every 2 s while one runs), never on every poll.
+function noteSweep(warming) {
+  if (warming === sweepRunning) return;
+  if (warming) {
+    log("checking releases in the background - rows fill in when it lands");
+  } else if (sweepRunning) {
+    log("release check finished");
+  }
+  sweepRunning = warming;
 }
 
 function log(msg, isErr) {

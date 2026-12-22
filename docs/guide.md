@@ -18,7 +18,9 @@ firmware list come from disk; the lookups go out together on the first request a
 those caches behind the paint. A row with nothing cached says `not read yet` for the
 second or two it takes, and the page asks again on its own: while anything is cold, and
 for as long as `build.prefetching` says a sweep is in flight, so rows a slow sweep fills
-repaint without a reload (the poll stops once the sweep ends, capped at 90 seconds).
+repaint without a reload (the poll stops once the sweep ends, capped at 90 seconds), and
+the bottom log prints `checking releases in the background` and `release check finished`
+around each sweep, automatic or forced.
 **Check app updates** calls `/api/tools` for the computer-side tools and then
 `/api/refresh`, which starts a sweep that ignores the per-repo TTL, so pressing it asks
 GitHub again for the card packages too.

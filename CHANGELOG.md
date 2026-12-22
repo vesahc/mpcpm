@@ -28,7 +28,9 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 - **Rows update without a reload while a warm sweep runs.** `/api/state` carries
   `build.prefetching`; the page keeps polling every 2 s (capped at 90 s) while a sweep
   is in flight, instead of giving up after four cold-row retries that a ~57-lookup
-  sweep outlasts. `Check app updates` also calls `/api/refresh`, which starts a sweep
+  sweep outlasts, and the bottom log says `checking releases in the background` and
+  `release check finished` so the sweep is visible even when nothing changes.
+  `Check app updates` also calls `/api/refresh`, which starts a sweep
   that ignores the per-repo TTL, and then re-reads state: before this it refreshed only
   the computer-side tools and card packages waited for the 15-minute TTL.
 
