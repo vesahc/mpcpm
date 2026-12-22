@@ -145,6 +145,7 @@ no-network-on-first-paint rule and the rest.
 | `mpcpm purge <id>` | the same for a card with no record |
 | `mpcpm adopt <ids>` / `mpcpm forget <id>` | record what a menu already put there, or drop that record |
 | `mpcpm park --for 1.3.0.12` / `mpcpm unpark` | hide from the boot menu, and put it back |
+| `mpcpm pin <id> --line 1.3 --release v1.6D` / `unpin <id> --line 1.3` | pin one firmware line to a release (`--latest` takes the newest with a build for it), or free it again. The other line is untouched |
 | `mpcpm empty-trash <folder>` \| `--older-than 30` \| `--all` | the only permanent steps |
 | `mpcpm recipes [--drafts] [--paid] [--host melodee]` | the registry, filtered |
 | `mpcpm import` | clone the community catalogue into drafts |

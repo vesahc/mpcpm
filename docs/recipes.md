@@ -164,6 +164,30 @@ variants:
   `os/` rather than `autorun/`. Hosted bases remap the variant's steps the same way.
 - Recipes without `variants:` behave exactly as before.
 
+**Pinning one line to a release.** `variants[].release` is what a pin is, and two
+commands edit it without touching the other line:
+
+```sh
+mpcpm pin <id> --line 1.3 --release v1.6D     # pin 1.3 to that tag; 1.4 stays where it was
+mpcpm pin <id> --line 1.3 --latest            # pin it to the newest release with a build for it
+mpcpm unpin <id> --line 1.3                   # let 1.3 follow the newest release again
+```
+
+`--line` takes a series (`1.3`, `1.3.x`) or a point build on it (`1.3.0.12`), and a line
+the recipe does not claim is refused. `--release` is checked against the repo first: the
+tag has to exist and publish an asset matching the line's build pattern. `--latest` walks
+the release list rather than taking the newest tag, so a repo whose newest release is an
+SP-16 or desktop build is not mistaken for an update; it is refused when the line's
+asset pattern is shared with another line's variant (MPC 600 S), because there the tag
+is the only thing that tells the builds apart and the newest match may be the other
+line's build. The edit rewrites only the `variants:` block, so comments elsewhere in the
+recipe are left as they were (a comment inside the block itself is not kept); a recipe
+with no block gets a minimal one after `requires:`, and that block is removed again with
+the last pin. A shared variant is split so moving one line's pin cannot change another
+line's. `check` and both page views read the result through `pin_summary` and
+`Row.pin_behind`; "behind" is measured against the newest release that actually
+publishes a build for the line, not merely the newest tag.
+
 Three more fields answer "will this even run here":
 
 ```yaml

@@ -219,6 +219,38 @@ def cached_release_for(row: Row, github) -> Release | None:
         github.latest_release(row.recipe.repo)
 
 
+def newest_offer(recipe: Recipe, row: Row, github, cached_only: bool) -> Release | None:
+    """The newest release that publishes a build for this row's line.
+
+    A pinned line is compared against its own tag, and the newest release is
+    often somebody else's build: HS Boot's preview.7 carries only a checksum
+    file while preview.6 ships the zips, and the hdslave repos publish SP-16 and
+    desktop zips beside the MPC Sample one. Only a release whose assets match
+    this line's pattern is upstream passing the pin by.
+
+    The release list is the honest answer when the client can give it. A client
+    that only knows `latest_release` (the test doubles) is asked for its newest
+    release and the same pattern test is applied to it.
+    """
+    pattern = row.asset or recipe.asset
+    finder = getattr(github, "cached_newest_matching" if cached_only
+                     else "newest_matching_release", None)
+    if callable(finder):
+        return finder(recipe.repo, pattern)
+    if cached_only:
+        cached = getattr(github, "cached_release", None)
+        newest = cached(recipe.repo) if callable(cached) else None
+    else:
+        newest = github.latest_release(recipe.repo)
+    if newest is None:
+        return None
+    try:
+        offers = any(re.search(pattern, a.name) for a in newest.assets)
+    except re.error:
+        offers = True
+    return newest if offers else None
+
+
 def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
               preview: bool = False, cached_only: bool = False) -> Row:
     installed = card.installed.get(recipe.id)
@@ -303,31 +335,16 @@ def _evaluate(recipe: Recipe, card: Card, github, firmware: str | None,
         row.pin = row.release_tag
         # The newest release is the one the other line follows; when a pinned
         # line trails it, say so. Read from cache when asked to stay offline.
-        newest = None
         try:
-            if cached_only:
-                cached = getattr(github, "cached_release", None)
-                newest = cached(recipe.repo) if callable(cached) else None
-            else:
-                newest = github.latest_release(recipe.repo)
+            newest = newest_offer(recipe, row, github, cached_only)
         except SourceError:
             newest = None
         if newest is not None:
-            # A newer tag that publishes no build for this line is not an update
-            # this pin is holding back: HS Boot's preview.7 carries only a checksum
-            # file while preview.6 ships the zips. Only warn when upstream offers
-            # an asset matching the pattern this build uses.
-            pattern = row.asset or recipe.asset
             try:
-                offers = any(re.search(pattern, a.name) for a in newest.assets)
-            except re.error:
-                offers = True
-            if offers:
-                try:
-                    if compare_versions(newest.version, latest) > 0:
-                        row.pin_behind = newest.version
-                except Exception:   # noqa: BLE001 - an unorderable tag is not a claim
-                    pass
+                if compare_versions(newest.version, latest) > 0:
+                    row.pin_behind = newest.version
+            except Exception:   # noqa: BLE001 - an unorderable tag is not a claim
+                pass
     if cached_only:
         stats_of = getattr(github, "cached_stats", None) or getattr(
             github, "repo_stats", lambda r: {})

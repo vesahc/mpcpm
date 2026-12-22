@@ -316,6 +316,79 @@ class GitHub:
             published=rel.get("published_at"),
         )
 
+    # ---- the release list, for a line whose build is not the newest tag --------
+    # A tag that publishes only another platform's build (SP-16, desktop) must not
+    # read as "upstream has moved on" for a line its assets do not match. Answering
+    # that needs the list, not just the newest release, so it is one request per
+    # repo, cached beside the single-release entries under a key that cannot
+    # collide with a repo or a repo@tag.
+    def releases(self, repo: str, refresh: bool = False, per_page: int = 30) -> list["Release"]:
+        """Recent published releases with their assets, in GitHub's order."""
+        key = f"{repo}~releases"
+        cache = self._cache_read()
+        hit = cache.get(key)
+        if hit and not refresh and time.time() - hit.get("at", 0) < self.ttl:
+            return [Release.from_cache(repo, item) for item in hit.get("releases", [])]
+        data = self._get(f"{API}/repos/{repo}/releases?per_page={per_page}").json()
+        if not isinstance(data, list):
+            raise SourceError(f"{repo}: unexpected release list")
+        rels = [
+            Release(
+                repo=repo,
+                tag=rel.get("tag_name") or "",
+                version=normalize_version(rel.get("tag_name") or ""),
+                assets=[
+                    Asset(name=a["name"], url=a["browser_download_url"], size=a["size"])
+                    for a in rel.get("assets", [])
+                ],
+                published=rel.get("published_at"),
+            )
+            for rel in data
+            if isinstance(rel, dict) and not rel.get("draft")
+        ]
+        cache[key] = {"at": time.time(), "releases": [r.as_cache() for r in rels]}
+        self._cache_write(cache)
+        return rels
+
+    def newest_matching_release(self, repo: str, pattern: str,
+                                refresh: bool = False) -> "Release | None":
+        """The newest release that publishes an asset matching `pattern`.
+
+        Highest version wins rather than first in the list, because a re-tagged
+        build can be published after a newer tag. None when no recent release
+        carries a matching asset: the repo ships another platform's zip, or the
+        pattern names nothing it publishes.
+        """
+        try:
+            compiled = re.compile(pattern)
+        except re.error:
+            raise SourceError(f"unusable asset pattern /{pattern}/") from None
+        best: Release | None = None
+        for rel in self.releases(repo, refresh=refresh):
+            if rel.degraded or not any(compiled.search(a.name) for a in rel.assets):
+                continue
+            if best is None or compare_versions(rel.version, best.version) > 0:
+                best = rel
+        return best
+
+    def cached_newest_matching(self, repo: str, pattern: str) -> "Release | None":
+        """`newest_matching_release` from the cache only. Never makes a request."""
+        hit = self._cache_read().get(f"{repo}~releases")
+        if not hit:
+            return None
+        try:
+            compiled = re.compile(pattern)
+        except re.error:
+            return None
+        best: Release | None = None
+        for item in hit.get("releases", []):
+            rel = Release.from_cache(repo, item)
+            if rel.degraded or not any(compiled.search(a.name) for a in rel.assets):
+                continue
+            if best is None or compare_versions(rel.version, best.version) > 0:
+                best = rel
+        return best
+
     def _atom_release(self, repo: str) -> Release:
         """Newest tag from the releases feed - no quota, no asset list.
 

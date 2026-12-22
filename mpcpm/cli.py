@@ -10,10 +10,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import (__version__, catalog, compat, emulate, inspect, install, park, recognise,
+from . import (__version__, catalog, compat, emulate, inspect, install, park, pins, recognise,
                resolve, shapes, stock)
 from .card import Card, CardError, find_mounted_cards
-from .registry import Registry, RegistryError
+from .registry import Recipe, Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, TOKEN_FILE, compare_versions, download,
                      peek_namelist, sha256_file, watch_token)
 
@@ -976,6 +976,63 @@ def cmd_unpark(args) -> int:
     return 1 if missing else 0
 
 
+def cmd_pin(args) -> int:
+    """Pin one firmware line to a release, leaving the other line where it was."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    recipe = registry.get(args.id)
+    line = pins.resolve_line(recipe, args.line)
+    if args.latest and args.release:
+        raise RegistryError("give --release TAG or --latest, not both")
+    if not args.latest and not args.release:
+        raise RegistryError("say which release to pin: --release TAG, or --latest "
+                            "for the newest release with a build for that line")
+    current = recipe.release_pin_for(line)
+    github = GitHub()
+    if args.latest:
+        release = pins.newest_tag(recipe, line, github)
+        why = f"newest release with a build for {line}"
+    else:
+        release = pins.check_tag(recipe, line, args.release.strip(), github)
+        why = ""
+    tag = release.tag
+    if tag == current:
+        print(f"  {recipe.id}: {line} is already pinned to {tag}"
+              + (f" ({why})" if why else ""))
+        return 0
+    text = pins.pin_text(recipe, line, tag)
+    change = f"pinned to {tag}" + (f" (was {current})" if current else "")
+    if args.dry_run:
+        print(f"  would pin {recipe.id} {line}: {change}")
+        return 0
+    recipe.path.write_text(text)
+    print(f"  {recipe.id}: {line} {change}" + (f" ({why})" if why else ""))
+    summary = resolve.pin_summary(Recipe.load(recipe.path))
+    if summary:
+        print(c(f"  {summary}", DIM))
+    return 0
+
+
+def cmd_unpin(args) -> int:
+    """Let a pinned firmware line follow the newest release again."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    recipe = registry.get(args.id)
+    line = pins.resolve_line(recipe, args.line)
+    current = recipe.release_pin_for(line)
+    if not current:
+        raise RegistryError(f"{recipe.id}: {line} is not pinned")
+    text = pins.unpin_text(recipe, line)
+    if args.dry_run:
+        print(f"  would unpin {recipe.id} {line} (was {current})")
+        return 0
+    recipe.path.write_text(text)
+    print(f"  {recipe.id}: {line} unpinned (was {current}); it is judged against "
+          f"the newest release again")
+    summary = resolve.pin_summary(Recipe.load(recipe.path))
+    if summary:
+        print(c(f"  {summary}", DIM))
+    return 0
+
+
 def cmd_stage(args) -> int:
     """Download a computer-side tool's release and carry it on the card."""
     registry = Registry.load(Path(args.registry) if args.registry else None)
@@ -1535,6 +1592,24 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("ids", nargs="*", help="ids to restore (default: all)")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_unpark)
+
+    s = sub.add_parser("pin", help="pin one firmware line to a release")
+    s.add_argument("id")
+    s.add_argument("--line", required=True, metavar="FW",
+                   help="the firmware line to pin (1.3, 1.4, or a build on it)")
+    s.add_argument("--release", metavar="TAG", help="the release tag to pin it to")
+    s.add_argument("--latest", action="store_true",
+                   help="pin it to the newest release that publishes a build for the line")
+    s.add_argument("--dry-run", action="store_true",
+                   help="say what would change, write nothing")
+    s.set_defaults(func=cmd_pin)
+
+    s = sub.add_parser("unpin", help="let a pinned firmware line follow the newest release again")
+    s.add_argument("id")
+    s.add_argument("--line", required=True, metavar="FW", help="the line to unpin")
+    s.add_argument("--dry-run", action="store_true",
+                   help="say what would change, write nothing")
+    s.set_defaults(func=cmd_unpin)
 
     s = sub.add_parser("import", help="import draft recipes from a catalogue")
     s.add_argument("--catalog", help="path to a samplemods checkout (cloned if omitted)")
