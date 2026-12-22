@@ -36,7 +36,7 @@ WATCH_FAIL_TTL = int(os.environ.get("MPCPM_WATCH_FAIL_TTL", "60"))
 # layer under the local release cache. Entries carry the snapshot's generated time
 # as their `at`, so the page's "release read X ago" stays honest; once the snapshot
 # is older than INVENTORY_TTL it is ignored and the lookup goes to GitHub as before.
-INVENTORY_TTL = int(os.environ.get("MPCPM_INVENTORY_TTL", str(8 * 3600)))
+INVENTORY_TTL = int(os.environ.get("MPCPM_INVENTORY_TTL", str(2 * 3600)))
 INVENTORY_URL = os.environ.get(
     "MPCPM_INVENTORY_URL",
     "https://raw.githubusercontent.com/vesahc/mpcpm/main/registry/releases.json")

@@ -109,7 +109,7 @@ alone says which source is in use. The page can save the same token from the log
 that reports the rate limit.
 
 Even without a token, the release snapshot CI publishes (`registry/releases.json`,
-refreshed every six hours) answers the common lookups first and carries the authors'
+refreshed hourly) answers the common lookups first and carries the authors'
 published checksums, so a fresh install rarely needs those 60 requests.
 
 ## What the page does
