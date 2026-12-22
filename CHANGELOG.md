@@ -36,6 +36,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Fixed
 
+- **Ctrl-C stops `serve` at once, even mid-sweep.** The prefetch and `/api/tools` ran
+  their lookups on `ThreadPoolExecutor` workers, which are non-daemon and whose exit
+  hook joins them: a cold sweep (~57 lookups, each up to a 30 s timeout) kept the
+  process alive after the first Ctrl-C and the second broke the join with a
+  `KeyboardInterrupt` traceback. Both pools are now `_DaemonPool` (daemon workers, real
+  Futures, `shutdown()` retires idle workers), so stopping `serve` returns immediately;
+  every cache write is a temp file plus an atomic replace, so an unfinished lookup
+  loses nothing.
 - **Parallel lookups no longer erase each other's cache entries.** `releases.json`,
   `watch.json` and `stats.json` were written with a read-modify-write from the
   prefetch's thread pool: a lookup that read the file before a sibling wrote put its own
