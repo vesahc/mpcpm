@@ -30,12 +30,12 @@ limited the tool falls back to the releases Atom feed plus the release page's as
 list, both unauthenticated, so `check` and `sync` keep working, slowly. A token raises
 the ceiling from 60 requests an hour to 5000; see the README for how to make one.
 
-**The release inventory comes first.** CI refreshes `registry/releases.json` every six
-hours (`mpcpm inventory`, `.github/workflows/inventory.yml`) with its own token and
+**The release inventory comes first.** CI refreshes `registry/releases.json` hourly
+(`mpcpm inventory`, `.github/workflows/inventory.yml`) with its own token and
 commits the snapshot straight to `main` (`[skip ci]`); the wheel ships the copy from
 its tag. Clients read it as a base layer under their own cache: for each key the newer
 of the snapshot and a local read wins, snapshot entries carry the generated time (so
-`release read X ago` stays honest) and count as fresh for 8 hours
+`release read X ago` stays honest) and count as fresh for 2 hours
 (`MPCPM_INVENTORY_TTL`), and the published checksum files' hashes ride along so an
 unauthenticated user gets the author's sha256 without spending a request. When the
 newest copy is older than half that TTL the prefetch fetches the current file from

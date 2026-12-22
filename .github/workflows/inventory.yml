@@ -8,11 +8,11 @@ name: release inventory
 # The snapshot is data, not code: the job commits it straight to main with
 # [skip ci] so it stays fresh without a merged PR every few hours. Every entry's
 # timestamp is the snapshot's generated time; a client ignores the file once it is
-# older than INVENTORY_TTL (8 h) and polls GitHub as before.
+# older than INVENTORY_TTL (2 h) and polls GitHub as before.
 
 on:
   schedule:
-    - cron: "23 */6 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:

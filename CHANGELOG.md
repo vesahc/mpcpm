@@ -17,13 +17,13 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   warning and the page's `pin_behind` now use it, so a newer tag that ships only another
   platform's build is not reported as an update the pin is holding back. The prefetch
   warms the list for pinned recipes.
-- **The release inventory CI publishes (`registry/releases.json`).** A six-hourly
+- **The release inventory CI publishes (`registry/releases.json`).** An hourly
   Action (`.github/workflows/inventory.yml`) asks GitHub with the CI token about every
   verified recipe's repo (`mpcpm inventory`) and commits the snapshot with `[skip ci]`;
   the wheel ships the copy from its tag. Clients read it as a base layer under their
   own cache (`source.load_inventory`, `GitHub._cache_read`): for each key the newer of
   snapshot or local read wins, snapshot entries carry the generated time so
-  `release read X ago` stays honest, and they count as fresh for 8 hours
+  `release read X ago` stays honest, and they count as fresh for 2 hours
   (`MPCPM_INVENTORY_TTL`) before GitHub is polled as before. Published checksum files
   are parsed into each entry's `sha256` map, so an unauthenticated user gets the
   author's hash without a request. When the newest copy is older than half that TTL
