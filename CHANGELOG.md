@@ -25,6 +25,12 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   `release read 156 h ago` on each row said one fact N times. When every row shown is
   older than a day the toolbar says `releases read <age>`; a row keeps its own line only
   when its reading is older than the one the rest share.
+- **Rows update without a reload while a warm sweep runs.** `/api/state` carries
+  `build.prefetching`; the page keeps polling every 2 s (capped at 90 s) while a sweep
+  is in flight, instead of giving up after four cold-row retries that a ~57-lookup
+  sweep outlasts. `Check app updates` also calls `/api/refresh`, which starts a sweep
+  that ignores the per-repo TTL, and then re-reads state: before this it refreshed only
+  the computer-side tools and card packages waited for the 15-minute TTL.
 
 ### Fixed
 

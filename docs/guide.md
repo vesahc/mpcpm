@@ -9,14 +9,19 @@ The page is one static file plus a JSON API on loopback: `/api/state`, `/api/syn
 `/api/firmware`, `/api/cards`, `/api/card`, `/api/card/ask`, `/api/card/forget`,
 `/api/token`, `/api/tools`, `/api/remove`, `/api/restore`, `/api/trash-delete`,
 `/api/park`, `/api/unpark`, `/api/adopt`, `/api/forget`, `/api/import`, `/api/stage`,
-`/api/uncarry`, `/api/reveal`, `/api/open`, `/api/report`. It is served by a thread in
+`/api/uncarry`, `/api/reveal`, `/api/open`, `/api/report`, `/api/refresh`. It is served by a thread in
 the same process. No Electron, no packaging, no code signing, loopback only. The CLI
 stays the engine: the page cannot express anything the resolver does not already allow.
 
 **A page load never waits on the network.** Releases, watched shop pages and Akai's
 firmware list come from disk; the lookups go out together on the first request and fill
 those caches behind the paint. A row with nothing cached says `not read yet` for the
-second or two it takes, and the page asks again on its own.
+second or two it takes, and the page asks again on its own: while anything is cold, and
+for as long as `build.prefetching` says a sweep is in flight, so rows a slow sweep fills
+repaint without a reload (the poll stops once the sweep ends, capped at 90 seconds).
+**Check app updates** calls `/api/tools` for the computer-side tools and then
+`/api/refresh`, which starts a sweep that ignores the per-repo TTL, so pressing it asks
+GitHub again for the card packages too.
 
 Releases are cached for 15 minutes (`MPCPM_CACHE_TTL`). When the REST API is rate
 limited the tool falls back to the releases Atom feed plus the release page's asset

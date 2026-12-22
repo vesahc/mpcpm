@@ -179,7 +179,7 @@ class App:
         except Exception:           # noqa: BLE001 - an unorderable tag is not an update
             return ""
 
-    def _prefetch(self) -> None:
+    def _prefetch(self, force: bool = False) -> None:
         """Warm the disk caches in the background, and return at once.
 
         The page used to wait for a dozen GitHub lookups, two watched shop pages and
@@ -191,10 +191,12 @@ class App:
 
         The sweep keeps its single-flight flag until every job has finished, so a
         second request arriving mid-sweep starts nothing; the next sweep waits for
-        the window below.
+        the window below. `force` (Check app updates) ignores the window and the
+        per-repo TTL, so pressing the button after a recent sweep asks GitHub again.
         """
         with self._prefetch_lock:
-            if self._prefetching or time.time() - self._prefetched_at < self.PREFETCH_EVERY:
+            if self._prefetching or (not force
+                                     and time.time() - self._prefetched_at < self.PREFETCH_EVERY):
                 return
             self._prefetching = True
             self._prefetched_at = time.time()
@@ -202,8 +204,12 @@ class App:
         jobs = []
         for recipe in self.registry:
             if recipe.verified and recipe.repo:
-                jobs.append(pool.submit(_quiet, self.github.latest_release,
-                                        recipe.repo))
+                if force:
+                    jobs.append(pool.submit(_quiet, self.github.latest_release,
+                                            recipe.repo, True))
+                else:
+                    jobs.append(pool.submit(_quiet, self.github.latest_release,
+                                            recipe.repo))
                 # A pinned build (one release per firmware line) is a cache
                 # entry of its own, and the page reads only what is cached.
                 # The release list answers whether upstream has moved past the
@@ -211,17 +217,21 @@ class App:
                 pinned = getattr(self.github, "release_at", None)
                 if callable(pinned):
                     for tag in recipe.pinned_tags:
-                        jobs.append(pool.submit(_quiet, pinned, recipe.repo, tag))
+                        jobs.append(pool.submit(_quiet, pinned, recipe.repo, tag,
+                                                *([True] if force else [])))
                     lister = getattr(self.github, "releases", None)
                     if callable(lister):
-                        jobs.append(pool.submit(_quiet, lister, recipe.repo))
+                        jobs.append(pool.submit(_quiet, lister, recipe.repo,
+                                                *([True] if force else [])))
             if recipe.watch_url:
                 jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
-                                        recipe.watch_pattern))
+                                        recipe.watch_pattern,
+                                        *([0] if force else [])))
         jobs.append(pool.submit(_quiet, stock.fetch))
         # The tool's own release, so the header can say when a newer one exists.
         # Without this the page reads an empty cache and stays quiet forever.
-        jobs.append(pool.submit(_quiet, self.github.latest_release, catalog.SELF_REPO))
+        jobs.append(pool.submit(_quiet, self.github.latest_release, catalog.SELF_REPO,
+                                *([True] if force else [])))
 
         def finish() -> None:
             try:
@@ -232,6 +242,16 @@ class App:
                     self._prefetching = False
 
         threading.Thread(target=finish, daemon=True).start()
+
+    def refresh_releases(self) -> None:
+        """Start a release sweep that ignores the TTL: Check app updates' press.
+
+        The ordinary prefetch honours a 15-minute TTL per repo, so pressing the button
+        right after a sweep changed nothing for card packages. This asks again for every
+        verified recipe, its pinned releases and its release list; the page polls the
+        sweep flag and repaints when it lands.
+        """
+        self._prefetch(force=True)
 
     # A snapshot older than this is refreshed behind the page rather than in front
     # of it. A scan is one directory and a few files, so redoing it is cheap when
@@ -396,6 +416,9 @@ class App:
                 # than by the browser. The page prints it, because the prefetch and
                 # scan constants are guesses until they are tuned against real numbers.
                 "ms": round((time.perf_counter() - started) * 1000, 1),
+                # A warm sweep is running behind this response. The page keeps asking
+                # while this is true, so rows it filled update without a reload.
+                "prefetching": bool(self._prefetching),
                 # Which mpcpm this page is being served by. The page draws it in the
                 # header, because a checkout and a wheel look identical otherwise.
                 "version": __version__,
@@ -1418,6 +1441,11 @@ def make_handler(app: App):
                     self._json(app.save_token(str(body.get("token") or "")))
                 elif self.path == "/api/card/ask":
                     self._json(app.ask_for_card())
+                elif self.path == "/api/refresh":
+                    # Check app updates: re-ask GitHub for the card packages too, not
+                    # only the tools /api/tools refreshed. The page polls build.prefetching.
+                    app.refresh_releases()
+                    self._json({"ok": True, "prefetching": bool(app._prefetching)})
                 elif self.path == "/api/firmware":
                     value = str(body.get("firmware") or "")
                     if not value:
