@@ -10,8 +10,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import (__version__, catalog, compat, emulate, inspect, install, park, pins, recognise,
-               resolve, shapes, stock)
+from . import (__version__, catalog, compat, emulate, inspect, install, inventory, park, pins,
+               recognise, resolve, shapes, stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Recipe, Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, TOKEN_FILE, compare_versions, download,
@@ -1096,6 +1096,24 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_inventory(args) -> int:
+    """Write the release inventory CI publishes: `registry/releases.json`."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    out = Path(args.out) if args.out else registry.root / "releases.json"
+    snapshot = inventory.build(registry, GitHub())
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(snapshot, indent=1, sort_keys=True) + "\n")
+    tmp.replace(out)
+    entries = snapshot["entries"]
+    repos = sum(1 for key in entries if "@" not in key and "~" not in key)
+    pinned = sum(1 for key in entries if "@" in key)
+    listings = sum(1 for key in entries if "~" in key)
+    print(f"  {out}: {repos} repos, {pinned} pinned tags, {listings} release lists, "
+          f"generated {snapshot['generated']}")
+    return 0
+
+
 def cmd_classify(args) -> int:
     """Name the archive shape of each draft, and optionally write the proposal.
 
@@ -1655,6 +1673,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="where to write the bundle")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(func=cmd_emulate)
+
+    s = sub.add_parser("inventory", help="write the release snapshot CI publishes (releases.json)")
+    s.add_argument("--out", help="output path (default: <registry>/releases.json)")
+    s.set_defaults(func=cmd_inventory)
 
     s = sub.add_parser("classify",
                        help="name each draft's archive shape (and propose its steps)")

@@ -108,6 +108,10 @@ mpcpm auth <token>          # writes ~/.config/mpcpm/token, mode 0600
 alone says which source is in use. The page can save the same token from the log line
 that reports the rate limit.
 
+Even without a token, the release snapshot CI publishes (`registry/releases.json`,
+refreshed every six hours) answers the common lookups first and carries the authors'
+published checksums, so a fresh install rarely needs those 60 requests.
+
 ## What the page does
 
 The **Card** tab is this card and nothing else: what is on it (with Update and Remove),

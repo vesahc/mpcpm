@@ -37,5 +37,5 @@ mpcpm = ["ui/*.html"]
 # install, and the registry loader seeds them into the user's registry directory
 # on a first run.
 [tool.setuptools.data-files]
-"share/mpcpm/registry" = ["registry/*.yaml", "registry/layouts.json"]
+"share/mpcpm/registry" = ["registry/*.yaml", "registry/layouts.json", "registry/releases.json"]
 "share/mpcpm/registry/compat" = ["registry/compat/*"]

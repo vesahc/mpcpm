@@ -46,6 +46,15 @@ own, so two plug-ins share `Plugins/` instead of fighting over the folder.
 **no steps**, because copying its files leaves a plug-in the app never registered.
 `card-folder` is data with nothing that runs.
 
+**The release inventory (`registry/releases.json`) is generated, not written by hand.**
+`mpcpm inventory` asks GitHub (with the CI token, in the scheduled workflow) about
+every verified recipe's repo and records release-cache entries keyed `repo`,
+`repo@tag` (pinned builds) and `repo~releases` (release lists for pinned repos), with
+`generated`/`generated_epoch` at the top and the published checksum files parsed into
+each entry's `sha256` map. Clients merge it under their own cache by timestamp. It is
+data like `layouts.json`, refreshed by `.github/workflows/inventory.yml` and committed
+with `[skip ci]`; never edit it by hand.
+
 Recipe shape (`verified` installs; `draft` is shown and refused):
 
 ```yaml
