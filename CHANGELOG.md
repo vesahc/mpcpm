@@ -18,6 +18,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   platform's build is not reported as an update the pin is holding back. The prefetch
   warms the list for pinned recipes.
 
+### Changed
+
+- **The release-reading age is printed once, beside `Check app updates`, instead of on
+  every row.** One warm sweep stamps every release within seconds of itself, so
+  `release read 156 h ago` on each row said one fact N times. When every row shown is
+  older than a day the toolbar says `releases read <age>`; a row keeps its own line only
+  when its reading is older than the one the rest share.
+
 ### Fixed
 
 - **Parallel lookups no longer erase each other's cache entries.** `releases.json`,
