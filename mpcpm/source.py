@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -30,6 +31,31 @@ WATCH_TIMEOUT = httpx.Timeout(8.0, connect=3.0)
 # Failures are cached briefly too. Without this every `mpcpm serve` state request
 # re-pays the timeout for the same dead page; with it, one failure costs one wait.
 WATCH_FAIL_TTL = int(os.environ.get("MPCPM_WATCH_FAIL_TTL", "60"))
+
+# One lock for the JSON caches under CACHE. The prefetch fills them from a thread
+# pool, and a read-modify-write per thread let a lookup that read the file early
+# put its own snapshot back after a sibling had written a fresh entry, erasing it.
+# Every writer merges under this lock instead: re-read the file, set its own key,
+# replace the file atomically.
+_CACHE_LOCK = threading.RLock()
+
+
+def _merge_into_cache(path: Path, key: str, value: dict) -> None:
+    """Set one key in a JSON cache file without dropping concurrent writers' keys."""
+    try:
+        with _CACHE_LOCK:
+            try:
+                data = json.loads(path.read_text())
+            except (OSError, ValueError):
+                data = {}
+            data[key] = value
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(
+                f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+            tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
+            tmp.replace(path)
+    except OSError:
+        pass
 
 
 class SourceError(Exception):
@@ -164,7 +190,8 @@ class GitHub:
         JSON a hundred times was most of a warm page load.
         """
         try:
-            stamp = self._cache_path.stat().st_mtime
+            st = self._cache_path.stat()
+            stamp = (st.st_mtime_ns, st.st_size)
         except OSError:
             self._cache_parsed = {}
             self._cache_stamp = None
@@ -177,14 +204,16 @@ class GitHub:
             self._cache_stamp = stamp
         return self._cache_parsed
 
-    def _cache_write(self, data: dict) -> None:
-        try:
-            self._cache_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self._cache_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(data, indent=1, sort_keys=True))
-            tmp.replace(self._cache_path)
-        except OSError:
-            pass
+    def _cache_put(self, key: str, value: dict) -> None:
+        """Write one release cache entry, merging with what is on disk now.
+
+        `cache[key] = ...; _cache_write(cache)` let two pool threads that read the
+        same snapshot keep only the last writer's key. A refreshed pinned tag
+        (HS Boot's v0.1.0-preview.6) was dropped that way sweep after sweep and
+        the row kept its six-day-old "release read" age.
+        """
+        _merge_into_cache(self._cache_path, key, value)
+        self._cache_stamp = None      # the next _cache_read parses the merged file
 
     def repo_stats(self, repo: str) -> dict:
         """Stars, last push, archived - cached for six hours. Empty on failure."""
@@ -206,14 +235,7 @@ class GitHub:
             "pushed": data.get("pushed_at"),
             "archived": bool(data.get("archived")),
         }
-        cache[repo] = stats
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
-            tmp.replace(path)
-        except OSError:
-            pass
+        _merge_into_cache(path, repo, stats)
         return stats
 
     def cached_release(self, repo: str) -> "Release | None":
@@ -265,8 +287,7 @@ class GitHub:
         except SourceError:
             alternate = tag[1:] if tag[:1] in "vV" else f"v{tag}"
             release = self._api_release_at(repo, alternate)
-        cache[key] = release.as_cache()
-        self._cache_write(cache)
+        self._cache_put(key, release.as_cache())
         return release
 
     def _api_release_at(self, repo: str, tag: str) -> Release:
@@ -296,8 +317,7 @@ class GitHub:
                 raise
             release = self._atom_release(repo)
 
-        cache[repo] = release.as_cache()
-        self._cache_write(cache)
+        self._cache_put(repo, release.as_cache())
         return release
 
     def _api_release(self, repo: str) -> Release:
@@ -346,8 +366,7 @@ class GitHub:
             for rel in data
             if isinstance(rel, dict) and not rel.get("draft")
         ]
-        cache[key] = {"at": time.time(), "releases": [r.as_cache() for r in rels]}
-        self._cache_write(cache)
+        self._cache_put(key, {"at": time.time(), "releases": [r.as_cache() for r in rels]})
         return rels
 
     def newest_matching_release(self, repo: str, pattern: str,
@@ -510,16 +529,6 @@ def _read_watch_cache(cache_path: Path) -> dict:
         return {}
 
 
-def _save_watch_cache(cache_path: Path, cache: dict) -> None:
-    try:
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
-        tmp.replace(cache_path)
-    except OSError:
-        pass
-
-
 def cached_watch(url: str) -> tuple[str, str] | None:
     """The last token read for a watched page, whatever its age. No request.
 
@@ -568,13 +577,12 @@ def watch_token(url: str, pattern: str | None = None,
             r = httpx.get(url, timeout=WATCH_TIMEOUT, follow_redirects=True,
                           headers={"User-Agent": "mpcpm/0.1"})
         except httpx.HTTPError as exc:
-            cache[url] = {"at": time.time(), "error": f"watch {url}: {exc}"}
-            _save_watch_cache(cache_path, cache)
+            _merge_into_cache(cache_path, url,
+                              {"at": time.time(), "error": f"watch {url}: {exc}"})
             raise SourceError(f"watch {url}: {exc}") from None
         if r.status_code >= 400:
             msg = f"watch {url}: HTTP {r.status_code}"
-            cache[url] = {"at": time.time(), "error": msg}
-            _save_watch_cache(cache_path, cache)
+            _merge_into_cache(cache_path, url, {"at": time.time(), "error": msg})
             raise SourceError(msg)
         body = r.text
 
@@ -589,8 +597,8 @@ def watch_token(url: str, pattern: str | None = None,
         token = hashlib.sha256(body.encode()).hexdigest()[:12]
         display = token
 
-    cache[url] = {"at": time.time(), "token": token, "display": display}
-    _save_watch_cache(cache_path, cache)
+    _merge_into_cache(cache_path, url,
+                      {"at": time.time(), "token": token, "display": display})
     return token, display
 
 
