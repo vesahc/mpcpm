@@ -206,10 +206,15 @@ class App:
                                         recipe.repo))
                 # A pinned build (one release per firmware line) is a cache
                 # entry of its own, and the page reads only what is cached.
+                # The release list answers whether upstream has moved past the
+                # pin with a build for that line, so it is warmed here too.
                 pinned = getattr(self.github, "release_at", None)
                 if callable(pinned):
                     for tag in recipe.pinned_tags:
                         jobs.append(pool.submit(_quiet, pinned, recipe.repo, tag))
+                    lister = getattr(self.github, "releases", None)
+                    if callable(lister):
+                        jobs.append(pool.submit(_quiet, lister, recipe.repo))
             if recipe.watch_url:
                 jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
                                         recipe.watch_pattern))
@@ -550,8 +555,9 @@ class App:
 
         A pinned variant is compared against its own tag, so the newest release
         passing it by is invisible unless the recipe is read against upstream.
-        Both releases are already cached: latest_release and every pinned tag are
-        warmed by the prefetch.
+        `cached_newest_matching` answers with the newest release that actually
+        publishes a build for this line; the release list it reads is warmed by
+        the prefetch for every pinned recipe, beside latest_release and each tag.
         """
         pin = recipe.release_pin_for(self.card.firmware)
         if not pin:
@@ -561,15 +567,23 @@ class App:
         if not (callable(cached_at) and callable(cached)):
             return None
         pinned = cached_at(recipe.repo, pin)
-        newest = cached(recipe.repo)
-        if pinned is None or newest is None:
+        if pinned is None:
             return None
         pattern = recipe.asset_for(self.card.firmware)
-        try:
-            if not any(re.search(pattern, a.name) for a in newest.assets):
+        finder = getattr(self.github, "cached_newest_matching", None)
+        if callable(finder):
+            newest = finder(recipe.repo, pattern)
+        else:
+            newest = cached(recipe.repo)
+            if newest is None:
                 return None
-        except re.error:
-            pass
+            try:
+                if not any(re.search(pattern, a.name) for a in newest.assets):
+                    return None
+            except re.error:
+                pass
+        if newest is None:
+            return None
         try:
             return (newest.version
                     if compare_versions(newest.version, pinned.version) > 0 else None)

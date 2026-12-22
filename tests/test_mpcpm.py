@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import time
 
@@ -13,10 +14,10 @@ import yaml
 
 import pytest
 
-from mpcpm import install, park, resolve
+from mpcpm import cli, install, park, pins, resolve
 from mpcpm.card import Card
 from mpcpm.registry import Recipe, Registry, RegistryError, tree_entries
-from mpcpm.source import Release, compare_versions
+from mpcpm.source import Release, SourceError, compare_versions
 
 
 @pytest.fixture(autouse=True)
@@ -3388,6 +3389,380 @@ def test_a_pin_shared_by_every_line_reads_as_one_sentence(tmp_path):
   asset: ^x\\.zip$""")
     assert resolve.pin_summary(recipe) is None
     assert resolve.pin_summary(recipe, "0.4.0") == "pinned to v0.3.0 (upstream is at 0.4.0)"
+
+
+# ------------------------------------------ setting, moving and removing a pin
+PLAIN_PIN_RECIPE = """# One archive for both lines: the project states both stock builds.
+id: plain
+name: Plain
+kind: os
+status: verified
+summary: test
+source:
+  type: github
+  repo: i/p
+  asset: ^plain-.*\\.zip$
+requires:
+  firmware:
+  - 1.4.0.8
+  - 1.3.0.12
+notes: pinned by hand in a test
+install:
+- {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}
+"""
+
+
+def _write_text(tmp_path, text, name="plain"):
+    path = tmp_path / f"{name}.yaml"
+    path.write_text(text)
+    return Recipe.load(path)
+
+
+class PinGitHub:
+    """Answers release lookups from a dict of tag → Release."""
+
+    def __init__(self, releases):
+        self.releases = releases
+        self.asked = []
+
+    def release_at(self, repo, tag):
+        self.asked.append(tag)
+        if tag not in self.releases:
+            raise SourceError(f"https://api.github.com/repos/{repo}/releases/tags/{tag}: not found")
+        return self.releases[tag]
+
+    def latest_release(self, repo, refresh=False):
+        raise AssertionError("the pin commands should not need the newest release")
+
+    def newest_matching_release(self, repo, pattern):
+        hits = [r for r in self.releases.values()
+                if any(re.search(pattern, a.name) for a in r.assets)]
+        return max(hits, key=lambda r: source_version_key(r.version)) if hits else None
+
+
+def source_version_key(version):
+    from mpcpm.source import version_key
+
+    return version_key(version)
+
+
+def _release_listing(calls=None):
+    """A fake GitHub HTTP layer serving a release list and per-tag lookups."""
+
+    class Resp:
+        def __init__(self, payload, status=200):
+            self.status_code = status
+            self._payload = payload
+            self.text = json.dumps(payload)
+
+        def json(self):
+            return self._payload
+
+    payloads: list = []
+
+    def fake_get(url, **kwargs):
+        if calls is not None:
+            calls.append(url)
+        if "/releases/tags/" in url:
+            want = url.rsplit("/", 1)[-1]
+            for rel in payloads:
+                tag = rel["tag_name"]
+                if tag == want or tag.lstrip("vV") == want.lstrip("vV"):
+                    return Resp(rel)
+            return Resp({"message": "Not Found"}, 404)
+        if "/releases?" in url:
+            return Resp(payloads)
+        raise AssertionError(url)
+
+    return fake_get, payloads
+
+
+def _rel(tag, *assets, draft=False):
+    return {"tag_name": tag, "draft": draft, "published_at": "2026-12-01T00:00:00Z",
+            "assets": [{"name": a, "browser_download_url": f"https://example/{a}", "size": 1}
+                       for a in assets]}
+
+
+def test_pinning_a_line_adds_a_variants_block_and_leaves_the_other_line_alone(tmp_path):
+    """A recipe with no variants gets the minimum block: the pinned line and its sibling."""
+    recipe = _write_text(tmp_path, PLAIN_PIN_RECIPE)
+    assert recipe.variants == []
+
+    text = pins.pin_text(recipe, "1.3.x", "v1.5")
+    pinned = _write_text(tmp_path, text)
+    assert pinned.release_pin_for("1.3.0.12") == "v1.5"
+    assert pinned.release_pin_for("1.4.0.8") is None
+    assert {r.version for r in pinned.firmware_claims} == {"1.4.0.8", "1.3.0.12"}
+    assert resolve.pin_summary(pinned) == "1.4.x follows latest, 1.3.x pinned to v1.5"
+
+    # The block sits after requires:, as the registry's own recipes keep it, and
+    # every line outside it - the header comment, notes:, install: - is untouched.
+    assert "# One archive for both lines" in text
+    assert "notes: pinned by hand in a test" in text
+    head, _, rest = text.partition("variants:")
+    assert head.rstrip().endswith("- 1.3.0.12")
+    assert "install:\n- {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}" in rest
+    assert rest.split("\nnotes:", 1)[0] == (
+        "\n- firmware: [1.4.0.8]\n- firmware: [1.3.0.12]\n  release: v1.5")
+
+
+def test_the_variants_block_a_pin_adds_is_removed_with_that_pin(tmp_path):
+    """Pin then unpin on a recipe that had no variants restores the file as it was."""
+    recipe = _write_text(tmp_path, PLAIN_PIN_RECIPE)
+    text = pins.pin_text(recipe, "1.3.x", "v1.5")
+    _write_text(tmp_path, text)
+    again = pins.unpin_text(_write_text(tmp_path, text), "1.3.x")
+    assert again == PLAIN_PIN_RECIPE
+
+
+def test_a_requires_entry_with_a_minimum_survives_the_scaffold(tmp_path):
+    """A per-build minimum the recipe wrote is not flattened when the block is added."""
+    text = PLAIN_PIN_RECIPE.replace(
+        "  - 1.4.0.8\n", "  - version: 1.4.0.8\n    min: v0.8.0+\n")
+    recipe = _write_text(tmp_path, text)
+    pinned = _write_text(tmp_path, pins.pin_text(recipe, "1.3.x", "v1.5"))
+    req = pinned.requirement_for("1.4.0.8")
+    assert req is not None and req.min_release == "v0.8.0+"
+    assert pinned.release_pin_for("1.3.0.12") == "v1.5"
+    assert pinned.release_pin_for("1.4.0.8") is None
+
+
+def test_moving_a_line_pin_touches_only_that_variants_tag(tmp_path):
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    text = recipe.path.read_text()
+    moved = _write_text(tmp_path, pins.pin_text(recipe, "1.3.x", "v1.7"))
+    assert moved.release_pin_for("1.3.0.12") == "v1.7"
+    assert moved.release_pin_for("1.4.0.8") is None
+
+    # The 1.4 variant still carries its own asset and label, and no tag.
+    old_14 = "- firmware: [\"1.4.0.8\"]\n  asset: ^OS-.*\\.zip$\n  label: 1.4 build"
+    assert old_14 in text
+    assert "- firmware: [1.4.0.8]\n  asset: ^OS-.*\\.zip$\n  label: 1.4 build" in moved.path.read_text()
+    # And the label and asset on the pinned variant survived too.
+    assert moved.variant_label_for("1.3.0.12") == "1.3 build"
+    assert moved.asset_for("1.3.0.12") == r"^OS-.*\.zip$"
+
+
+def test_unpinning_one_line_keeps_the_other_lines_pin(tmp_path):
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    freed = _write_text(tmp_path, pins.unpin_text(recipe, "1.3.x"))
+    assert freed.release_pin_for("1.3.0.12") is None
+    assert freed.variant_label_for("1.3.0.12") == "1.3 build"
+    # A per-line build statement stays in the recipe as a variants block, with no
+    # pin left to summarise: both lines follow latest.
+    assert freed.variants and freed.pinned_tags == []
+    assert resolve.pin_summary(freed) is None
+
+
+def test_pinning_one_line_of_a_shared_pin_splits_the_variant(tmp_path):
+    """One variant on both lines (hdslave Reverie) splits so the other line keeps its tag."""
+    recipe = write_variant_recipe(tmp_path, variants="""- firmware: ["1.3.0.12", "1.4.0.8"]
+  release: v0.6.9
+  asset: ^Reverie-.*-MPC-Sample\\.zip$
+  label: MPC Sample build""")
+    split = _write_text(tmp_path, pins.pin_text(recipe, "1.3.x", "v0.7.0"))
+    assert split.release_pin_for("1.3.0.12") == "v0.7.0"
+    assert split.release_pin_for("1.4.0.8") == "v0.6.9"
+    assert split.asset_for("1.3.0.12") == r"^Reverie-.*-MPC-Sample\.zip$"
+    assert resolve.pin_summary(split) == (
+        "1.4.x pinned to v0.6.9, 1.3.x pinned to v0.7.0")
+
+
+def test_unpinning_one_line_of_a_shared_pin_frees_only_that_line(tmp_path):
+    recipe = write_variant_recipe(tmp_path, variants="""- firmware: ["1.3.0.12", "1.4.0.8"]
+  release: v0.6.9
+  asset: ^Reverie-.*-MPC-Sample\\.zip$
+  label: MPC Sample build""")
+    split = _write_text(tmp_path, pins.unpin_text(recipe, "1.3.x"))
+    assert split.release_pin_for("1.3.0.12") is None
+    assert split.release_pin_for("1.4.0.8") == "v0.6.9"
+    assert split.variant_label_for("1.3.0.12") == "MPC Sample build"
+
+
+def test_a_pin_refuses_a_line_the_recipe_does_not_claim(tmp_path):
+    one_line = _write_text(tmp_path, PLAIN_PIN_RECIPE.replace(
+        "  - 1.4.0.8\n  - 1.3.0.12\n", "  - 1.4.0.8\n"), name="one-line")
+    with pytest.raises(RegistryError) as exc:
+        pins.resolve_line(one_line, "1.3")
+    assert "does not claim 1.3.x" in str(exc.value) and "1.4.x" in str(exc.value)
+    # A series name, a point build and the x-suffix all arrive at the same line.
+    assert pins.resolve_line(one_line, "1.4.0.8") == "1.4.x"
+    assert pins.resolve_line(one_line, "1.4.x") == "1.4.x"
+    assert pins.resolve_line(one_line, "1.4") == "1.4.x"
+    with pytest.raises(RegistryError):
+        pins.resolve_line(one_line, "1banana")
+
+
+def test_a_pin_refuses_a_tag_that_publishes_no_build_for_the_line(tmp_path):
+    recipe = _write_text(tmp_path, PLAIN_PIN_RECIPE)
+    github = PinGitHub({"v1.5": _release("1.5", "plain-1.5.dmg")})
+    with pytest.raises(RegistryError) as exc:
+        pins.check_tag(recipe, "1.3.x", "v1.5", github)
+    assert "no build for 1.3.x" in str(exc.value) and "plain-1.5.dmg" in str(exc.value)
+    # A tag the repo does not have is not written either.
+    with pytest.raises(SourceError):
+        pins.check_tag(recipe, "1.3.x", "v9.9", github)
+    # A tag whose asset matches the line's pattern is accepted and its canonical tag returned.
+    ok = PinGitHub({"v1.5": _release("1.5", "plain-1.5.zip")})
+    assert pins.check_tag(recipe, "1.3.x", "v1.5", ok).tag == "v1.5"
+
+
+def test_latest_pin_lookup_picks_the_newest_release_with_a_build_for_the_line(tmp_path, monkeypatch):
+    """Reverie's shape: the newest tag is an SP-16 build, so the lookup must skip it."""
+    from mpcpm import source
+
+    calls: list = []
+    fake_get, payloads = _release_listing(calls)
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(source.httpx, "get", fake_get)
+    payloads += [
+        _rel("v0.9.0", "Reverie-0.9-SP16.zip"),
+        _rel("v0.7.0", "Reverie-0.7-MPC-Sample.zip", "SHA256SUMS.txt"),
+        _rel("v0.6.9", "Reverie-0.6.9-MPC-Sample.zip"),
+        _rel("v9.9.9", "Reverie-9.9-MPC-Sample.zip", draft=True),
+    ]
+    github = source.GitHub(token="test-token")
+    recipe = _write_text(tmp_path, PLAIN_PIN_RECIPE.replace(
+        "asset: ^plain-.*\\.zip$", "asset: ^Reverie-.*-MPC-Sample\\.zip$"), name="rev")
+    got = pins.newest_tag(recipe, "1.3.x", github)
+    assert got.tag == "v0.7.0" and got.version == "0.7.0"
+
+    # The release list is cached: a second instance reads it without a request.
+    before = len(calls)
+    again = source.GitHub(token="test-token").cached_newest_matching(
+        "i/p", r"^Reverie-.*-MPC-Sample\.zip$")
+    assert again is not None and again.tag == "v0.7.0"
+    assert len(calls) == before
+
+
+def test_latest_pin_refuses_when_the_release_tag_is_the_only_line_discriminator(tmp_path):
+    """MPC 600 S ships one asset pattern for both lines; the newest match is the 1.4 build."""
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    github = PinGitHub({"v1.7": _release("1.7", "OS-1.7.zip")})
+    with pytest.raises(RegistryError) as exc:
+        pins.newest_tag(recipe, "1.3.x", github)
+    assert "--release" in str(exc.value) and "1.4.x" in str(exc.value)
+    assert github.asked == []
+
+
+def test_pin_latest_is_allowed_when_each_line_has_its_own_asset_pattern(tmp_path):
+    """MINIMOD's shape: the 1.3 pattern names 1.3's build, so the lookup can pin it."""
+    recipe = write_variant_recipe(tmp_path, variants=MINIMOD_VARIANTS)
+    github = PinGitHub({"v0.12.0": _release("0.12.0", "minimod-1.3-standard.zip",
+                                            "minimod-1.4-standard.zip"),
+                        "v0.13.0": _release("0.13.0", "minimod-1.4-standard.zip")})
+    got = pins.newest_tag(recipe, "1.3.x", github)
+    assert got.tag == "v0.12.0"
+
+
+def test_the_pin_command_writes_the_recipe_and_names_the_new_shape(tmp_path, monkeypatch, capsys):
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    github = PinGitHub({"v1.7": _release("1.7", "OS-1.7.zip")})
+    monkeypatch.setattr(cli, "GitHub", lambda *a, **k: github)
+
+    assert cli.main(["--registry", str(tmp_path), "pin", "thing",
+                     "--line", "1.3", "--release", "v1.7"]) == 0
+    out = capsys.readouterr().out
+    assert "1.3.x pinned to v1.7 (was v1.6D)" in out
+    assert "1.4.x follows latest, 1.3.x pinned to v1.7" in out
+    fresh = Recipe.load(recipe.path)
+    assert fresh.release_pin_for("1.3.0.12") == "v1.7"
+    assert fresh.release_pin_for("1.4.0.8") is None
+
+    # Already at that tag: said, nothing written.
+    before = recipe.path.read_text()
+    assert cli.main(["--registry", str(tmp_path), "pin", "thing",
+                     "--line", "1.3", "--release", "v1.7"]) == 0
+    assert "already pinned to v1.7" in capsys.readouterr().out
+    assert recipe.path.read_text() == before
+
+
+def test_the_pin_command_dry_run_and_unpin(tmp_path, monkeypatch, capsys):
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    github = PinGitHub({"v1.7": _release("1.7", "OS-1.7.zip")})
+    monkeypatch.setattr(cli, "GitHub", lambda *a, **k: github)
+    before = recipe.path.read_text()
+
+    assert cli.main(["--registry", str(tmp_path), "pin", "thing",
+                     "--line", "1.3", "--release", "v1.7", "--dry-run"]) == 0
+    assert "would pin thing 1.3.x: pinned to v1.7 (was v1.6D)" in capsys.readouterr().out
+    assert recipe.path.read_text() == before
+
+    assert cli.main(["--registry", str(tmp_path), "unpin", "thing", "--line", "1.3"]) == 0
+    out = capsys.readouterr().out
+    assert "1.3.x unpinned (was v1.6D)" in out
+    fresh = Recipe.load(recipe.path)
+    assert fresh.release_pin_for("1.3.0.12") is None
+    # Unpinning again is a refusal, and nothing is rewritten.
+    after = recipe.path.read_text()
+    assert cli.main(["--registry", str(tmp_path), "unpin", "thing", "--line", "1.3"]) == 2
+    assert "not pinned" in capsys.readouterr().err
+    assert recipe.path.read_text() == after
+
+
+def test_the_pin_command_refuses_bad_arguments(tmp_path, monkeypatch, capsys):
+    write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    monkeypatch.setattr(cli, "GitHub", lambda *a, **k: PinGitHub({}))
+    assert cli.main(["--registry", str(tmp_path), "pin", "thing",
+                     "--line", "1.5", "--release", "v1"]) == 2
+    assert "does not claim 1.5.x" in capsys.readouterr().err
+    assert cli.main(["--registry", str(tmp_path), "pin", "thing", "--line", "1.3"]) == 2
+    assert "--latest" in capsys.readouterr().err
+    assert cli.main(["--registry", str(tmp_path), "pin", "thing",
+                     "--line", "1.3", "--release", "v1", "--latest"]) == 2
+    assert "not both" in capsys.readouterr().err
+
+
+class ListedGitHub(VariantGitHub):
+    """A client that knows the release list, unlike the bare test doubles."""
+
+    def __init__(self, repo, releases, latest, matching_tag):
+        super().__init__(repo, releases, latest)
+        self.matching_tag = matching_tag
+
+    def newest_matching_release(self, repo, pattern):
+        return self.releases[self.matching_tag]
+
+    def cached_newest_matching(self, repo, pattern):
+        return self.releases[self.matching_tag]
+
+
+def test_a_pinned_line_trails_the_newest_release_with_a_build_not_the_newest_tag(tmp_path, card):
+    """With a release list the warning names 1.7, not the SP-16 2.1A that passed it by."""
+    recipe = write_variant_recipe(tmp_path, variants=PINNED_VARIANTS)
+    releases = {"v1.6D": _release("1.6D", "OS-1.6D.zip"),
+                "v1.7": _release("1.7", "OS-1.7.zip"),
+                "v2.1A": _release("2.1A", "OS-2.1A.zip")}
+    github = ListedGitHub("i/m", releases, "v2.1A", "v1.7")
+    card.record_firmware("1.3.0.12")
+    row = resolve.evaluate(recipe, card, github)
+    assert row.pin == "v1.6D" and row.pin_behind == "1.7"
+
+    cached_row = resolve.evaluate(recipe, card, github, cached_only=True)
+    assert cached_row.pin_behind == "1.7"
+
+
+def test_the_github_release_list_is_filtered_cached_and_version_ordered(tmp_path, monkeypatch):
+    from mpcpm import source
+
+    calls: list = []
+    fake_get, payloads = _release_listing(calls)
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(source.httpx, "get", fake_get)
+    payloads += [
+        _rel("v1.0.0", "tool.zip"),
+        _rel("draft-one", "tool.zip", draft=True),
+        _rel("v0.9.0", "other.zip"),
+    ]
+    github = source.GitHub(token="test-token")
+    releases = github.releases("o/r")
+    assert [r.tag for r in releases] == ["v1.0.0", "v0.9.0"]
+    assert len(calls) == 1
+    # A second read comes from the cache, and no matching build means None.
+    assert github.newest_matching_release("o/r", r"^tool\.zip$").tag == "v1.0.0"
+    assert github.newest_matching_release("o/r", r"^nothing\.zip$") is None
+    assert len(calls) == 1
+    assert github.cached_newest_matching("o/r", r"^other\.zip$").tag == "v0.9.0"
 
 
 class SlowGitHub:

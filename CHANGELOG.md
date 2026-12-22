@@ -2,6 +2,22 @@
 
 All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+### Added
+
+- **Pinning one firmware line.** `mpcpm pin <id> --line 1.3 --release v1.6D` sets,
+  moves or `unpin`s one line's release in the recipe without touching the other line's
+  build; `--latest` picks the newest release that publishes a build for the line. The
+  write rewrites only the `variants:` block, so comments elsewhere in the recipe stay,
+  and a `variants:` block added for a pin is removed again when its last pin is.
+- **The release list behind a pin.** `GitHub.releases` reads a repo's recent releases
+  (cached), and `newest_matching_release` / `cached_newest_matching` answer with the
+  newest release whose assets match a line's pattern. A pinned line's "upstream is at"
+  warning and the page's `pin_behind` now use it, so a newer tag that ships only another
+  platform's build is not reported as an update the pin is holding back. The prefetch
+  warms the list for pinned recipes.
+
 ## [0.6.0] - 2026-12-16
 
 Per-firmware build steps, HS Boot verified, the boot menus on the Card page, and the
