@@ -395,6 +395,7 @@
       Rescan card</button>
     <button id="checktools" title="Checks every app in the Catalogue for a newer release -
           card packages and computer tools alike. Nothing is written to the card.">Check app updates</button>
+    <span class="meta" id="relage" hidden></span>
     <button id="reimport" class="quiet"
             title="Re-fetch the community catalogue and refresh the draft recipes (needs
           network). Verified recipes, their install steps and any classified
@@ -624,6 +625,33 @@ function watchAge(r, container) {
   }
   const target = container.lastElementChild || container;
   target.title = target.title ? `${target.title} · ${text}` : text;
+}
+
+// One warm sweep fills the release cache for every row within seconds of itself,
+// so the age of a reading is a fact about the list, not about each row. Print it
+// once beside Check app updates, and let a row keep its own line only when its
+// reading is older than the one the rest share (a lookup that never refreshed).
+function sharedReading(rows) {
+  const stamps = rows
+    .map(r => r.latest_read_at || r.release_read_at || 0)
+    .filter(x => x > 0);
+  if (!stamps.length) return null;
+  const newest = Math.max(...stamps);
+  const age = Math.max(0, Date.now() / 1000 - newest);
+  return { age, text: ago(age) };
+}
+
+function showReleaseAge(reading) {
+  const box = document.getElementById("relage");
+  if (!box) return;
+  if (!reading || reading.age <= 24 * 3600) {
+    box.hidden = true;
+    return;
+  }
+  box.textContent = `releases read ${reading.text}`;
+  box.title = "when the releases behind these rows were last read; "
+    + "Check app updates refreshes them";
+  box.hidden = false;
 }
 
 function noReportForCard(r) {
@@ -884,6 +912,8 @@ function renderCatalogue(searching = false) {
   box.textContent = "";
   const rows = limitRows(catalogueRows({ ignoreFilters: searching }));
   shownRows = rows;
+  const sharedRead = sharedReading(rows);
+  showReleaseAge(sharedRead);
   if (!rows.length) {
     // Name what emptied it. A filter that leaves an empty list looked like a fault
     // ("nothing in this view") rather than like the answer to a question.
@@ -1937,6 +1967,8 @@ function render() {
   const allRows = menuRows.concat(cardRows);
   const rows = limitRows(allRows);
   shownRows = rows;
+  const sharedRead = sharedReading(rows);
+  showReleaseAge(sharedRead);
   const box = document.getElementById("rows");
   box.textContent = "";
   if (!rows.length) box.append(el("div", "empty", "nothing in this view"));
@@ -2140,10 +2172,14 @@ function render() {
     if (r.release_read_at) {
       // The release cache outlives the request that filled it, so a version is only
       // as fresh as the last read. Past a day, say so instead of painting it current.
+      // The shared age is printed once beside Check app updates; this row keeps its
+      // own line only when its reading is older than the one the rest share.
       const age = Math.max(0, Date.now() / 1000 - r.release_read_at);
       const read = `release read ${ago(age)}`;
       ver.title = ver.title ? `${ver.title} · ${read}` : read;
-      if (age > 24 * 3600) ver.append(el("div", "meta", read));
+      if (age > 24 * 3600 && ago(age) !== (sharedRead && sharedRead.text)) {
+        ver.append(el("div", "meta", read));
+      }
     }
     if (r.variant) {
       // A package with a build per firmware line: why the row names this release
