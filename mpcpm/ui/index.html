@@ -2389,16 +2389,21 @@ async function refresh(retry = true, fresh = false) {
   if (state.error) { log(state.error, true); return; }
   render();
   // The server serves whatever the cache holds and refreshes the rest behind the
-  // paint, so a cold row is not a failure: ask again once it has had a moment.
+  // paint, so a cold row is not a failure: ask again while something is still cold,
+  // and for as long as a warm sweep is running (build.prefetching). A full sweep is
+  // ~57 lookups and outlasts four quick retries, so without the sweep flag a late row
+  // sat at its old reading until a reload; the cap keeps a sweep that never ends
+  // from becoming a permanent poll loop.
+  const warming = Boolean(state.build && state.build.prefetching);
   const cold = (state.rows || []).some(r => r.state === "unknown")
             || (state.stock && state.stock.pending);
-  if (cold && coldTries < 4) {
+  if ((cold || warming) && coldTries < (warming ? 45 : 4)) {
     coldTries += 1;
     // The background warm-up answers in well under a second on a normal
     // connection; ask again sooner the first times so a cold row does not sit
     // there reading "checking" for two seconds.
-    setTimeout(() => refresh(), coldTries <= 2 ? 600 : 2000);
-  } else if (!cold) {
+    setTimeout(() => refresh(), cold && coldTries <= 2 ? 600 : 2000);
+  } else if (!cold && !warming) {
     coldTries = 0;
   }
 }
@@ -2990,6 +2995,12 @@ document.getElementById("checktools").onclick = async () => {
       [...reasons.entries()].slice(0, 3).forEach(([msg, n]) =>
         log(`  ${n} × ${msg}`.slice(0, 160)));
     }
+    // Card packages are not tools: ask the server to start a forced release sweep
+    // for the registry too, then re-read state. The page keeps polling while
+    // build.prefetching is true, so the card rows repaint when it lands.
+    await fetch("/api/refresh", { method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: "{}" });
+    await refresh();
   } catch (e) {
     log("✗ " + e, true);
   } finally {

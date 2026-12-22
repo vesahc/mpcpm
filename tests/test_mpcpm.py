@@ -4029,3 +4029,90 @@ def test_concurrent_watch_writes_keep_both_pages(tmp_path, monkeypatch):
     assert "https://shop.example/a" in cache and "https://shop.example/b" in cache
     assert cache["https://shop.example/a"]["token"] == "1.0"
     assert cache["https://shop.example/b"]["token"] == "1.0"
+
+
+# ------------------------------------------ the page repaints while a sweep runs
+class BlockingGitHub:
+    """Blocks the first lookup of one repo until released, and records refresh flags."""
+
+    def __init__(self, block_repo="a/b"):
+        self.block_repo = block_repo
+        self.started = threading.Event()
+        self.gate = threading.Event()
+        self.calls = []
+
+    def latest_release(self, repo, refresh=False):
+        self.calls.append((repo, refresh))
+        if repo == self.block_repo:
+            self.started.set()
+            assert self.gate.wait(5)
+        return Release(repo=repo, tag="v1.0.0", version="1.0.0", assets=[])
+
+    def cached_release(self, repo):
+        return None
+
+    def repo_stats(self, repo):
+        return {}
+
+
+def test_state_reports_a_warm_sweep_and_a_forced_sweep_ignores_the_window(tmp_path, card, monkeypatch):
+    """The page polls build.prefetching; Check app updates bypasses the TTL window."""
+    from mpcpm import server, stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="a", name="A", kind="os", repo="a/b")
+    gh = BlockingGitHub()
+    app = server.App(Registry.load(tmp_path), card, github=gh)
+    app._prefetched_at = time.time()          # inside PREFETCH_EVERY: a plain sweep skips
+    app._prefetch()
+    time.sleep(0.1)
+    assert gh.calls == [], "the debounce window should still hold a plain sweep"
+
+    app.refresh_releases()                    # force ignores the window
+    assert gh.started.wait(5)
+    assert app.state()["build"]["prefetching"] is True
+    assert ("a/b", True) in gh.calls, "the forced sweep asks GitHub again, not the cache"
+
+    gh.gate.set()
+    deadline = time.time() + 5
+    while app._prefetching and time.time() < deadline:
+        time.sleep(0.02)
+    assert not app._prefetching
+    assert app.state()["build"]["prefetching"] is False
+
+
+def test_the_refresh_route_starts_a_forced_sweep_and_answers(tmp_path, card, monkeypatch):
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from mpcpm import server, stock as stock_module
+
+    monkeypatch.setattr(stock_module, "fetch", lambda *a, **k: {})
+    write_recipe(tmp_path, id="a", name="A", kind="os", repo="a/b")
+    gh = BlockingGitHub()
+    app = server.App(Registry.load(tmp_path), card, github=gh)
+    app._prefetched_at = time.time()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        def post():
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/refresh", data=b"{}", method="POST",
+                headers={"Content-Type": "application/json"})
+            return json.loads(urllib.request.urlopen(req, timeout=10).read())
+
+        body = post()
+        assert body["ok"] is True and body["prefetching"] is True
+        assert gh.started.wait(5)
+        assert ("a/b", True) in gh.calls
+        # A second press while the sweep is in flight is answered, and starts nothing more.
+        calls_before = len(gh.calls)
+        assert post()["ok"] is True
+        assert len(gh.calls) == calls_before
+    finally:
+        gh.gate.set()
+        httpd.shutdown()
+        deadline = time.time() + 5
+        while app._prefetching and time.time() < deadline:
+            time.sleep(0.02)
