@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import queue
 import re
 import urllib.parse
 import subprocess
@@ -21,7 +22,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import Future, wait
 
 from . import catalog, install, park, recognise, resolve, stock
 from . import __version__
@@ -93,6 +94,62 @@ def _launch(path: Path) -> str:
         return "ran the AppImage"
     subprocess.Popen(["xdg-open", str(path)])
     return "opened with xdg-open"
+
+
+class _DaemonPool:
+    """A ThreadPoolExecutor-shaped pool whose workers are daemon threads.
+
+    concurrent.futures' workers are non-daemon and its exit hook joins them, so a
+    Ctrl-C during a cold sweep (~57 lookups, each up to a 30 s timeout) hung the
+    terminal until a second Ctrl-C broke the join with a KeyboardInterrupt traceback.
+    These workers die with the process. Every cache write is a temp file plus an
+    atomic replace, so leaving one lookup on the wire loses nothing that finished.
+
+    submit() returns a real Future, so `wait(jobs)`, result() and exceptions keep
+    their usual meaning; shutdown() wakes idle workers so a finished sweep leaves no
+    threads behind.
+    """
+
+    def __init__(self, max_workers: int = 8):
+        self._queue: queue.Queue = queue.Queue()
+        self._workers = [threading.Thread(target=self._work, daemon=True)
+                         for _ in range(max(1, max_workers))]
+        for worker in self._workers:
+            worker.start()
+
+    def _work(self) -> None:
+        while True:
+            item = self._queue.get()
+            if item is None:
+                return
+            fn, args, kwargs, future = item
+            if not future.set_running_or_notify_cancel():
+                continue
+            try:
+                future.set_result(fn(*args, **kwargs))
+            except BaseException as exc:      # noqa: BLE001 - carried by the future
+                future.set_exception(exc)
+
+    def submit(self, fn, *args, **kwargs) -> Future:
+        future: Future = Future()
+        self._queue.put((fn, args, kwargs, future))
+        return future
+
+    def map(self, fn, iterable):
+        futures = [self.submit(fn, item) for item in iterable]
+        return [f.result() for f in futures]
+
+    def shutdown(self, wait: bool = True) -> None:
+        """Retire the workers; running jobs finish, idle ones exit."""
+        for _ in self._workers:
+            self._queue.put(None)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.shutdown(wait=False)
+        return False
 
 
 class App:
@@ -200,7 +257,7 @@ class App:
                 return
             self._prefetching = True
             self._prefetched_at = time.time()
-        pool = ThreadPoolExecutor(max_workers=8)
+        pool = _DaemonPool(max_workers=8)
         jobs = []
         for recipe in self.registry:
             if recipe.verified and recipe.repo:
@@ -742,8 +799,6 @@ class App:
         The lookups are independent HTTP calls, so they run together: sequential
         they were 33 round trips of waiting, which is why this felt broken.
         """
-        from concurrent.futures import ThreadPoolExecutor
-
         entries = []
         staged = self.card.state().get("staged") or {}
         for recipe in self.registry:
@@ -773,7 +828,7 @@ class App:
 
         if not entries:
             return []
-        with ThreadPoolExecutor(max_workers=8) as pool:
+        with _DaemonPool(max_workers=8) as pool:
             return list(pool.map(look, entries))
 
     def firmware_builds(self, stock_info: dict | None = None) -> list[str]:

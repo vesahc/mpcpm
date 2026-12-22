@@ -4116,3 +4116,35 @@ def test_the_refresh_route_starts_a_forced_sweep_and_answers(tmp_path, card, mon
         deadline = time.time() + 5
         while app._prefetching and time.time() < deadline:
             time.sleep(0.02)
+
+
+def test_the_daemon_pool_runs_jobs_on_daemon_threads_and_retires_its_workers():
+    """Ctrl-C used to wait on non-daemon pool workers; these die with the process."""
+    from mpcpm.server import _DaemonPool
+
+    pool = _DaemonPool(2)
+    gate = threading.Event()
+    seen: list = []
+
+    def job(i):
+        seen.append(threading.current_thread())
+        assert gate.wait(5)
+        return i
+
+    futures = [pool.submit(job, i) for i in range(4)]
+    time.sleep(0.15)
+    workers = list({id(t): t for t in seen}.values())
+    assert len(workers) == 2, "at most max_workers threads, not one per job"
+    assert all(t.daemon for t in workers)
+    gate.set()
+    assert sorted(f.result(5) for f in futures) == [0, 1, 2, 3]
+    # Exceptions travel through the Future, not into the worker loop.
+    err = pool.submit(lambda: 1 / 0)
+    assert isinstance(err.exception(5), ZeroDivisionError)
+    with _DaemonPool(2) as mapper:
+        assert list(mapper.map(lambda x: x * 2, [1, 2, 3])) == [2, 4, 6]
+    pool.shutdown()
+    deadline = time.time() + 5
+    while any(t.is_alive() for t in workers) and time.time() < deadline:
+        time.sleep(0.02)
+    assert not any(t.is_alive() for t in workers), "shutdown retires idle workers"
