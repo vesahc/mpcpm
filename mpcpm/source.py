@@ -15,7 +15,7 @@ import re
 import threading
 import time
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
@@ -31,6 +31,15 @@ WATCH_TIMEOUT = httpx.Timeout(8.0, connect=3.0)
 # Failures are cached briefly too. Without this every `mpcpm serve` state request
 # re-pays the timeout for the same dead page; with it, one failure costs one wait.
 WATCH_FAIL_TTL = int(os.environ.get("MPCPM_WATCH_FAIL_TTL", "60"))
+
+# The release inventory (`registry/releases.json`, rebuilt by CI): a pre-filled base
+# layer under the local release cache. Entries carry the snapshot's generated time
+# as their `at`, so the page's "release read X ago" stays honest; once the snapshot
+# is older than INVENTORY_TTL it is ignored and the lookup goes to GitHub as before.
+INVENTORY_TTL = int(os.environ.get("MPCPM_INVENTORY_TTL", str(8 * 3600)))
+INVENTORY_URL = os.environ.get(
+    "MPCPM_INVENTORY_URL",
+    "https://raw.githubusercontent.com/vesahc/mpcpm/main/registry/releases.json")
 
 # One lock for the JSON caches under CACHE. The prefetch fills them from a thread
 # pool, and a read-modify-write per thread let a lookup that read the file early
@@ -56,6 +65,91 @@ def _merge_into_cache(path: Path, key: str, value: dict) -> None:
             tmp.replace(path)
     except OSError:
         pass
+
+
+# ---------------------------------------------------------------- the CI inventory
+# `registry/releases.json` is written by `.github/workflows/inventory.yml` and sits
+# under the local release cache: for every cache key the newer of the two wins.
+_INVENTORY_MEMO: dict = {"stamp": None, "data": None}
+
+
+def _file_stamp(path: Path):
+    """Stat plus a hash of the first bytes.
+
+    Inode numbers get recycled and this box's clocks are coarse enough that two
+    rapid same-size atomic replaces can show identical mtime/size/inode; a stamp
+    without any content is then not proof the file changed (a stale memo survived
+    that way). 256 bytes is plenty to tell two snapshots apart.
+    """
+    st = path.stat()
+    with path.open("rb") as fh:
+        head = fh.read(256)
+    return (st.st_mtime_ns, st.st_size, st.st_ino,
+            hashlib.blake2b(head, digest_size=8).hexdigest())
+
+
+def _inventory_files() -> list[Path]:
+    """Where an inventory copy can be: the registry's (shipped in the wheel) and the fetched one."""
+    files: list[Path] = []
+    try:
+        from .registry import default_registry_dir
+        files.append(default_registry_dir() / "releases.json")
+    except Exception:       # noqa: BLE001 - a broken registry path is not an inventory
+        pass
+    files.append(CACHE / "inventory.json")
+    return files
+
+
+def _valid_inventory(payload) -> bool:
+    return (isinstance(payload, dict)
+            and isinstance(payload.get("entries"), dict) and bool(payload["entries"])
+            and isinstance(payload.get("generated_epoch"), (int, float)))
+
+
+def load_inventory() -> dict | None:
+    """The newest readable inventory, or None.
+
+    Returns {"stamp", "generated_epoch", "entries"}; each entry is a release-cache
+    entry marked `inventory: True` with `at` set to the snapshot's generated time
+    (so a row built from it says how old the reading really is). The registry copy
+    ages like the recipes it ships with; the fetched copy (`CACHE/inventory.json`,
+    see `GitHub.fetch_inventory`) is refreshed on demand. The newer generation wins,
+    and the parse is memoised per file change.
+    """
+    found: list[tuple[Path, tuple]] = []
+    for path in _inventory_files():
+        try:
+            found.append((path, _file_stamp(path)))
+        except OSError:
+            continue
+    stamp = tuple((str(p), s) for p, s in found)
+    if _INVENTORY_MEMO["stamp"] == stamp:
+        return _INVENTORY_MEMO["data"]
+    best = None
+    for path, _ in found:
+        try:
+            payload = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not _valid_inventory(payload):
+            continue
+        if best is None or float(payload["generated_epoch"]) > float(best["generated_epoch"]):
+            best = payload
+    data = None
+    if best is not None:
+        generated = float(best["generated_epoch"])
+        entries = {}
+        for key, entry in best["entries"].items():
+            if not isinstance(entry, dict):
+                continue
+            item = dict(entry)
+            item["at"] = generated
+            item["inventory"] = True
+            entries[key] = item
+        data = {"stamp": stamp, "generated_epoch": generated, "entries": entries}
+    _INVENTORY_MEMO["stamp"] = stamp
+    _INVENTORY_MEMO["data"] = data
+    return data
 
 
 class SourceError(Exception):
@@ -101,10 +195,14 @@ class Release:
     # to be able to say how old the reading is; otherwise a cached release reads as
     # current however long ago it was read.
     cached_at: float | None = None
+    # Published sha256 by asset name, when it is known without a request: the CI
+    # inventory records the checksum files' contents, so an unauthenticated client
+    # gets the author's hash without spending a request of its own.
+    sha256: dict = field(default_factory=dict)
 
     def as_cache(self) -> dict:
         self.cached_at = time.time()
-        return {
+        out = {
             "at": self.cached_at,
             "tag": self.tag,
             "version": self.version,
@@ -112,6 +210,9 @@ class Release:
             "degraded": self.degraded,
             "assets": [{"name": a.name, "url": a.url, "size": a.size} for a in self.assets],
         }
+        if self.sha256:
+            out["sha256"] = dict(self.sha256)
+        return out
 
     @classmethod
     def from_cache(cls, repo: str, hit: dict) -> "Release":
@@ -123,6 +224,7 @@ class Release:
             degraded=hit.get("degraded", False),
             assets=[Asset(a["name"], a["url"], a["size"]) for a in hit.get("assets", [])],
             cached_at=hit.get("at"),
+            sha256=dict(hit.get("sha256") or {}),
         )
 
 
@@ -184,25 +286,50 @@ class GitHub:
         return CACHE / "releases.json"
 
     def _cache_read(self) -> dict:
-        """The release cache, parsed once per file change.
+        """The release cache merged over the CI inventory, parsed once per change.
 
         One page load asks this for every recipe in the registry; parsing the same
-        JSON a hundred times was most of a warm page load.
+        JSON a hundred times was most of a warm page load. For each key the newer
+        entry wins: a fresh snapshot fills in what this machine has not read, a
+        local read beats an older snapshot, and a newer snapshot beats a stale read.
         """
         try:
-            st = self._cache_path.stat()
-            stamp = (st.st_mtime_ns, st.st_size)
+            local_stamp = _file_stamp(self._cache_path)
         except OSError:
-            self._cache_parsed = {}
-            self._cache_stamp = None
-            return {}
+            local_stamp = None
+        inventory = load_inventory()
+        stamp = (local_stamp, inventory["stamp"] if inventory else None)
         if getattr(self, "_cache_stamp", None) != stamp:
-            try:
-                self._cache_parsed = json.loads(self._cache_path.read_text())
-            except (OSError, ValueError):
-                self._cache_parsed = {}
+            local: dict = {}
+            if local_stamp is not None:
+                try:
+                    local = json.loads(self._cache_path.read_text())
+                except (OSError, ValueError):
+                    local = {}
+            merged = dict(inventory["entries"]) if inventory else {}
+            for key, value in local.items():
+                previous = merged.get(key)
+                if (previous is None or not isinstance(value, dict)
+                        or value.get("at", 0) >= previous.get("at", 0)):
+                    merged[key] = value
+            self._cache_parsed = merged
             self._cache_stamp = stamp
         return self._cache_parsed
+
+    def _fresh_hit(self, hit: dict | None, refresh: bool) -> bool:
+        """Whether a cache entry answers without a request.
+
+        A local entry is good for `self.ttl` seconds; an inventory entry (stamped at
+        the snapshot's generated time) for INVENTORY_TTL, longer, because the
+        snapshot only moves when CI rebuilds it. A stale entry is not a refusal:
+        the caller asks GitHub as before.
+        """
+        if not hit or refresh or hit.get("degraded"):
+            return False
+        age = time.time() - hit.get("at", 0)
+        if age < self.ttl:
+            return True
+        return bool(hit.get("inventory")) and age < INVENTORY_TTL
 
     def _cache_put(self, key: str, value: dict) -> None:
         """Write one release cache entry, merging with what is on disk now.
@@ -279,8 +406,7 @@ class GitHub:
         key = f"{repo}@{tag}"
         cache = self._cache_read()
         hit = cache.get(key)
-        if hit and not refresh and not hit.get("degraded") and \
-                time.time() - hit.get("at", 0) < self.ttl:
+        if self._fresh_hit(hit, refresh):
             return Release.from_cache(repo, hit)
         try:
             release = self._api_release_at(repo, tag)
@@ -306,8 +432,7 @@ class GitHub:
     def latest_release(self, repo: str, refresh: bool = False) -> Release:
         cache = self._cache_read()
         hit = cache.get(repo)
-        if hit and not refresh and not hit.get("degraded") and \
-                time.time() - hit.get("at", 0) < self.ttl:
+        if self._fresh_hit(hit, refresh):
             return Release.from_cache(repo, hit)
 
         try:
@@ -347,7 +472,7 @@ class GitHub:
         key = f"{repo}~releases"
         cache = self._cache_read()
         hit = cache.get(key)
-        if hit and not refresh and time.time() - hit.get("at", 0) < self.ttl:
+        if self._fresh_hit(hit, refresh):
             return [Release.from_cache(repo, item) for item in hit.get("releases", [])]
         data = self._get(f"{API}/repos/{repo}/releases?per_page={per_page}").json()
         if not isinstance(data, list):
@@ -368,6 +493,41 @@ class GitHub:
         ]
         self._cache_put(key, {"at": time.time(), "releases": [r.as_cache() for r in rels]})
         return rels
+
+    def fetch_inventory(self, refresh: bool = False) -> bool:
+        """Fetch the repository's inventory into CACHE/inventory.json; True when written.
+
+        The copy in the registry ships with the wheel and ages with it, so a client
+        asks raw.githubusercontent for the current file once the newest copy it has
+        is older than half of INVENTORY_TTL. Raw fetches do not spend the API's 60
+        requests an hour; a failure keeps the existing copy and normal lookups.
+        """
+        current = load_inventory()
+        if (not refresh and current is not None
+                and time.time() - current["generated_epoch"] < INVENTORY_TTL / 2):
+            return False
+        try:
+            r = httpx.get(INVENTORY_URL, timeout=httpx.Timeout(8.0, connect=3.0),
+                          follow_redirects=True, headers={"User-Agent": "mpcpm/0.1"})
+        except httpx.HTTPError:
+            return False
+        if r.status_code >= 400:
+            return False
+        try:
+            payload = r.json()
+        except ValueError:
+            return False
+        if not _valid_inventory(payload):
+            return False
+        dest = CACHE / "inventory.json"
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dest.with_name(f".{dest.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+            tmp.write_text(json.dumps(payload, indent=1, sort_keys=True))
+            tmp.replace(dest)
+        except OSError:
+            return False
+        return True
 
     def newest_matching_release(self, repo: str, pattern: str,
                                 refresh: bool = False) -> "Release | None":
@@ -463,17 +623,26 @@ class GitHub:
         return min(hits, key=lambda a: len(a.name))
 
     def published_sha256(self, release: Release, pattern: str | None, asset: Asset) -> str | None:
-        """Read the author's own checksum file when they publish one."""
+        """Read the author's own checksum file when they publish one.
+
+        A checksum the CI inventory recorded answers without a request; otherwise
+        the checksum file is fetched once and every pair it lists is kept on the
+        release object for the other assets of the same release.
+        """
         if not pattern or release.degraded:
             return None
+        if asset.name in release.sha256:
+            return release.sha256[asset.name]
         hits = [a for a in release.assets if re.search(pattern, a.name)]
         if not hits:
             return None
         text = self._get(hits[0].url).text
         for line in text.splitlines():
             parts = line.split()
-            if len(parts) >= 2 and parts[1].lstrip("*") == asset.name:
-                return parts[0].lower()
+            if (len(parts) >= 2 and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0])):
+                release.sha256[parts[1].lstrip("*")] = parts[0].lower()
+        if asset.name in release.sha256:
+            return release.sha256[asset.name]
         for line in text.splitlines():
             m = re.match(r"^([0-9a-f]{64})\s+\*?(\S+)", line.strip())
             if m:

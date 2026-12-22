@@ -1,0 +1,62 @@
+name: release inventory
+
+# Refreshes registry/releases.json, the release snapshot every mpcpm client reads
+# before asking GitHub itself. Built with the CI token (5000 requests an hour, not
+# a user's 60), with the checksum files' contents along, so an unauthenticated
+# client gets the author's hashes and current versions without spending a request.
+#
+# The snapshot is data, not code: the job commits it straight to main with
+# [skip ci] so it stays fresh without a merged PR every few hours. Every entry's
+# timestamp is the snapshot's generated time; a client ignores the file once it is
+# older than INVENTORY_TTL (8 h) and polls GitHub as before.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-inventory
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - run: pip install -e ".[dev]"
+
+      - name: refresh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mpcpm inventory --out registry/releases.json
+
+      - name: what it holds
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open("registry/releases.json"))
+          print(f"{len(d['entries'])} entries, generated {d['generated']}")
+          PY
+
+      - name: commit when the snapshot moved
+        run: |
+          git add registry/releases.json
+          if git diff --cached --quiet; then
+            echo "no change"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "inventory: refresh release snapshot [skip ci]"
+          git push

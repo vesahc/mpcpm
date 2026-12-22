@@ -1,0 +1,3654 @@
+{
+ "entries": {
+  "Holla-Back-Entertainment/hs-boot-loader": {
+   "assets": [
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 1182,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.7/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-30T04:50:33Z",
+   "tag": "v0.1.0-preview.7",
+   "version": "0.1.0-preview.7"
+  },
+  "Holla-Back-Entertainment/hs-boot-loader@v0.1.0-preview.6": {
+   "assets": [
+    {
+     "name": "hs-boot-loader-1.3-carousel.zip",
+     "size": 57776,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-carousel.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.3-records-official.zip",
+     "size": 2299981,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-records-official.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.3-records.zip",
+     "size": 718971,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-records.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.3-sdcard-official.zip",
+     "size": 2299980,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-sdcard-official.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.3-sdcard.zip",
+     "size": 718970,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-sdcard.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.3.zip",
+     "size": 57656,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.4-carousel.zip",
+     "size": 59228,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-carousel.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.4-records-official.zip",
+     "size": 2300822,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-records-official.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.4-records.zip",
+     "size": 719876,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-records.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.4-sdcard-official.zip",
+     "size": 2300821,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-sdcard-official.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.4-sdcard.zip",
+     "size": 719875,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-sdcard.zip"
+    },
+    {
+     "name": "hs-boot-loader-1.4.zip",
+     "size": 59124,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 1182,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-30T04:09:23Z",
+   "sha256": {
+    "hs-boot-loader-1.3-carousel.zip": "2056cff24f40f9c3ea7ea26232689b479cd21e2f078b9241a1cefebb63f7e76b",
+    "hs-boot-loader-1.3-records-official.zip": "2488f71acdf2f45b08bc1b034c32c903fd145e33f1eebc1e304bbf71852d69c2",
+    "hs-boot-loader-1.3-records.zip": "cd4ecefab184aa2b278bab21e26b5e430489dbe3d25d1cb8a059dec04a50c1f8",
+    "hs-boot-loader-1.3-sdcard-official.zip": "36d4f00249949778051acce4c276e97dcdeaf251a16af021213c6bb69a9d9ebc",
+    "hs-boot-loader-1.3-sdcard.zip": "e470bec54c3f393db120e117bf41d3b7714deedd319d5633c7cf240b3dfb379a",
+    "hs-boot-loader-1.3.zip": "f4813a2007e141918f79d6f15e95a4a1ecc8491b218e4ee90e023cdd4daceb64",
+    "hs-boot-loader-1.4-carousel.zip": "9b17da51f1f4d42801d7a27349563168d65ccd69fe610728d2bc109b588e58be",
+    "hs-boot-loader-1.4-records-official.zip": "d48daf4a037460c94f0b77291fba1874df62bc1fa3cbc880052da8a88811482d",
+    "hs-boot-loader-1.4-records.zip": "c34f378c7f8a792e462521d561b79b7e047e49cf960ba01e437ce0c50f7192aa",
+    "hs-boot-loader-1.4-sdcard-official.zip": "fc01fac3637a133d3b5fd54f30866a8452f57903c02cc85898167aeb4ea7bd19",
+    "hs-boot-loader-1.4-sdcard.zip": "7c57d98f8d087a57ac09f98fa113603765b91529837c36b93d9b354afe18b1a8",
+    "hs-boot-loader-1.4.zip": "f3ec8c7cdf0c437898e43fab2fd05f650fb0670e2b36d7ddb51a4263888dc480"
+   },
+   "tag": "v0.1.0-preview.6",
+   "version": "0.1.0-preview.6"
+  },
+  "Holla-Back-Entertainment/hs-boot-loader~releases": {
+   "at": 1797953602.5639234,
+   "releases": [
+    {
+     "assets": [
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 1182,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.7/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T04:50:33Z",
+     "tag": "v0.1.0-preview.7",
+     "version": "0.1.0-preview.7"
+    },
+    {
+     "assets": [
+      {
+       "name": "hs-boot-loader-1.3-carousel.zip",
+       "size": 57776,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-carousel.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.3-records-official.zip",
+       "size": 2299981,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-records-official.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.3-records.zip",
+       "size": 718971,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-records.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.3-sdcard-official.zip",
+       "size": 2299980,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-sdcard-official.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.3-sdcard.zip",
+       "size": 718970,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3-sdcard.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.3.zip",
+       "size": 57656,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.3.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.4-carousel.zip",
+       "size": 59228,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-carousel.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.4-records-official.zip",
+       "size": 2300822,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-records-official.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.4-records.zip",
+       "size": 719876,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-records.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.4-sdcard-official.zip",
+       "size": 2300821,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-sdcard-official.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.4-sdcard.zip",
+       "size": 719875,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4-sdcard.zip"
+      },
+      {
+       "name": "hs-boot-loader-1.4.zip",
+       "size": 59124,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/hs-boot-loader-1.4.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 1182,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-boot-loader/releases/download/v0.1.0-preview.6/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T04:09:23Z",
+     "tag": "v0.1.0-preview.6",
+     "version": "0.1.0-preview.6"
+    },
+    {
+     "assets": [],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T04:04:36Z",
+     "tag": "v0.1.0-preview.5",
+     "version": "0.1.0-preview.5"
+    },
+    {
+     "assets": [],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T03:55:27Z",
+     "tag": "v0.1.0-preview.4",
+     "version": "0.1.0-preview.4"
+    },
+    {
+     "assets": [],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T03:51:16Z",
+     "tag": "v0.1.0-preview.3",
+     "version": "0.1.0-preview.3"
+    },
+    {
+     "assets": [],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T03:48:21Z",
+     "tag": "v0.1.0-preview.2",
+     "version": "0.1.0-preview.2"
+    },
+    {
+     "assets": [],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T03:40:34Z",
+     "tag": "v0.1.0-preview.1",
+     "version": "0.1.0-preview.1"
+    }
+   ]
+  },
+  "Holla-Back-Entertainment/hs-mpc-free": {
+   "assets": [
+    {
+     "name": "ATG-SP1-2026-MPC-Project.zip",
+     "size": 663669334,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026-MPC-Project.zip"
+    },
+    {
+     "name": "ATG-SP1-2026-MPC-Project.zip.sha256",
+     "size": 95,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026-MPC-Project.zip.sha256"
+    },
+    {
+     "name": "ATG-SP1-2026.zip",
+     "size": 659637488,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026.zip"
+    },
+    {
+     "name": "ATG-SP1-2026.zip.sha256",
+     "size": 83,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-16T12:17:35Z",
+   "tag": "atg-sp1-2026",
+   "version": "atg-sp1-2026"
+  },
+  "Holla-Back-Entertainment/hs-mpc-free@hs-effects-sampqol-v1.0.0": {
+   "assets": [
+    {
+     "name": "HS-Effects-1.0.0-SampQOL.zip",
+     "size": 10614865,
+     "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-effects-sampqol-v1.0.0/HS-Effects-1.0.0-SampQOL.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-09T17:00:17Z",
+   "tag": "hs-effects-sampqol-v1.0.0",
+   "version": "hs-effects-sampqol-v1.0.0"
+  },
+  "Holla-Back-Entertainment/hs-mpc-free~releases": {
+   "at": 1797953602.5639234,
+   "releases": [
+    {
+     "assets": [
+      {
+       "name": "ATG-SP1-2026-MPC-Project.zip",
+       "size": 663669334,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026-MPC-Project.zip"
+      },
+      {
+       "name": "ATG-SP1-2026-MPC-Project.zip.sha256",
+       "size": 95,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026-MPC-Project.zip.sha256"
+      },
+      {
+       "name": "ATG-SP1-2026.zip",
+       "size": 659637488,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026.zip"
+      },
+      {
+       "name": "ATG-SP1-2026.zip.sha256",
+       "size": 83,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/atg-sp1-2026/ATG-SP1-2026.zip.sha256"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-16T12:17:35Z",
+     "tag": "atg-sp1-2026",
+     "version": "atg-sp1-2026"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Para-EQ-1.0.0-mpc-aarch64.zip",
+       "size": 1850714,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-para-eq-vst-v1.0.0/HS-Para-EQ-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Para-EQ-1.0.0-mpc-armv7.zip",
+       "size": 1830820,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-para-eq-vst-v1.0.0/HS-Para-EQ-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:47:03Z",
+     "tag": "hs-para-eq-vst-v1.0.0",
+     "version": "hs-para-eq-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Drive-Sat-1.0.0-mpc-aarch64.zip",
+       "size": 625667,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-drive-sat-vst-v1.0.0/HS-Drive-Sat-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Drive-Sat-1.0.0-mpc-armv7.zip",
+       "size": 611620,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-drive-sat-vst-v1.0.0/HS-Drive-Sat-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:46:58Z",
+     "tag": "hs-drive-sat-vst-v1.0.0",
+     "version": "hs-drive-sat-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Crush-1.0.0-mpc-aarch64.zip",
+       "size": 655996,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-crush-vst-v1.0.0/HS-Crush-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Crush-1.0.0-mpc-armv7.zip",
+       "size": 647465,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-crush-vst-v1.0.0/HS-Crush-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:46:54Z",
+     "tag": "hs-crush-vst-v1.0.0",
+     "version": "hs-crush-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Channel-Strip-1.0.0-mpc-aarch64.zip",
+       "size": 1411720,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-channel-strip-vst-v1.0.0/HS-Channel-Strip-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Channel-Strip-1.0.0-mpc-armv7.zip",
+       "size": 1403917,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-channel-strip-vst-v1.0.0/HS-Channel-Strip-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:46:50Z",
+     "tag": "hs-channel-strip-vst-v1.0.0",
+     "version": "hs-channel-strip-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Bus-Compressor-1.0.0-mpc-aarch64.zip",
+       "size": 588938,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-bus-compressor-vst-v1.0.0/HS-Bus-Compressor-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Bus-Compressor-1.0.0-mpc-armv7.zip",
+       "size": 580094,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-bus-compressor-vst-v1.0.0/HS-Bus-Compressor-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:46:46Z",
+     "tag": "hs-bus-compressor-vst-v1.0.0",
+     "version": "hs-bus-compressor-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-40-Effect-1.0.0-mpc-aarch64.zip",
+       "size": 624881,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-40-effect-vst-v1.0.0/HS-40-Effect-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-40-Effect-1.0.0-mpc-armv7.zip",
+       "size": 611264,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-40-effect-vst-v1.0.0/HS-40-Effect-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:46:43Z",
+     "tag": "hs-40-effect-vst-v1.0.0",
+     "version": "hs-40-effect-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-30-Delay-1.0.0-mpc-aarch64.zip",
+       "size": 555198,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-30-delay-vst-v1.0.0/HS-30-Delay-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-30-Delay-1.0.0-mpc-armv7.zip",
+       "size": 545525,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-30-delay-vst-v1.0.0/HS-30-Delay-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:46:39Z",
+     "tag": "hs-30-delay-vst-v1.0.0",
+     "version": "hs-30-delay-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-25-Mod-1.0.0-mpc-aarch64.zip",
+       "size": 354025,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-25-mod-vst-v1.0.0/HS-25-Mod-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-25-Mod-1.0.0-mpc-armv7.zip",
+       "size": 346348,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-25-mod-vst-v1.0.0/HS-25-Mod-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:46:35Z",
+     "tag": "hs-25-mod-vst-v1.0.0",
+     "version": "hs-25-mod-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Pump-1.0.0-mpc-aarch64.zip",
+       "size": 731914,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-pump-vst-v1.0.0/HS-Pump-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Pump-1.0.0-mpc-armv7.zip",
+       "size": 723642,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-pump-vst-v1.0.0/HS-Pump-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-03T13:57:03Z",
+     "tag": "hs-pump-vst-v1.0.0",
+     "version": "hs-pump-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Effects-1.0.0-SampQOL.zip",
+       "size": 10614865,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-effects-sampqol-v1.0.0/HS-Effects-1.0.0-SampQOL.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T17:00:17Z",
+     "tag": "hs-effects-sampqol-v1.0.0",
+     "version": "hs-effects-sampqol-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Tube-Strip-1.0.0-mpc-aarch64.zip",
+       "size": 936299,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-tube-strip-vst-v1.0.0/HS-Tube-Strip-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Tube-Strip-1.0.0-mpc-armv7.zip",
+       "size": 928025,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-tube-strip-vst-v1.0.0/HS-Tube-Strip-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T23:35:07Z",
+     "tag": "hs-tube-strip-vst-v1.0.0",
+     "version": "hs-tube-strip-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Talkbox-1.0.0-mpc-aarch64.zip",
+       "size": 551453,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-talkbox-vst-v1.0.0/HS-Talkbox-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Talkbox-1.0.0-mpc-armv7.zip",
+       "size": 541984,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-talkbox-vst-v1.0.0/HS-Talkbox-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T23:35:18Z",
+     "tag": "hs-talkbox-vst-v1.0.0",
+     "version": "hs-talkbox-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Scratch-1.0.0-mpc-aarch64.zip",
+       "size": 283693,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-scratch-vst-v1.0.0/HS-Scratch-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Scratch-1.0.0-mpc-armv7.zip",
+       "size": 271327,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-scratch-vst-v1.0.0/HS-Scratch-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T23:35:16Z",
+     "tag": "hs-scratch-vst-v1.0.0",
+     "version": "hs-scratch-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Saturator-1.0.0-mpc-aarch64.zip",
+       "size": 298631,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-saturator-vst-v1.0.0/HS-Saturator-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Saturator-1.0.0-mpc-armv7.zip",
+       "size": 285037,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-saturator-vst-v1.0.0/HS-Saturator-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T23:35:12Z",
+     "tag": "hs-saturator-vst-v1.0.0",
+     "version": "hs-saturator-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-HF-Exciter-1.0.0-mpc-aarch64.zip",
+       "size": 306139,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-hf-exciter-vst-v1.0.0/HS-HF-Exciter-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-HF-Exciter-1.0.0-mpc-armv7.zip",
+       "size": 292530,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-hf-exciter-vst-v1.0.0/HS-HF-Exciter-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T23:35:14Z",
+     "tag": "hs-hf-exciter-vst-v1.0.0",
+     "version": "hs-hf-exciter-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Heat-1.0.0-mpc-aarch64.zip",
+       "size": 800609,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-heat-vst-v1.0.0/HS-Heat-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Heat-1.0.0-mpc-armv7.zip",
+       "size": 793045,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-heat-vst-v1.0.0/HS-Heat-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T23:35:35Z",
+     "tag": "hs-heat-vst-v1.0.0",
+     "version": "hs-heat-vst-v1.0.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "HS-Bass-Focus-1.0.0-mpc-aarch64.zip",
+       "size": 308879,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-bass-focus-vst-v1.0.0/HS-Bass-Focus-1.0.0-mpc-aarch64.zip"
+      },
+      {
+       "name": "HS-Bass-Focus-1.0.0-mpc-armv7.zip",
+       "size": 301086,
+       "url": "https://github.com/Holla-Back-Entertainment/hs-mpc-free/releases/download/hs-bass-focus-vst-v1.0.0/HS-Bass-Focus-1.0.0-mpc-armv7.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T23:35:09Z",
+     "tag": "hs-bass-focus-vst-v1.0.0",
+     "version": "hs-bass-focus-vst-v1.0.0"
+    }
+   ]
+  },
+  "LA-2500/MPC-600-S": {
+   "assets": [
+    {
+     "name": "MPC-600-S-Manual-v2.3B.pdf",
+     "size": 2271441,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC-600-S-Manual-v2.3B.pdf"
+    },
+    {
+     "name": "MPC-600-S-OS-v2.3B.zip",
+     "size": 2329817,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC-600-S-OS-v2.3B.zip"
+    },
+    {
+     "name": "MPC-600-S-Quick-Start.pdf",
+     "size": 142240,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC-600-S-Quick-Start.pdf"
+    },
+    {
+     "name": "MPC600S-stems.zip",
+     "size": 106646920,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC600S-stems.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-20T15:59:42Z",
+   "tag": "v2.3B",
+   "version": "2.3B"
+  },
+  "LA-2500/MPC-600-S@v1.6D": {
+   "assets": [
+    {
+     "name": "MPC-600-S-Manual-v1.6D.pdf",
+     "size": 1638370,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v1.6D/MPC-600-S-Manual-v1.6D.pdf"
+    },
+    {
+     "name": "MPC-600-S-OS-v1.6D.zip",
+     "size": 383916,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v1.6D/MPC-600-S-OS-v1.6D.zip"
+    },
+    {
+     "name": "MPC-600-S-Quick-Start.pdf",
+     "size": 134286,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v1.6D/MPC-600-S-Quick-Start.pdf"
+    },
+    {
+     "name": "MPC600S-stems.zip",
+     "size": 106646920,
+     "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v1.6D/MPC600S-stems.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-19T04:20:43Z",
+   "tag": "v1.6D",
+   "version": "1.6D"
+  },
+  "LA-2500/MPC-600-S~releases": {
+   "at": 1797953602.5639234,
+   "releases": [
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.3B.pdf",
+       "size": 2271441,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC-600-S-Manual-v2.3B.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.3B.zip",
+       "size": 2329817,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC-600-S-OS-v2.3B.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 142240,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3B/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-20T15:59:42Z",
+     "tag": "v2.3B",
+     "version": "2.3B"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.3A.pdf",
+       "size": 2270710,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3A/MPC-600-S-Manual-v2.3A.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.3A.zip",
+       "size": 2329416,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3A/MPC-600-S-OS-v2.3A.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 142240,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3A/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3A/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-20T02:56:52Z",
+     "tag": "v2.3A",
+     "version": "2.3A"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.3.pdf",
+       "size": 2266029,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3/MPC-600-S-Manual-v2.3.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.3.zip",
+       "size": 2326217,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3/MPC-600-S-OS-v2.3.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 142240,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.3/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-19T03:34:18Z",
+     "tag": "v2.3",
+     "version": "2.3"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2M.pdf",
+       "size": 2254861,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2M/MPC-600-S-Manual-v2.2M.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2M.zip",
+       "size": 2324660,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2M/MPC-600-S-OS-v2.2M.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 142240,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2M/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2M/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-17T21:42:06Z",
+     "tag": "v2.2M",
+     "version": "2.2M"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2L.pdf",
+       "size": 2252038,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2L/MPC-600-S-Manual-v2.2L.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2L.zip",
+       "size": 2323004,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2L/MPC-600-S-OS-v2.2L.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2L/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2L/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-16T20:43:58Z",
+     "tag": "v2.2L",
+     "version": "2.2L"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2K.pdf",
+       "size": 2251817,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2K/MPC-600-S-Manual-v2.2K.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2K.zip",
+       "size": 2322617,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2K/MPC-600-S-OS-v2.2K.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2K/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2K/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-16T00:04:09Z",
+     "tag": "v2.2K",
+     "version": "2.2K"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2J.pdf",
+       "size": 2251686,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2J/MPC-600-S-Manual-v2.2J.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2J.zip",
+       "size": 2322557,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2J/MPC-600-S-OS-v2.2J.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2J/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2J/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-14T02:52:57Z",
+     "tag": "v2.2J",
+     "version": "2.2J"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2I.pdf",
+       "size": 2251598,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2I/MPC-600-S-Manual-v2.2I.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2I.zip",
+       "size": 2322418,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2I/MPC-600-S-OS-v2.2I.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2I/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2I/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T23:26:58Z",
+     "tag": "v2.2I",
+     "version": "2.2I"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2H.pdf",
+       "size": 2250164,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2H/MPC-600-S-Manual-v2.2H.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2H.zip",
+       "size": 2322509,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2H/MPC-600-S-OS-v2.2H.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2H/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2H/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T21:46:40Z",
+     "tag": "v2.2H",
+     "version": "2.2H"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2G.pdf",
+       "size": 2250187,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2G/MPC-600-S-Manual-v2.2G.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2G.zip",
+       "size": 2321776,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2G/MPC-600-S-OS-v2.2G.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2G/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2G/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T21:10:34Z",
+     "tag": "v2.2G",
+     "version": "2.2G"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2F.pdf",
+       "size": 2250047,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2F/MPC-600-S-Manual-v2.2F.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2F.zip",
+       "size": 2321696,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2F/MPC-600-S-OS-v2.2F.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2F/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2F/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T20:58:14Z",
+     "tag": "v2.2F",
+     "version": "2.2F"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2E.pdf",
+       "size": 2248908,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2E/MPC-600-S-Manual-v2.2E.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2E.zip",
+       "size": 2321651,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2E/MPC-600-S-OS-v2.2E.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2E/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2E/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T20:43:28Z",
+     "tag": "v2.2E",
+     "version": "2.2E"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2D.pdf",
+       "size": 2248952,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2D/MPC-600-S-Manual-v2.2D.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2D.zip",
+       "size": 2321151,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2D/MPC-600-S-OS-v2.2D.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2D/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2D/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T15:58:31Z",
+     "tag": "v2.2D",
+     "version": "2.2D"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2C.pdf",
+       "size": 2248912,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2C/MPC-600-S-Manual-v2.2C.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2C.zip",
+       "size": 2321032,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2C/MPC-600-S-OS-v2.2C.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2C/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2C/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T15:27:17Z",
+     "tag": "v2.2C",
+     "version": "2.2C"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2B.pdf",
+       "size": 2224451,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2B/MPC-600-S-Manual-v2.2B.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2B.zip",
+       "size": 2317146,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2B/MPC-600-S-OS-v2.2B.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2B/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2B/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-12T20:06:53Z",
+     "tag": "v2.2B",
+     "version": "2.2B"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2.pdf",
+       "size": 2136870,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2/MPC-600-S-Manual-v2.2.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2.zip",
+       "size": 2308687,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2/MPC-600-S-OS-v2.2.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-11T05:06:19Z",
+     "tag": "v2.2",
+     "version": "2.2"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.2A.pdf",
+       "size": 2219145,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2A/MPC-600-S-Manual-v2.2A.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.2A.zip",
+       "size": 2313260,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2A/MPC-600-S-OS-v2.2A.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2A/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.2A/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-11T14:04:07Z",
+     "tag": "v2.2A",
+     "version": "2.2A"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.1C.pdf",
+       "size": 2042958,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1C/MPC-600-S-Manual-v2.1C.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.1C.zip",
+       "size": 477634,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1C/MPC-600-S-OS-v2.1C.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1C/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1C/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T04:14:17Z",
+     "tag": "v2.1C",
+     "version": "2.1C"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.1B.pdf",
+       "size": 2036943,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1B/MPC-600-S-Manual-v2.1B.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.1B.zip",
+       "size": 476086,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1B/MPC-600-S-OS-v2.1B.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1B/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1B/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-08T22:14:03Z",
+     "tag": "v2.1B",
+     "version": "2.1B"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.1A.pdf",
+       "size": 1988671,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1A/MPC-600-S-Manual-v2.1A.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.1A.zip",
+       "size": 472905,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1A/MPC-600-S-OS-v2.1A.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1A/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1A/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-06T03:05:57Z",
+     "tag": "v2.1A",
+     "version": "2.1A"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.1.pdf",
+       "size": 1984763,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1/MPC-600-S-Manual-v2.1.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.1.zip",
+       "size": 471990,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1/MPC-600-S-OS-v2.1.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.1/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-04T23:01:17Z",
+     "tag": "v2.1",
+     "version": "2.1"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0N.pdf",
+       "size": 1977801,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0N/MPC-600-S-Manual-v2.0N.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0N.zip",
+       "size": 461443,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0N/MPC-600-S-OS-v2.0N.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0N/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0N/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-03T02:28:38Z",
+     "tag": "v2.0N",
+     "version": "2.0N"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0M.pdf",
+       "size": 1975540,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0M/MPC-600-S-Manual-v2.0M.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0M.zip",
+       "size": 460911,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0M/MPC-600-S-OS-v2.0M.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0M/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0M/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-01T21:28:50Z",
+     "tag": "v2.0M",
+     "version": "2.0M"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0L.pdf",
+       "size": 1971533,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0L/MPC-600-S-Manual-v2.0L.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0L.zip",
+       "size": 456365,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0L/MPC-600-S-OS-v2.0L.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0L/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0L/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-30T01:16:08Z",
+     "tag": "v2.0L",
+     "version": "2.0L"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0K.pdf",
+       "size": 1971569,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0K/MPC-600-S-Manual-v2.0K.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0K.zip",
+       "size": 455402,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0K/MPC-600-S-OS-v2.0K.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0K/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0K/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-28T03:29:51Z",
+     "tag": "v2.0K",
+     "version": "2.0K"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0J.pdf",
+       "size": 1964996,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0J/MPC-600-S-Manual-v2.0J.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0J.zip",
+       "size": 454086,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0J/MPC-600-S-OS-v2.0J.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0J/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0J/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-27T20:27:11Z",
+     "tag": "v2.0J",
+     "version": "2.0J"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0I.pdf",
+       "size": 1962089,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0I/MPC-600-S-Manual-v2.0I.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0I.zip",
+       "size": 452138,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0I/MPC-600-S-OS-v2.0I.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0I/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0I/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-27T04:38:31Z",
+     "tag": "v2.0I",
+     "version": "2.0I"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0H.pdf",
+       "size": 1957832,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0H/MPC-600-S-Manual-v2.0H.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0H.zip",
+       "size": 451735,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0H/MPC-600-S-OS-v2.0H.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0H/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0H/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-26T03:34:02Z",
+     "tag": "v2.0H",
+     "version": "2.0H"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0G.pdf",
+       "size": 1917999,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0G/MPC-600-S-Manual-v2.0G.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0G.zip",
+       "size": 450835,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0G/MPC-600-S-OS-v2.0G.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0G/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0G/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-25T04:19:24Z",
+     "tag": "v2.0G",
+     "version": "2.0G"
+    },
+    {
+     "assets": [
+      {
+       "name": "MPC-600-S-Manual-v2.0F.pdf",
+       "size": 1924924,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0F/MPC-600-S-Manual-v2.0F.pdf"
+      },
+      {
+       "name": "MPC-600-S-OS-v2.0F.zip",
+       "size": 451878,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0F/MPC-600-S-OS-v2.0F.zip"
+      },
+      {
+       "name": "MPC-600-S-Quick-Start.pdf",
+       "size": 134286,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0F/MPC-600-S-Quick-Start.pdf"
+      },
+      {
+       "name": "MPC600S-stems.zip",
+       "size": 106646920,
+       "url": "https://github.com/LA-2500/MPC-600-S/releases/download/v2.0F/MPC600S-stems.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-25T04:04:43Z",
+     "tag": "v2.0F",
+     "version": "2.0F"
+    }
+   ]
+  },
+  "MartialsArt82/verbal-sample": {
+   "assets": [
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 401,
+     "url": "https://github.com/MartialsArt82/verbal-sample/releases/download/v0.2.2/SHA256SUMS.txt"
+    },
+    {
+     "name": "Verbal-Sample-0.2.2-mpc-sample.zip",
+     "size": 918317,
+     "url": "https://github.com/MartialsArt82/verbal-sample/releases/download/v0.2.2/Verbal-Sample-0.2.2-mpc-sample.zip"
+    },
+    {
+     "name": "Verbal-Sample-0.2.2-Previews.zip",
+     "size": 57848,
+     "url": "https://github.com/MartialsArt82/verbal-sample/releases/download/v0.2.2/Verbal-Sample-0.2.2-Previews.zip"
+    },
+    {
+     "name": "Verbal-Sample-0.2.2-Test-Report.md",
+     "size": 3963,
+     "url": "https://github.com/MartialsArt82/verbal-sample/releases/download/v0.2.2/Verbal-Sample-0.2.2-Test-Report.md"
+    },
+    {
+     "name": "Verbal-Sample-0.2.2-User-Guide.md",
+     "size": 7145,
+     "url": "https://github.com/MartialsArt82/verbal-sample/releases/download/v0.2.2/Verbal-Sample-0.2.2-User-Guide.md"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-02T23:02:57Z",
+   "sha256": {
+    "Verbal-Sample-0.2.2-Previews.zip": "d3b0d350a459c1be72e5550c0fb1fe1b8f6b24ce3f283c1c65542faf3919f214",
+    "Verbal-Sample-0.2.2-Test-Report.md": "ac2fceffb12bf295aeac4e564be87c95dcc39dacb51f007b4b403ab067952b24",
+    "Verbal-Sample-0.2.2-User-Guide.md": "981c188c48f194df5c92b65a5837c81fe30c49c4a5a1a04e3019cf25a3a89850",
+    "Verbal-Sample-0.2.2-mpc-sample.zip": "32cc04fdaf2f5eb3dc83c2533e82274d079974e3d6b60d4ffc3f0eeae82e5931"
+   },
+   "tag": "v0.2.2",
+   "version": "0.2.2"
+  },
+  "OSCILLUNE/ArpeggiGator": {
+   "assets": [
+    {
+     "name": "arpeggigator-v0.1.2.1-lab.so",
+     "size": 677512,
+     "url": "https://github.com/OSCILLUNE/ArpeggiGator/releases/download/v0.1.2.1/arpeggigator-v0.1.2.1-lab.so"
+    },
+    {
+     "name": "arpeggigator-v0.1.2.1.zip",
+     "size": 356598,
+     "url": "https://github.com/OSCILLUNE/ArpeggiGator/releases/download/v0.1.2.1/arpeggigator-v0.1.2.1.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-04T18:16:25Z",
+   "tag": "v0.1.2.1",
+   "version": "0.1.2.1"
+  },
+  "ZootedandRebooted/GRIDZILLA-1.4": {
+   "assets": [
+    {
+     "name": "GRIDZILLA-1.4-SHA256SUMS.txt",
+     "size": 84,
+     "url": "https://github.com/ZootedandRebooted/GRIDZILLA-1.4/releases/download/v1.4.0/GRIDZILLA-1.4-SHA256SUMS.txt"
+    },
+    {
+     "name": "GRIDZILLA-1.4-Verification.json",
+     "size": 2604,
+     "url": "https://github.com/ZootedandRebooted/GRIDZILLA-1.4/releases/download/v1.4.0/GRIDZILLA-1.4-Verification.json"
+    },
+    {
+     "name": "GRIDZILLA-1.4.zip",
+     "size": 807212739,
+     "url": "https://github.com/ZootedandRebooted/GRIDZILLA-1.4/releases/download/v1.4.0/GRIDZILLA-1.4.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-27T06:56:53Z",
+   "tag": "v1.4.0",
+   "version": "1.4.0"
+  },
+  "baktagurk/1604-drive": {
+   "assets": [
+    {
+     "name": "1604-Drive-v0.1.0-MPC-Sample.zip",
+     "size": 170588,
+     "url": "https://github.com/baktagurk/1604-drive/releases/download/v0.1.0/1604-Drive-v0.1.0-MPC-Sample.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 99,
+     "url": "https://github.com/baktagurk/1604-drive/releases/download/v0.1.0/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-28T20:55:50Z",
+   "sha256": {
+    "1604-Drive-v0.1.0-MPC-Sample.zip": "5e62d470dc73602b8501d00ceb69c879bdb9fe07284905a992a2515e290054c7"
+   },
+   "tag": "v0.1.0",
+   "version": "0.1.0"
+  },
+  "baktagurk/disco-pole": {
+   "assets": [
+    {
+     "name": "disco-pole-0.2.0-mpc.zip",
+     "size": 175396,
+     "url": "https://github.com/baktagurk/disco-pole/releases/download/v0.2.0/disco-pole-0.2.0-mpc.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 91,
+     "url": "https://github.com/baktagurk/disco-pole/releases/download/v0.2.0/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-28T21:13:26Z",
+   "sha256": {
+    "disco-pole-0.2.0-mpc.zip": "fd6bf5843dbd64cf4881c1afaaabd91b215a53864f480424923199e7f4c92964"
+   },
+   "tag": "v0.2.0",
+   "version": "0.2.0"
+  },
+  "billbiggah-sudo/top-10-boards-mpc": {
+   "assets": [
+    {
+     "name": "api1608punch-1.0.0-mpc.zip",
+     "size": 499609,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/api1608punch-1.0.0-mpc.zip"
+    },
+    {
+     "name": "easkib50pre-1.0.0-mpc.zip",
+     "size": 489611,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/easkib50pre-1.0.0-mpc.zip"
+    },
+    {
+     "name": "harrison32cglue-1.0.0-mpc.zip",
+     "size": 560570,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/harrison32cglue-1.0.0-mpc.zip"
+    },
+    {
+     "name": "helios69aggressive-1.0.0-mpc.zip",
+     "size": 625231,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/helios69aggressive-1.0.0-mpc.zip"
+    },
+    {
+     "name": "mastersuite-1.0.0-mpc.zip",
+     "size": 471760,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/mastersuite-1.0.0-mpc.zip"
+    },
+    {
+     "name": "neve8078warm-1.0.0-mpc.zip",
+     "size": 490326,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/neve8078warm-1.0.0-mpc.zip"
+    },
+    {
+     "name": "neve88rclean-1.0.0-mpc.zip",
+     "size": 526370,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/neve88rclean-1.0.0-mpc.zip"
+    },
+    {
+     "name": "rnd5088punch-1.0.0-mpc.zip",
+     "size": 529703,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/rnd5088punch-1.0.0-mpc.zip"
+    },
+    {
+     "name": "ssl4000gmaster-1.0.0-mpc.zip",
+     "size": 457004,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/ssl4000gmaster-1.0.0-mpc.zip"
+    },
+    {
+     "name": "ssl9000jopen-1.0.0-mpc.zip",
+     "size": 482991,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/ssl9000jopen-1.0.0-mpc.zip"
+    },
+    {
+     "name": "tg12345vintage-1.0.0-mpc.zip",
+     "size": 607472,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/tg12345vintage-1.0.0-mpc.zip"
+    },
+    {
+     "name": "tridentasilky-1.0.0-mpc.zip",
+     "size": 496319,
+     "url": "https://github.com/billbiggah-sudo/top-10-boards-mpc/releases/download/v1.0.0/tridentasilky-1.0.0-mpc.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-29T00:56:26Z",
+   "tag": "v1.0.0",
+   "version": "1.0.0"
+  },
+  "fomoPhil/mp-doom": {
+   "assets": [
+    {
+     "name": "mp-doom-1.0.4-full-setup.zip",
+     "size": 1387724,
+     "url": "https://github.com/fomoPhil/mp-doom/releases/download/v1.0.4/mp-doom-1.0.4-full-setup.zip"
+    },
+    {
+     "name": "mp-doom-1.0.4-source.zip",
+     "size": 4667175,
+     "url": "https://github.com/fomoPhil/mp-doom/releases/download/v1.0.4/mp-doom-1.0.4-source.zip"
+    },
+    {
+     "name": "mp-doom-1.0.4-starter.zip",
+     "size": 2202301,
+     "url": "https://github.com/fomoPhil/mp-doom/releases/download/v1.0.4/mp-doom-1.0.4-starter.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 278,
+     "url": "https://github.com/fomoPhil/mp-doom/releases/download/v1.0.4/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-08T23:16:22Z",
+   "sha256": {
+    "mp-doom-1.0.4-full-setup.zip": "ab7de889fdffa93036052c4b94bfea3694ee8eb0e0ec09291ecd548ef3cb1fd5",
+    "mp-doom-1.0.4-source.zip": "a0aa5c288f52a782006f4970ba51fbb593963257bfd1a3bb66d3b4919e63c187",
+    "mp-doom-1.0.4-starter.zip": "b129139b80d205dee068cfc022491144a02801d3ab9f05f096a732b6eca258e4"
+   },
+   "tag": "v1.0.4",
+   "version": "1.0.4"
+  },
+  "fomoPhil/mpselector": {
+   "assets": [
+    {
+     "name": "MP-Selector-1.3.1.zip",
+     "size": 1840041,
+     "url": "https://github.com/fomoPhil/mpselector/releases/download/v1.3.1/MP-Selector-1.3.1.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 88,
+     "url": "https://github.com/fomoPhil/mpselector/releases/download/v1.3.1/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-05T23:47:22Z",
+   "sha256": {
+    "MP-Selector-1.3.1.zip": "5dd8fa33d1dd9c707acb6b77c055a31e761844866d917a5aeeef96e8dde4a49f"
+   },
+   "tag": "v1.3.1",
+   "version": "1.3.1"
+  },
+  "garrettjwilke/mpc-cavestory": {
+   "assets": [
+    {
+     "name": "mpc-cavestory.zip",
+     "size": 2125548,
+     "url": "https://github.com/garrettjwilke/mpc-cavestory/releases/download/v1.0.0/mpc-cavestory.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-10-31T17:25:50Z",
+   "tag": "v1.0.0",
+   "version": "1.0.0"
+  },
+  "garrettjwilke/mpc-furnace": {
+   "assets": [
+    {
+     "name": "mpc-furnace.zip",
+     "size": 2193137,
+     "url": "https://github.com/garrettjwilke/mpc-furnace/releases/download/v1.0.0/mpc-furnace.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-10-31T17:36:08Z",
+   "tag": "v1.0.0",
+   "version": "1.0.0"
+  },
+  "garrettjwilke/mpc-gen1recomp": {
+   "assets": [
+    {
+     "name": "mpc-gen1recomp.zip",
+     "size": 115978,
+     "url": "https://github.com/garrettjwilke/mpc-gen1recomp/releases/download/v1.0.1/mpc-gen1recomp.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-11T01:44:12Z",
+   "tag": "v1.0.1",
+   "version": "1.0.1"
+  },
+  "garrettjwilke/mpc-tic80": {
+   "assets": [
+    {
+     "name": "mpc-tic80.zip",
+     "size": 401754,
+     "url": "https://github.com/garrettjwilke/mpc-tic80/releases/download/v1.0.0/mpc-tic80.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-10-31T17:57:37Z",
+   "tag": "v1.0.0",
+   "version": "1.0.0"
+  },
+  "hdslave/hdslave-Anvil-Synth": {
+   "assets": [
+    {
+     "name": "Anvil-0.11.10-SP-16.zip",
+     "size": 179722,
+     "url": "https://github.com/hdslave/hdslave-Anvil-Synth/releases/download/sp16-v0.11.10/Anvil-0.11.10-SP-16.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 90,
+     "url": "https://github.com/hdslave/hdslave-Anvil-Synth/releases/download/sp16-v0.11.10/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-20T03:46:18Z",
+   "tag": "sp16-v0.11.10",
+   "version": "sp16-v0.11.10"
+  },
+  "hdslave/hdslave-Cortex-Filter": {
+   "assets": [
+    {
+     "name": "hdslave-Cortex-Filter-MPC-Sample-v0.4.2.zip",
+     "size": 313658,
+     "url": "https://github.com/hdslave/hdslave-Cortex-Filter/releases/download/v0.4.2/hdslave-Cortex-Filter-MPC-Sample-v0.4.2.zip"
+    },
+    {
+     "name": "hdslave-Cortex-Filter-MPC-Sample-v0.4.2.zip.sha256",
+     "size": 110,
+     "url": "https://github.com/hdslave/hdslave-Cortex-Filter/releases/download/v0.4.2/hdslave-Cortex-Filter-MPC-Sample-v0.4.2.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-19T13:09:27Z",
+   "tag": "v0.4.2",
+   "version": "0.4.2"
+  },
+  "hdslave/hdslave-Foundry-Drum-Machine": {
+   "assets": [
+    {
+     "name": "Foundry-0.7.2-sp16.4-SP-16.zip",
+     "size": 603626,
+     "url": "https://github.com/hdslave/hdslave-Foundry-Drum-Machine/releases/download/sp16-v0.7.2-sp16.4/Foundry-0.7.2-sp16.4-SP-16.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 97,
+     "url": "https://github.com/hdslave/hdslave-Foundry-Drum-Machine/releases/download/sp16-v0.7.2-sp16.4/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-21T17:23:54Z",
+   "tag": "sp16-v0.7.2-sp16.4",
+   "version": "sp16-v0.7.2-sp16.4"
+  },
+  "hdslave/hdslave-Machine": {
+   "assets": [
+    {
+     "name": "hdslave-Machine-MPC-Sample-v0.2.2.zip",
+     "size": 178063,
+     "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.2/hdslave-Machine-MPC-Sample-v0.2.2.zip"
+    },
+    {
+     "name": "hdslave-Machine-MPC-Sample-v0.2.2.zip.sha256",
+     "size": 104,
+     "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.2/hdslave-Machine-MPC-Sample-v0.2.2.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-19T12:51:33Z",
+   "sha256": {
+    "hdslave-Machine-MPC-Sample-v0.2.2.zip": "73cd51792c71d4c4fed94576400610afc51a944f615f0a68f1e99b9be83bb620"
+   },
+   "tag": "v0.2.2",
+   "version": "0.2.2"
+  },
+  "hdslave/hdslave-Machine@v0.2.1": {
+   "assets": [
+    {
+     "name": "hdslave-Machine-MPC-Sample-v0.2.1.zip",
+     "size": 281806,
+     "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.1/hdslave-Machine-MPC-Sample-v0.2.1.zip"
+    },
+    {
+     "name": "hdslave-Machine-MPC-Sample-v0.2.1.zip.sha256",
+     "size": 104,
+     "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.1/hdslave-Machine-MPC-Sample-v0.2.1.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-05T03:55:15Z",
+   "sha256": {
+    "hdslave-Machine-MPC-Sample-v0.2.1.zip": "ad57324dee7030bc20efb85357f0502ee67e25fb6f9a6d4548cbc92f9dfb8098"
+   },
+   "tag": "v0.2.1",
+   "version": "0.2.1"
+  },
+  "hdslave/hdslave-Machine~releases": {
+   "at": 1797953602.5639234,
+   "releases": [
+    {
+     "assets": [
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.2.2.zip",
+       "size": 178063,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.2/hdslave-Machine-MPC-Sample-v0.2.2.zip"
+      },
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.2.2.zip.sha256",
+       "size": 104,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.2/hdslave-Machine-MPC-Sample-v0.2.2.zip.sha256"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-19T12:51:33Z",
+     "tag": "v0.2.2",
+     "version": "0.2.2"
+    },
+    {
+     "assets": [
+      {
+       "name": "Machine-0.2.2-sp16.1-SP-16.zip",
+       "size": 920758,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/sp16-v0.2.2-sp16.1/Machine-0.2.2-sp16.1-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 97,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/sp16-v0.2.2-sp16.1/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-19T12:51:25Z",
+     "tag": "sp16-v0.2.2-sp16.1",
+     "version": "sp16-v0.2.2-sp16.1"
+    },
+    {
+     "assets": [
+      {
+       "name": "Machine-0.2.1-sp16.4-SP-16.zip",
+       "size": 918254,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/sp16-v0.2.1-sp16.4/Machine-0.2.1-sp16.4-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 97,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/sp16-v0.2.1-sp16.4/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-12T17:02:47Z",
+     "tag": "sp16-v0.2.1-sp16.4",
+     "version": "sp16-v0.2.1-sp16.4"
+    },
+    {
+     "assets": [
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.2.1.zip",
+       "size": 281806,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.1/hdslave-Machine-MPC-Sample-v0.2.1.zip"
+      },
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.2.1.zip.sha256",
+       "size": 104,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.1/hdslave-Machine-MPC-Sample-v0.2.1.zip.sha256"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-05T03:55:15Z",
+     "tag": "v0.2.1",
+     "version": "0.2.1"
+    },
+    {
+     "assets": [
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.2.0.zip",
+       "size": 281409,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.0/hdslave-Machine-MPC-Sample-v0.2.0.zip"
+      },
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.2.0.zip.sha256",
+       "size": 104,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.2.0/hdslave-Machine-MPC-Sample-v0.2.0.zip.sha256"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-27T17:35:56Z",
+     "tag": "v0.2.0",
+     "version": "0.2.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.1.7.zip",
+       "size": 280182,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.1.7/hdslave-Machine-MPC-Sample-v0.1.7.zip"
+      },
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.1.7.zip.sha256",
+       "size": 104,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.1.7/hdslave-Machine-MPC-Sample-v0.1.7.zip.sha256"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-27T00:34:56Z",
+     "tag": "v0.1.7",
+     "version": "0.1.7"
+    },
+    {
+     "assets": [
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.1.zip",
+       "size": 167584,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.1/hdslave-Machine-MPC-Sample-v0.1.zip"
+      },
+      {
+       "name": "hdslave-Machine-MPC-Sample-v0.1.zip.sha256",
+       "size": 102,
+       "url": "https://github.com/hdslave/hdslave-Machine/releases/download/v0.1/hdslave-Machine-MPC-Sample-v0.1.zip.sha256"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-23T06:19:44Z",
+     "tag": "v0.1",
+     "version": "0.1"
+    }
+   ]
+  },
+  "hdslave/hdslave-MoonBass-Synth": {
+   "assets": [
+    {
+     "name": "hdslave-MoonBass-MPC-Sample-v0.2.3.zip",
+     "size": 128041,
+     "url": "https://github.com/hdslave/hdslave-MoonBass-Synth/releases/download/v0.2.3/hdslave-MoonBass-MPC-Sample-v0.2.3.zip"
+    },
+    {
+     "name": "hdslave-MoonBass-MPC-Sample-v0.2.3.zip.sha256",
+     "size": 105,
+     "url": "https://github.com/hdslave/hdslave-MoonBass-Synth/releases/download/v0.2.3/hdslave-MoonBass-MPC-Sample-v0.2.3.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-19T12:47:29Z",
+   "sha256": {
+    "hdslave-MoonBass-MPC-Sample-v0.2.3.zip": "d157bd544f5e893f30606b98a1e9cd6862b3f13c6fd03198cf942a3ed35557cd"
+   },
+   "tag": "v0.2.3",
+   "version": "0.2.3"
+  },
+  "hdslave/hdslave-Mystik-Synth": {
+   "assets": [
+    {
+     "name": "hdslave-Mystik-MPC-Sample-v0.4.2.zip",
+     "size": 199924,
+     "url": "https://github.com/hdslave/hdslave-Mystik-Synth/releases/download/v0.4.2/hdslave-Mystik-MPC-Sample-v0.4.2.zip"
+    },
+    {
+     "name": "hdslave-Mystik-MPC-Sample-v0.4.2.zip.sha256",
+     "size": 103,
+     "url": "https://github.com/hdslave/hdslave-Mystik-Synth/releases/download/v0.4.2/hdslave-Mystik-MPC-Sample-v0.4.2.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-19T12:53:25Z",
+   "sha256": {
+    "hdslave-Mystik-MPC-Sample-v0.4.2.zip": "08f75ae63cba386d32b5b75f08a47465063836b94be6d1e02ba22385a909fb38"
+   },
+   "tag": "v0.4.2",
+   "version": "0.4.2"
+  },
+  "hdslave/hdslave-Necronomicon-Synth": {
+   "assets": [
+    {
+     "name": "hdslave-Necronomicon-MPC-Sample-v0.3.1.zip",
+     "size": 1453355,
+     "url": "https://github.com/hdslave/hdslave-Necronomicon-Synth/releases/download/v0.3.1/hdslave-Necronomicon-MPC-Sample-v0.3.1.zip"
+    },
+    {
+     "name": "hdslave-Necronomicon-MPC-Sample-v0.3.1.zip.sha256",
+     "size": 109,
+     "url": "https://github.com/hdslave/hdslave-Necronomicon-Synth/releases/download/v0.3.1/hdslave-Necronomicon-MPC-Sample-v0.3.1.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-05T03:55:12Z",
+   "sha256": {
+    "hdslave-Necronomicon-MPC-Sample-v0.3.1.zip": "3758ddc1db3fdd4000c58c47d09e61bd32c358d163f1993b513763925088d696"
+   },
+   "tag": "v0.3.1",
+   "version": "0.3.1"
+  },
+  "hdslave/hdslave-Nexus-Synth": {
+   "assets": [
+    {
+     "name": "hdslave-Nexus-MPC-Sample-v0.1.11.zip",
+     "size": 315492,
+     "url": "https://github.com/hdslave/hdslave-Nexus-Synth/releases/download/v0.1.11/hdslave-Nexus-MPC-Sample-v0.1.11.zip"
+    },
+    {
+     "name": "hdslave-Nexus-MPC-Sample-v0.1.11.zip.sha256",
+     "size": 103,
+     "url": "https://github.com/hdslave/hdslave-Nexus-Synth/releases/download/v0.1.11/hdslave-Nexus-MPC-Sample-v0.1.11.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-19T12:52:43Z",
+   "sha256": {
+    "hdslave-Nexus-MPC-Sample-v0.1.11.zip": "6533843e6672e9809894cc574c8c38888627c263292aa7a6a47856d521bb9ad1"
+   },
+   "tag": "v0.1.11",
+   "version": "0.1.11"
+  },
+  "hdslave/hdslave-Psychic-Synth": {
+   "assets": [
+    {
+     "name": "hdslave-Psychic-MPC-Sample-v0.3.1.zip",
+     "size": 496205,
+     "url": "https://github.com/hdslave/hdslave-Psychic-Synth/releases/download/v0.3.1/hdslave-Psychic-MPC-Sample-v0.3.1.zip"
+    },
+    {
+     "name": "hdslave-Psychic-MPC-Sample-v0.3.1.zip.sha256",
+     "size": 104,
+     "url": "https://github.com/hdslave/hdslave-Psychic-Synth/releases/download/v0.3.1/hdslave-Psychic-MPC-Sample-v0.3.1.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-05T03:58:06Z",
+   "sha256": {
+    "hdslave-Psychic-MPC-Sample-v0.3.1.zip": "469d407941e68c28c57ccb495b9843e7ca8ac0862e8b862b018591d201a87855"
+   },
+   "tag": "v0.3.1",
+   "version": "0.3.1"
+  },
+  "hdslave/hdslave-Reverie-Synth": {
+   "assets": [
+    {
+     "name": "Reverie-0.4.4-sp16.29-SP-16.zip",
+     "size": 3364396,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.29/Reverie-0.4.4-sp16.29-SP-16.zip"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 98,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.29/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-10T17:46:44Z",
+   "tag": "sp16-v0.4.4-sp16.29",
+   "version": "sp16-v0.4.4-sp16.29"
+  },
+  "hdslave/hdslave-Reverie-Synth@v0.6.9": {
+   "assets": [
+    {
+     "name": "Reverie-0.3.15-macOS-universal-CLAP.zip",
+     "size": 2165537,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-macOS-universal-CLAP.zip"
+    },
+    {
+     "name": "Reverie-0.3.15-macOS-universal-VST3.zip",
+     "size": 2653875,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-macOS-universal-VST3.zip"
+    },
+    {
+     "name": "Reverie-0.3.15-macOS-universal.zip",
+     "size": 3915713,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-macOS-universal.zip"
+    },
+    {
+     "name": "Reverie-0.3.15-Windows-x64-CLAP.zip",
+     "size": 1743366,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-Windows-x64-CLAP.zip"
+    },
+    {
+     "name": "Reverie-0.3.15-Windows-x64-VST3.zip",
+     "size": 2800007,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-Windows-x64-VST3.zip"
+    },
+    {
+     "name": "Reverie-0.3.15-Windows-x64.zip",
+     "size": 3616876,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-Windows-x64.zip"
+    },
+    {
+     "name": "Reverie-0.4.4-sp16.25-SP-16.zip",
+     "size": 3357774,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.4.4-sp16.25-SP-16.zip"
+    },
+    {
+     "name": "Reverie-0.6.9-MPC-Sample.zip",
+     "size": 4283133,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.6.9-MPC-Sample.zip"
+    },
+    {
+     "name": "SHA256SUMS-individual.txt",
+     "size": 416,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/SHA256SUMS-individual.txt"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 391,
+     "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/SHA256SUMS.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-08T05:44:19Z",
+   "sha256": {
+    "Reverie-0.3.15-Windows-x64.zip": "328ec8ae691f9522d38a0367deb58b93697e6640c2784d9541bbc143b68b30ed",
+    "Reverie-0.3.15-macOS-universal.zip": "144813b8af6cfff25d836449f607f2e535edaf32fc10ad23dbbbd17b3286ec28",
+    "Reverie-0.4.4-sp16.25-SP-16.zip": "c3ac47dd759d72c0c96aad7d1678079ef41c1042f845e1d06ff89e9f3b4f469a",
+    "Reverie-0.6.9-MPC-Sample.zip": "59da083d7f7979e1098502f4703549381e6ca988076d58b49ad5de4d91f66ec2"
+   },
+   "tag": "v0.6.9",
+   "version": "0.6.9"
+  },
+  "hdslave/hdslave-Reverie-Synth~releases": {
+   "at": 1797953602.5639234,
+   "releases": [
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.29-SP-16.zip",
+       "size": 3364396,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.29/Reverie-0.4.4-sp16.29-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.29/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-10T17:46:44Z",
+     "tag": "sp16-v0.4.4-sp16.29",
+     "version": "sp16-v0.4.4-sp16.29"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.16-macOS-universal-CLAP.zip",
+       "size": 2166436,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/Reverie-0.3.16-macOS-universal-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.16-macOS-universal-VST3.zip",
+       "size": 2655043,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/Reverie-0.3.16-macOS-universal-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.16-macOS-universal.zip",
+       "size": 3917752,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/Reverie-0.3.16-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.16-Windows-x64-CLAP.zip",
+       "size": 1743850,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/Reverie-0.3.16-Windows-x64-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.16-Windows-x64-VST3.zip",
+       "size": 2800362,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/Reverie-0.3.16-Windows-x64-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.16-Windows-x64.zip",
+       "size": 3617890,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/Reverie-0.3.16-Windows-x64.zip"
+      },
+      {
+       "name": "SHA256SUMS-individual.txt",
+       "size": 416,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/SHA256SUMS-individual.txt"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 198,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.16/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-09T03:45:10Z",
+     "tag": "desktop-v0.3.16",
+     "version": "desktop-v0.3.16"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.15-macOS-universal-CLAP.zip",
+       "size": 2165537,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-macOS-universal-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-macOS-universal-VST3.zip",
+       "size": 2653875,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-macOS-universal-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-macOS-universal.zip",
+       "size": 3915713,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-Windows-x64-CLAP.zip",
+       "size": 1743366,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-Windows-x64-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-Windows-x64-VST3.zip",
+       "size": 2800007,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-Windows-x64-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-Windows-x64.zip",
+       "size": 3616876,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.3.15-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.25-SP-16.zip",
+       "size": 3357774,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.4.4-sp16.25-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.6.9-MPC-Sample.zip",
+       "size": 4283133,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/Reverie-0.6.9-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS-individual.txt",
+       "size": 416,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/SHA256SUMS-individual.txt"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 391,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.9/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-08T05:44:19Z",
+     "tag": "v0.6.9",
+     "version": "0.6.9"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.25-SP-16.zip",
+       "size": 3357774,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.25/Reverie-0.4.4-sp16.25-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.25/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-08T05:44:15Z",
+     "tag": "sp16-v0.4.4-sp16.25",
+     "version": "sp16-v0.4.4-sp16.25"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.15-macOS-universal-CLAP.zip",
+       "size": 2165537,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/Reverie-0.3.15-macOS-universal-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-macOS-universal-VST3.zip",
+       "size": 2653875,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/Reverie-0.3.15-macOS-universal-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-macOS-universal.zip",
+       "size": 3915713,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/Reverie-0.3.15-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-Windows-x64-CLAP.zip",
+       "size": 1743366,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/Reverie-0.3.15-Windows-x64-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-Windows-x64-VST3.zip",
+       "size": 2800007,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/Reverie-0.3.15-Windows-x64-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.15-Windows-x64.zip",
+       "size": 3616876,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/Reverie-0.3.15-Windows-x64.zip"
+      },
+      {
+       "name": "SHA256SUMS-individual.txt",
+       "size": 416,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/SHA256SUMS-individual.txt"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 198,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.15/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-08T05:44:17Z",
+     "tag": "desktop-v0.3.15",
+     "version": "desktop-v0.3.15"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.24-SP-16.zip",
+       "size": 1894585,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.24/Reverie-0.4.4-sp16.24-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.24/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-05T13:37:46Z",
+     "tag": "sp16-v0.4.4-sp16.24",
+     "version": "sp16-v0.4.4-sp16.24"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.14-macOS-universal-CLAP.zip",
+       "size": 1283861,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/Reverie-0.3.14-macOS-universal-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.14-macOS-universal-VST3.zip",
+       "size": 1772191,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/Reverie-0.3.14-macOS-universal-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.14-macOS-universal.zip",
+       "size": 3034049,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/Reverie-0.3.14-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.14-Windows-x64-CLAP.zip",
+       "size": 861687,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/Reverie-0.3.14-Windows-x64-CLAP.zip"
+      },
+      {
+       "name": "Reverie-0.3.14-Windows-x64-VST3.zip",
+       "size": 1918332,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/Reverie-0.3.14-Windows-x64-VST3.zip"
+      },
+      {
+       "name": "Reverie-0.3.14-Windows-x64.zip",
+       "size": 2735223,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/Reverie-0.3.14-Windows-x64.zip"
+      },
+      {
+       "name": "SHA256SUMS-individual.txt",
+       "size": 416,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/SHA256SUMS-individual.txt"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 198,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.14/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-04T22:13:19Z",
+     "tag": "desktop-v0.3.14",
+     "version": "desktop-v0.3.14"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.13-macOS-universal.zip",
+       "size": 3027340,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.13/Reverie-0.3.13-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.13-Windows-x64.zip",
+       "size": 2730590,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.13/Reverie-0.3.13-Windows-x64.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 198,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.13/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-04T20:49:17Z",
+     "tag": "desktop-v0.3.13",
+     "version": "desktop-v0.3.13"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.12-macOS-universal.zip",
+       "size": 3027183,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.12/Reverie-0.3.12-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.12-Windows-x64.zip",
+       "size": 2730559,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.12/Reverie-0.3.12-Windows-x64.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 198,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.12/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-04T15:51:16Z",
+     "tag": "desktop-v0.3.12",
+     "version": "desktop-v0.3.12"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.11-macOS-universal.zip",
+       "size": 3026565,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.8/Reverie-0.3.11-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.11-Windows-x64.zip",
+       "size": 2730072,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.8/Reverie-0.3.11-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.23-SP-16.zip",
+       "size": 1893691,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.8/Reverie-0.4.4-sp16.23-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.6.8-MPC-Sample.zip",
+       "size": 980503,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.8/Reverie-0.6.8-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 391,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.8/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-03T10:27:10Z",
+     "tag": "v0.6.8",
+     "version": "0.6.8"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.10-macOS-universal.zip",
+       "size": 3025393,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.7/Reverie-0.3.10-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.10-Windows-x64.zip",
+       "size": 2727901,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.7/Reverie-0.3.10-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.21-SP-16.zip",
+       "size": 1894150,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.7/Reverie-0.4.4-sp16.21-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.22-SP-16.zip",
+       "size": 1890361,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.7/Reverie-0.4.4-sp16.22-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.22-SP-16.zip.sha256",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.7/Reverie-0.4.4-sp16.22-SP-16.zip.sha256"
+      },
+      {
+       "name": "Reverie-0.6.7-MPC-Sample.zip",
+       "size": 980466,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.7/Reverie-0.6.7-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 391,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.7/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-03T00:35:46Z",
+     "tag": "v0.6.7",
+     "version": "0.6.7"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.23-SP-16.zip",
+       "size": 1893691,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.23/Reverie-0.4.4-sp16.23-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.23/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-03T10:27:08Z",
+     "tag": "sp16-v0.4.4-sp16.23",
+     "version": "sp16-v0.4.4-sp16.23"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.22-SP-16.zip",
+       "size": 1890361,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.22/Reverie-0.4.4-sp16.22-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.22/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-03T00:44:18Z",
+     "tag": "sp16-v0.4.4-sp16.22",
+     "version": "sp16-v0.4.4-sp16.22"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.21-SP-16.zip",
+       "size": 1894150,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.21/Reverie-0.4.4-sp16.21-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.21/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-03T00:23:07Z",
+     "tag": "sp16-v0.4.4-sp16.21",
+     "version": "sp16-v0.4.4-sp16.21"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.20-SP-16.zip",
+       "size": 1437901,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.20/Reverie-0.4.4-sp16.20-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.20/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-29T14:28:18Z",
+     "tag": "sp16-v0.4.4-sp16.20",
+     "version": "sp16-v0.4.4-sp16.20"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.4.4-sp16.19-SP-16.zip",
+       "size": 1437125,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.19/Reverie-0.4.4-sp16.19-SP-16.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 98,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/sp16-v0.4.4-sp16.19/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-29T13:37:14Z",
+     "tag": "sp16-v0.4.4-sp16.19",
+     "version": "sp16-v0.4.4-sp16.19"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.9-macOS-universal.zip",
+       "size": 3010469,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.9/Reverie-0.3.9-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.9-Windows-x64.zip",
+       "size": 2719017,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.9/Reverie-0.3.9-Windows-x64.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 196,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.9/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-29T03:31:43Z",
+     "tag": "desktop-v0.3.9",
+     "version": "desktop-v0.3.9"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.6-macOS-universal.zip",
+       "size": 3040816,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.6/Reverie-0.3.6-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.6-Windows-x64.zip",
+       "size": 7721257,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.6/Reverie-0.3.6-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.18-SP-16.zip",
+       "size": 1410971,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.6/Reverie-0.4.4-sp16.18-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.6.6-MPC-Sample.zip",
+       "size": 969139,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.6/Reverie-0.6.6-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 389,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.6/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-28T04:42:00Z",
+     "tag": "v0.6.6",
+     "version": "0.6.6"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.5-macOS-universal.zip",
+       "size": 3032685,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.5/Reverie-0.3.5-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.5-Windows-x64.zip",
+       "size": 7720994,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.5/Reverie-0.3.5-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.17-SP-16.zip",
+       "size": 1406253,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.5/Reverie-0.4.4-sp16.17-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.6.5-MPC-Sample.zip",
+       "size": 968753,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.5/Reverie-0.6.5-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 389,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.5/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-28T03:15:19Z",
+     "tag": "v0.6.5",
+     "version": "0.6.5"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.7-macOS-universal.zip",
+       "size": 3040897,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.7/Reverie-0.3.7-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.7-Windows-x64.zip",
+       "size": 7721022,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.7/Reverie-0.3.7-Windows-x64.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 196,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.3.7/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-28T05:17:22Z",
+     "tag": "desktop-v0.3.7",
+     "version": "desktop-v0.3.7"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.6.4-MPC-Sample.zip",
+       "size": 2351373,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.4/Reverie-0.6.4-MPC-Sample.zip"
+      },
+      {
+       "name": "Reverie-0.6.4-MPC-Sample.zip.sha256",
+       "size": 95,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.4/Reverie-0.6.4-MPC-Sample.zip.sha256"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-27T00:35:12Z",
+     "tag": "v0.6.4",
+     "version": "0.6.4"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.4-macOS-universal.zip",
+       "size": 3020662,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.3/Reverie-0.3.4-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.4-Windows-x64.zip",
+       "size": 7712009,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.3/Reverie-0.3.4-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.16-SP-16.zip",
+       "size": 1404302,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.3/Reverie-0.4.4-sp16.16-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.6.3-MPC-Sample.zip",
+       "size": 966025,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.3/Reverie-0.6.3-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 389,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.3/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-26T22:01:32Z",
+     "tag": "v0.6.3",
+     "version": "0.6.3"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.1-macOS-universal.zip",
+       "size": 2989570,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.3.1-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.1-macOS.png",
+       "size": 576310,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.3.1-macOS.png"
+      },
+      {
+       "name": "Reverie-0.3.1-Windows-x64.zip",
+       "size": 7701591,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.3.1-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.3.1-Windows.png",
+       "size": 576303,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.3.1-Windows.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.13-SP-16.png",
+       "size": 230974,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.4.4-sp16.13-SP-16.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.13-SP-16.zip",
+       "size": 1402015,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.4.4-sp16.13-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.6.1-MPC-Sample.png",
+       "size": 186353,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.6.1-MPC-Sample.png"
+      },
+      {
+       "name": "Reverie-0.6.1-MPC-Sample.zip",
+       "size": 965236,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/Reverie-0.6.1-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 389,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.1/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-25T02:06:10Z",
+     "tag": "v0.6.1",
+     "version": "0.6.1"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.3.0-macOS-universal.zip",
+       "size": 2989617,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.3.0-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.3.0-macOS.png",
+       "size": 576310,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.3.0-macOS.png"
+      },
+      {
+       "name": "Reverie-0.3.0-Windows-x64.zip",
+       "size": 7701644,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.3.0-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.3.0-Windows.png",
+       "size": 576303,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.3.0-Windows.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.12-SP-16.png",
+       "size": 218794,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.4.4-sp16.12-SP-16.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.12-SP-16.zip",
+       "size": 1283994,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.4.4-sp16.12-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.6.0-MPC-Sample.png",
+       "size": 179136,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.6.0-MPC-Sample.png"
+      },
+      {
+       "name": "Reverie-0.6.0-MPC-Sample.zip",
+       "size": 843198,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/Reverie-0.6.0-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 389,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.6.0/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-24T21:27:38Z",
+     "tag": "v0.6.0",
+     "version": "0.6.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.2.3-macOS-universal.zip",
+       "size": 2968774,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.2.3-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.2.3-macOS.png",
+       "size": 574908,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.2.3-macOS.png"
+      },
+      {
+       "name": "Reverie-0.2.3-Windows-x64.zip",
+       "size": 7691721,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.2.3-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.2.3-Windows.png",
+       "size": 574896,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.2.3-Windows.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.11-SP-16.png",
+       "size": 244035,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.4.4-sp16.11-SP-16.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.11-SP-16.zip",
+       "size": 1276779,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.4.4-sp16.11-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.7-SP-16.png",
+       "size": 227142,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.4.4-sp16.7-SP-16.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.7-SP-16.zip",
+       "size": 1277550,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.4.4-sp16.7-SP-16.zip"
+      },
+      {
+       "name": "Reverie-0.5.3-MPC-Sample.png",
+       "size": 185733,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.5.3-MPC-Sample.png"
+      },
+      {
+       "name": "Reverie-0.5.3-MPC-Sample.zip",
+       "size": 837239,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/Reverie-0.5.3-MPC-Sample.zip"
+      },
+      {
+       "name": "SHA256SUMS-sp16.11.txt",
+       "size": 389,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/SHA256SUMS-sp16.11.txt"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 388,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/four-pad-v0.5.3/SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-24T18:07:58Z",
+     "tag": "four-pad-v0.5.3",
+     "version": "four-pad-v0.5.3"
+    },
+    {
+     "assets": [
+      {
+       "name": "Reverie-0.1.7-macOS-universal.zip",
+       "size": 1217732,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.1.7-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.1.7-macOS.png",
+       "size": 572594,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.1.7-macOS.png"
+      },
+      {
+       "name": "Reverie-0.1.7-VST3-macOS-universal.zip",
+       "size": 1748975,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.1.7-VST3-macOS-universal.zip"
+      },
+      {
+       "name": "Reverie-0.1.7-VST3-Windows-x64.zip",
+       "size": 6225012,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.1.7-VST3-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.1.7-Windows-x64.zip",
+       "size": 1522139,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.1.7-Windows-x64.zip"
+      },
+      {
+       "name": "Reverie-0.1.7-Windows.png",
+       "size": 572584,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.1.7-Windows.png"
+      },
+      {
+       "name": "Reverie-0.4.3-MPC-Sample.png",
+       "size": 199996,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.4.3-MPC-Sample.png"
+      },
+      {
+       "name": "Reverie-0.4.3-MPC-Sample.zip",
+       "size": 820642,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.4.3-MPC-Sample.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-MPC-Sample.png",
+       "size": 185733,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.4.4-MPC-Sample.png"
+      },
+      {
+       "name": "Reverie-0.4.4-MPC-Sample.zip",
+       "size": 818350,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.4.4-MPC-Sample.zip"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.3-SP-16.png",
+       "size": 86411,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.4.4-sp16.3-SP-16.png"
+      },
+      {
+       "name": "Reverie-0.4.4-sp16.3-SP-16.zip",
+       "size": 922676,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-0.4.4-sp16.3-SP-16.zip"
+      },
+      {
+       "name": "Reverie-all-platforms-SHA256SUMS.txt",
+       "size": 689,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/Reverie-all-platforms-SHA256SUMS.txt"
+      },
+      {
+       "name": "SHA256SUMS.txt",
+       "size": 196,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/SHA256SUMS.txt"
+      },
+      {
+       "name": "VST3-SHA256SUMS.txt",
+       "size": 206,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/desktop-v0.1.7/VST3-SHA256SUMS.txt"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-24T02:45:48Z",
+     "tag": "desktop-v0.1.7",
+     "version": "desktop-v0.1.7"
+    },
+    {
+     "assets": [
+      {
+       "name": "hdslave-Reverie-MPC-Sample-v0.1.zip",
+       "size": 1896689,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.1/hdslave-Reverie-MPC-Sample-v0.1.zip"
+      },
+      {
+       "name": "hdslave-Reverie-MPC-Sample-v0.1.zip.sha256",
+       "size": 102,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.1/hdslave-Reverie-MPC-Sample-v0.1.zip.sha256"
+      },
+      {
+       "name": "Reverie-0.1-MPC-Sample.png",
+       "size": 185726,
+       "url": "https://github.com/hdslave/hdslave-Reverie-Synth/releases/download/v0.1/Reverie-0.1-MPC-Sample.png"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-11-23T06:19:54Z",
+     "tag": "v0.1",
+     "version": "0.1"
+    }
+   ]
+  },
+  "hdslave/hdslave-Slink-Synth": {
+   "assets": [
+    {
+     "name": "hdslave-Slink-MPC-Sample-v0.9.31.zip",
+     "size": 269448,
+     "url": "https://github.com/hdslave/hdslave-Slink-Synth/releases/download/v0.9.31/hdslave-Slink-MPC-Sample-v0.9.31.zip"
+    },
+    {
+     "name": "hdslave-Slink-MPC-Sample-v0.9.31.zip.sha256",
+     "size": 103,
+     "url": "https://github.com/hdslave/hdslave-Slink-Synth/releases/download/v0.9.31/hdslave-Slink-MPC-Sample-v0.9.31.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-20T05:07:07Z",
+   "tag": "v0.9.31",
+   "version": "0.9.31"
+  },
+  "hdslave/hdslave-Synths-and-Drum-Machines": {
+   "assets": [
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.7.zip",
+     "size": 23653648,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.7.zip"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.7.zip.sha256",
+     "size": 132,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.7.zip.sha256"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.8.zip",
+     "size": 23653655,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.8.zip"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.8.zip.sha256",
+     "size": 132,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.8.zip.sha256"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.9.zip",
+     "size": 22154388,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.9.zip"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.9.zip.sha256",
+     "size": 132,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Reverie-0.6.9.zip.sha256"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Slink-0.9.21.zip",
+     "size": 18851285,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Slink-0.9.21.zip"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Slink-0.9.21.zip.sha256",
+     "size": 131,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1-Slink-0.9.21.zip.sha256"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1.zip",
+     "size": 23626226,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1.zip"
+    },
+    {
+     "name": "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1.zip.sha256",
+     "size": 118,
+     "url": "https://github.com/hdslave/hdslave-Synths-and-Drum-Machines/releases/download/v0.11.0-hdslave.1/hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-03T00:20:54Z",
+   "sha256": {
+    "hdslave-MPC-Sample-11-Plugins-v0.11.0-hdslave.1.zip": "1d334d9e797a9afdd5d957f212b7fedfed6b4ab27cf9df7f9593daf903ad9a3a"
+   },
+   "tag": "v0.11.0-hdslave.1",
+   "version": "0.11.0-hdslave.1"
+  },
+  "ioma8/mpc-minimod": {
+   "assets": [
+    {
+     "name": "minimod-1.3-dictation.zip",
+     "size": 42633642,
+     "url": "https://github.com/ioma8/mpc-minimod/releases/download/v0.12.0/minimod-1.3-dictation.zip"
+    },
+    {
+     "name": "minimod-1.3-standard.zip",
+     "size": 309366,
+     "url": "https://github.com/ioma8/mpc-minimod/releases/download/v0.12.0/minimod-1.3-standard.zip"
+    },
+    {
+     "name": "minimod-1.4-dictation.zip",
+     "size": 42635900,
+     "url": "https://github.com/ioma8/mpc-minimod/releases/download/v0.12.0/minimod-1.4-dictation.zip"
+    },
+    {
+     "name": "minimod-1.4-standard.zip",
+     "size": 311359,
+     "url": "https://github.com/ioma8/mpc-minimod/releases/download/v0.12.0/minimod-1.4-standard.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-01T22:03:25Z",
+   "tag": "v0.12.0",
+   "version": "0.12.0"
+  },
+  "iwazowsky/mpc-nam-player": {
+   "assets": [
+    {
+     "name": "nam-player-1.0.0-mpc.zip",
+     "size": 1558709,
+     "url": "https://github.com/iwazowsky/mpc-nam-player/releases/download/v1.0.0/nam-player-1.0.0-mpc.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-25T18:58:27Z",
+   "tag": "v1.0.0",
+   "version": "1.0.0"
+  },
+  "jbrisbin/mpc-guitar": {
+   "assets": [],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-16T00:36:43Z",
+   "tag": "v1.9.2",
+   "version": "1.9.2"
+  },
+  "jbrisbin/mpc-guitar@v1.8.1": {
+   "assets": [
+    {
+     "name": "mpc-guitar-1.8.1-mpc.zip",
+     "size": 3122313,
+     "url": "https://github.com/jbrisbin/mpc-guitar/releases/download/v1.8.1/mpc-guitar-1.8.1-mpc.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-06T20:27:39Z",
+   "tag": "v1.8.1",
+   "version": "1.8.1"
+  },
+  "jbrisbin/mpc-guitar~releases": {
+   "at": 1797953602.5639234,
+   "releases": [
+    {
+     "assets": [],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-16T00:36:43Z",
+     "tag": "v1.9.2",
+     "version": "1.9.2"
+    },
+    {
+     "assets": [],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-13T01:42:12Z",
+     "tag": "v1.9.1",
+     "version": "1.9.1"
+    },
+    {
+     "assets": [
+      {
+       "name": "mpc-guitar-1.8.1-mpc.zip",
+       "size": 3122313,
+       "url": "https://github.com/jbrisbin/mpc-guitar/releases/download/v1.8.1/mpc-guitar-1.8.1-mpc.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-06T20:27:39Z",
+     "tag": "v1.8.1",
+     "version": "1.8.1"
+    },
+    {
+     "assets": [
+      {
+       "name": "mpc-guitar-1.6.3-mpc.zip",
+       "size": 3115515,
+       "url": "https://github.com/jbrisbin/mpc-guitar/releases/download/v1.6.3/mpc-guitar-1.6.3-mpc.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-05T18:53:16Z",
+     "tag": "v1.6.3",
+     "version": "1.6.3"
+    },
+    {
+     "assets": [
+      {
+       "name": "mpc-guitar-1.5.0-mpc.zip",
+       "size": 3105468,
+       "url": "https://github.com/jbrisbin/mpc-guitar/releases/download/v1.5.0/mpc-guitar-1.5.0-mpc.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-05T14:56:16Z",
+     "tag": "v1.5.0",
+     "version": "1.5.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "mpc-guitar-1.3.2-mpc.zip",
+       "size": 3089170,
+       "url": "https://github.com/jbrisbin/mpc-guitar/releases/download/v1.3.2/mpc-guitar-1.3.2-mpc.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-05T01:43:50Z",
+     "tag": "v1.3.2",
+     "version": "1.3.2"
+    },
+    {
+     "assets": [
+      {
+       "name": "mpc-guitar-1.2.0-mpc.zip",
+       "size": 3084306,
+       "url": "https://github.com/jbrisbin/mpc-guitar/releases/download/v1.2.0/mpc-guitar-1.2.0-mpc.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-04T00:37:59Z",
+     "tag": "v1.2.0",
+     "version": "1.2.0"
+    },
+    {
+     "assets": [
+      {
+       "name": "mpc-guitar-1.1.0-mpc.zip",
+       "size": 6205869,
+       "url": "https://github.com/jbrisbin/mpc-guitar/releases/download/v1.1.0/mpc-guitar-1.1.0-mpc.zip"
+      }
+     ],
+     "at": 1797953602.5639234,
+     "degraded": false,
+     "published": "2026-12-04T00:11:20Z",
+     "tag": "v1.1.0",
+     "version": "1.1.0"
+    }
+   ]
+  },
+  "jeffwebb-to/mpc-sample-tracker": {
+   "assets": [
+    {
+     "name": "mpctracker-v0.1.1-sd-card.zip",
+     "size": 433683,
+     "url": "https://github.com/jeffwebb-to/mpc-sample-tracker/releases/download/v0.1.1/mpctracker-v0.1.1-sd-card.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-02T14:22:43Z",
+   "tag": "v0.1.1",
+   "version": "0.1.1"
+  },
+  "jnehring/mpc-plugins": {
+   "assets": [
+    {
+     "name": "DJ-Effects-1.1.0-macos.zip",
+     "size": 82634,
+     "url": "https://github.com/jnehring/mpc-plugins/releases/download/dj-effects-v1.1.0/DJ-Effects-1.1.0-macos.zip"
+    },
+    {
+     "name": "DJ-Effects-1.1.0-mpc-aarch64.zip",
+     "size": 2104339,
+     "url": "https://github.com/jnehring/mpc-plugins/releases/download/dj-effects-v1.1.0/DJ-Effects-1.1.0-mpc-aarch64.zip"
+    },
+    {
+     "name": "DJ-Effects-1.1.0-mpc-armv7.zip",
+     "size": 2095055,
+     "url": "https://github.com/jnehring/mpc-plugins/releases/download/dj-effects-v1.1.0/DJ-Effects-1.1.0-mpc-armv7.zip"
+    },
+    {
+     "name": "DJ-Effects-1.1.0-mpc-sdk.zip",
+     "size": 2187194,
+     "url": "https://github.com/jnehring/mpc-plugins/releases/download/dj-effects-v1.1.0/DJ-Effects-1.1.0-mpc-sdk.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-30T10:08:46Z",
+   "tag": "dj-effects-v1.1.0",
+   "version": "dj-effects-v1.1.0"
+  },
+  "justinknight93/pitchsnap": {
+   "assets": [
+    {
+     "name": "pitch-snap-1.2.0-mpc.zip",
+     "size": 297146,
+     "url": "https://github.com/justinknight93/pitchsnap/releases/download/1.2.0/pitch-snap-1.2.0-mpc.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-02T20:02:33Z",
+   "tag": "1.2.0",
+   "version": "1.2.0"
+  },
+  "keremimo/melodee-modules": {
+   "assets": [
+    {
+     "name": "Melodee.Modules.zip",
+     "size": 101852,
+     "url": "https://github.com/keremimo/melodee-modules/releases/download/v0.2.0/Melodee.Modules.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-11-28T15:51:48Z",
+   "tag": "v0.2.0",
+   "version": "0.2.0"
+  },
+  "keremimo/melodee-sample": {
+   "assets": [
+    {
+     "name": "Melodee-MPC-Sample-v1.1.0.zip",
+     "size": 157317383,
+     "url": "https://github.com/keremimo/melodee-sample/releases/download/v1.1.0/Melodee-MPC-Sample-v1.1.0.zip"
+    },
+    {
+     "name": "Melodee-MPC-Sample-v1.1.0.zip.sha256",
+     "size": 96,
+     "url": "https://github.com/keremimo/melodee-sample/releases/download/v1.1.0/Melodee-MPC-Sample-v1.1.0.zip.sha256"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-22T15:04:53Z",
+   "sha256": {
+    "Melodee-MPC-Sample-v1.1.0.zip": "95651bb49f8ff3b24a99738b17334683d9d42a84a0a7a866e7c627cba72e92f9"
+   },
+   "tag": "v1.1.0",
+   "version": "1.1.0"
+  },
+  "mansj/triphase-chorus": {
+   "assets": [
+    {
+     "name": "TriPhase-Chorus-1.0.3-macOS.zip",
+     "size": 2211399,
+     "url": "https://github.com/mansj/triphase-chorus/releases/download/v1.0.3/TriPhase-Chorus-1.0.3-macOS.zip"
+    },
+    {
+     "name": "TriPhase-Chorus-1.0.3-mpc-sdk.zip",
+     "size": 391341,
+     "url": "https://github.com/mansj/triphase-chorus/releases/download/v1.0.3/TriPhase-Chorus-1.0.3-mpc-sdk.zip"
+    },
+    {
+     "name": "TriPhase-Chorus-1.0.3-Windows.zip",
+     "size": 558923,
+     "url": "https://github.com/mansj/triphase-chorus/releases/download/v1.0.3/TriPhase-Chorus-1.0.3-Windows.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-02T13:57:56Z",
+   "tag": "v1.0.3",
+   "version": "1.0.3"
+  },
+  "pxcm/SampleBoot": {
+   "assets": [
+    {
+     "name": "SampleBoot-1.1.0.zip",
+     "size": 785620,
+     "url": "https://github.com/pxcm/SampleBoot/releases/download/v1.1.0/SampleBoot-1.1.0.zip"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-19T22:03:40Z",
+   "tag": "v1.1.0",
+   "version": "1.1.0"
+  },
+  "snarebes/SampQOL-OS": {
+   "assets": [
+    {
+     "name": "SampQOL-OS-v0.5.2.zip",
+     "size": 182269242,
+     "url": "https://github.com/snarebes/SampQOL-OS/releases/download/v0.5.2/SampQOL-OS-v0.5.2.zip"
+    },
+    {
+     "name": "THIRD-PARTY-NOTICES.txt",
+     "size": 1987,
+     "url": "https://github.com/snarebes/SampQOL-OS/releases/download/v0.5.2/THIRD-PARTY-NOTICES.txt"
+    }
+   ],
+   "at": 1797953602.5639234,
+   "degraded": false,
+   "published": "2026-12-07T22:51:06Z",
+   "tag": "v0.5.2",
+   "version": "0.5.2"
+  }
+ },
+ "generated": "2026-12-22T15:33:22Z",
+ "generated_epoch": 1797953602.5639234
+}

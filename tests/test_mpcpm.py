@@ -18,7 +18,7 @@ import pytest
 from mpcpm import cli, install, park, pins, resolve
 from mpcpm.card import Card
 from mpcpm.registry import Recipe, Registry, RegistryError, tree_entries
-from mpcpm.source import Release, SourceError, compare_versions
+from mpcpm.source import Asset, Release, SourceError, compare_versions
 
 
 @pytest.fixture(autouse=True)
@@ -4148,3 +4148,268 @@ def test_the_daemon_pool_runs_jobs_on_daemon_threads_and_retires_its_workers():
     while any(t.is_alive() for t in workers) and time.time() < deadline:
         time.sleep(0.02)
     assert not any(t.is_alive() for t in workers), "shutdown retires idle workers"
+
+
+# ------------------------------------------ the CI release inventory
+INVENTORY_RECIPE = """
+id: thing
+name: Thing
+kind: os
+status: verified
+summary: test
+source:
+  type: github
+  repo: a/b
+  asset: ^pkg-.*\\.zip$
+  sha256_asset: ^SHA256SUMS\\.txt$
+requires:
+  firmware: ["1.3.0.12", "1.4.0.8"]
+variants:
+- firmware: ["1.4.0.8"]
+  asset: ^pkg-.*\\.zip$
+- firmware: ["1.3.0.12"]
+  release: v1.0
+  asset: ^pkg-.*\\.zip$
+install:
+- {mode: tree, from: 'autorun', to: 'autorun', claims: ['autorun']}
+"""
+
+
+def _inv_entry(tag, version, assets, sha=None):
+    entry = {"tag": tag, "version": version, "published": "2026-12-01T00:00:00Z",
+             "degraded": False,
+             "assets": [{"name": n, "url": f"https://example/{n}", "size": 1} for n in assets]}
+    if sha:
+        entry["sha256"] = sha
+    return entry
+
+
+def _inventory(generated_epoch, entries):
+    return {"generated": "2026-12-22T00:00:00Z",
+            "generated_epoch": generated_epoch, "entries": entries}
+
+
+def _inventory_env(tmp_path, monkeypatch, registry_releases=None):
+    """Isolate CACHE, the registry dir and the inventory memo for one test."""
+    from mpcpm import registry as reg, source
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+    (tmp_path / "registry").mkdir(exist_ok=True)
+    monkeypatch.setattr(reg, "default_registry_dir", lambda: tmp_path / "registry")
+    monkeypatch.setattr(source, "_INVENTORY_MEMO", {"stamp": None, "data": None})
+    if registry_releases is not None:
+        (tmp_path / "registry" / "releases.json").write_text(json.dumps(registry_releases))
+    return tmp_path / "registry"
+
+
+def _atomic_json(path, payload):
+    """Write like mpcpm does (tmp + replace), so a same-size rewrite changes the inode."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload))
+    tmp.replace(path)
+
+
+def test_release_checksums_survive_the_cache_and_answer_without_a_request(monkeypatch):
+    from mpcpm import source
+
+    rel = Release(repo="a/b", tag="v1.0", version="1.0",
+                  assets=[Asset("thing.zip", "https://example/thing.zip", 1)],
+                  sha256={"thing.zip": "a" * 64})
+    back = Release.from_cache("a/b", rel.as_cache())
+    assert back.sha256 == {"thing.zip": "a" * 64}
+
+    def boom(*a, **k):
+        raise AssertionError("no request expected for a recorded checksum")
+    monkeypatch.setattr(source.httpx, "get", boom)
+    gh = source.GitHub(token="x")
+    assert gh.published_sha256(back, r"\.sha256$", back.assets[0]) == "a" * 64
+
+
+def test_the_inventory_answers_latest_tag_list_and_checksum_reads_without_a_request(tmp_path, monkeypatch):
+    from mpcpm import source
+
+    gen = time.time() - 3600     # past the 15-minute ttl, inside INVENTORY_TTL (8 h)
+    entries = {
+        "a/b": _inv_entry("v2.0.0", "2.0.0", ["pkg-2.zip"], {"pkg-2.zip": "b" * 64}),
+        "a/b@v1.0": _inv_entry("v1.0", "1.0", ["pkg-1.zip"]),
+        "a/b~releases": {"releases": [_inv_entry("v2.0.0", "2.0.0", ["pkg-2.zip"]),
+                                      _inv_entry("v1.0", "1.0", ["pkg-1.zip"])]},
+    }
+    _inventory_env(tmp_path, monkeypatch, _inventory(gen, entries))
+
+    def boom(*a, **k):
+        raise AssertionError("the inventory should answer without a request")
+    monkeypatch.setattr(source.httpx, "get", boom)
+    gh = source.GitHub(token="x")
+    latest = gh.latest_release("a/b")
+    assert latest.version == "2.0.0"
+    # the reading carries the snapshot's generated time, so the page's age is honest
+    assert latest.cached_at == pytest.approx(gen)
+    assert latest.sha256 == {"pkg-2.zip": "b" * 64}
+    pinned = gh.release_at("a/b", "v1.0")
+    assert pinned.version == "1.0" and pinned.tag == "v1.0"
+    listed = gh.releases("a/b")
+    assert [r.version for r in listed] == ["2.0.0", "1.0"]
+    assert gh.published_sha256(latest, r"pkg-2\.zip\.sha256$", latest.assets[0]) == "b" * 64
+
+
+def test_an_inventory_older_than_its_ttl_is_ignored_and_github_is_asked(tmp_path, monkeypatch):
+    from mpcpm import source
+
+    gen = time.time() - 20 * 3600
+    _inventory_env(tmp_path, monkeypatch,
+                   _inventory(gen, {"a/b": _inv_entry("v2.0.0", "2.0.0", ["pkg-2.zip"])}))
+    calls = []
+
+    class Resp:
+        status_code = 200
+        text = "{}"
+
+        def json(self):
+            return [{"tag_name": "v3.0.0", "published_at": "2026-12-22T00:00:00Z",
+                     "assets": [{"name": "pkg-3.zip", "browser_download_url":
+                                 "https://example/pkg-3.zip", "size": 1}]}]
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return Resp()
+
+    monkeypatch.setattr(source.httpx, "get", fake_get)
+    gh = source.GitHub(token="x")
+    got = gh.latest_release("a/b")
+    assert got.version == "3.0.0" and calls, "a stale snapshot must fall through to the API"
+    assert gh.cached_release("a/b").version == "3.0.0"
+
+
+def test_a_local_read_and_a_snapshot_merge_by_recency(tmp_path, monkeypatch):
+    from mpcpm import source
+
+    gen = time.time() - 2 * 3600
+    _inventory_env(tmp_path, monkeypatch,
+                   _inventory(gen, {"a/b": _inv_entry("v2.0.0", "2.0.0", ["pkg.zip"])}))
+    cache = tmp_path / "cache"
+    cache.mkdir(parents=True)
+    local = {"a/b": _inv_entry("v2.1.0", "2.1.0", ["pkg.zip"]),
+             "c/d": _inv_entry("v1.0", "1.0", ["other.zip"])}
+    local["a/b"]["at"] = gen + 60
+    local["c/d"]["at"] = gen
+    _atomic_json(cache / "releases.json", local)
+
+    gh = source.GitHub(token="x")
+    assert gh.cached_release("a/b").version == "2.1.0"   # local read is newer
+    assert gh.cached_release("c/d").version == "1.0"     # local-only key
+
+    local["a/b"]["at"] = gen - 3600                      # local read is older
+    _atomic_json(cache / "releases.json", local)
+    gh2 = source.GitHub(token="x")
+    assert gh2.cached_release("a/b").version == "2.0.0"  # snapshot wins
+
+
+def test_fetch_inventory_writes_the_cache_copy_and_only_when_it_is_getting_old(tmp_path, monkeypatch):
+    from mpcpm import source
+
+    _inventory_env(tmp_path, monkeypatch)
+    now = time.time()
+    payload = _inventory(now, {"a/b": _inv_entry("v2.0.0", "2.0.0", ["pkg.zip"])})
+    calls = []
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, data):
+            self._data = data
+
+        def json(self):
+            return self._data
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return Resp(payload)
+
+    monkeypatch.setattr(source.httpx, "get", fake_get)
+    gh = source.GitHub(token="x")
+    assert gh.fetch_inventory() is True
+    dest = tmp_path / "cache" / "inventory.json"
+    assert dest.exists() and len(calls) == 1
+    assert gh.latest_release("a/b").version == "2.0.0"
+    assert len(calls) == 1, "the fetched snapshot answers without the API"
+
+    assert gh.fetch_inventory() is False and len(calls) == 1, "fresh copy: no fetch"
+
+    stale_tmp = dest.with_suffix(".stale")
+    stale_tmp.write_text(json.dumps(_inventory(now - 20 * 3600,
+                                               {"a/b": _inv_entry("v2.0.0", "2.0.0", ["pkg.zip"])})))
+    stale_tmp.replace(dest)       # atomic like the real writer: same-size writes in one tick still change inode
+    payload = _inventory(now + 10, {"a/b": _inv_entry("v2.2.0", "2.2.0", ["pkg.zip"])})
+    assert gh.fetch_inventory() is True and len(calls) == 2
+    assert gh.latest_release("a/b").version == "2.2.0"
+
+    monkeypatch.setattr(source.httpx, "get", lambda url, **k: Resp({"nope": True}))
+    assert gh.fetch_inventory(refresh=True) is False, "a payload without entries is rejected"
+
+
+class InvGitHub:
+    """Answers the inventory builder's lookups and records the refresh flags."""
+
+    def __init__(self):
+        self.calls = []
+
+    def latest_release(self, repo, refresh=False):
+        self.calls.append(("latest", repo, refresh))
+        return Release(repo=repo, tag="v2.0.0", version="2.0.0",
+                       published="2026-12-01T00:00:00Z",
+                       assets=[Asset("pkg-2.zip", "https://example/pkg-2.zip", 10)])
+
+    def release_at(self, repo, tag, refresh=False):
+        self.calls.append(("tag", repo, tag, refresh))
+        return Release(repo=repo, tag=tag, version="1.0",
+                       assets=[Asset("pkg-1.zip", "https://example/pkg-1.zip", 5)])
+
+    def releases(self, repo, refresh=False):
+        self.calls.append(("list", repo, refresh))
+        return [self.latest_release(repo), self.release_at(repo, "v1.0")]
+
+    def published_sha256(self, release, pattern, asset):
+        release.sha256[asset.name] = "d" * 64
+        return release.sha256[asset.name]
+
+
+def test_inventory_build_records_latest_pinned_tags_lists_and_checksums(tmp_path):
+    from mpcpm import inventory
+
+    (tmp_path / "thing.yaml").write_text(INVENTORY_RECIPE)
+    gh = InvGitHub()
+    generated = 1700000000.0
+    snap = inventory.build(Registry.load(tmp_path), gh, now=generated)
+
+    assert snap["generated_epoch"] == generated
+    assert snap["generated"] == "2023-11-14T22:13:20Z"
+    entries = snap["entries"]
+    assert set(entries) == {"a/b", "a/b@v1.0", "a/b~releases"}
+    assert {e["at"] for e in entries.values()} == {generated}
+    assert entries["a/b"]["tag"] == "v2.0.0"
+    assert entries["a/b"]["sha256"] == {"pkg-2.zip": "d" * 64}
+    assert entries["a/b@v1.0"]["sha256"] == {"pkg-1.zip": "d" * 64}
+    assert len(entries["a/b~releases"]["releases"]) == 2
+    assert ("latest", "a/b", True) in gh.calls
+    assert ("tag", "a/b", "v1.0", True) in gh.calls
+    assert ("list", "a/b", True) in gh.calls
+
+
+def test_the_inventory_command_writes_the_snapshot(tmp_path, monkeypatch, capsys):
+    from mpcpm import cli, inventory
+
+    (tmp_path / "thing.yaml").write_text(INVENTORY_RECIPE)
+    out = tmp_path / "releases.json"
+    monkeypatch.setattr(cli, "GitHub", lambda *a, **k: InvGitHub())
+    monkeypatch.setattr(inventory, "build", lambda registry, github, now=None: {
+        "generated": "2026-12-22T00:00:00Z", "generated_epoch": 1797900000.0,
+        "entries": {"a/b": _inv_entry("v2.0.0", "2.0.0", ["pkg.zip"]),
+                    "a/b@v1.0": _inv_entry("v1.0", "1.0", ["pkg.zip"]),
+                    "a/b~releases": {"releases": []}}})
+
+    assert cli.main(["--registry", str(tmp_path), "inventory", "--out", str(out)]) == 0
+    assert "1 repos, 1 pinned tags, 1 release lists" in capsys.readouterr().out
+    saved = json.loads(out.read_text())
+    assert saved["entries"]["a/b"]["version"] == "2.0.0"
+    assert saved["generated_epoch"] == 1797900000.0

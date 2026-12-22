@@ -284,6 +284,9 @@ class App:
                 jobs.append(pool.submit(_quiet, watch_token, recipe.watch_url,
                                         recipe.watch_pattern,
                                         *([0] if force else [])))
+        fetcher = getattr(self.github, "fetch_inventory", None)
+        if callable(fetcher):
+            jobs.append(pool.submit(_quiet, fetcher))
         jobs.append(pool.submit(_quiet, stock.fetch))
         # The tool's own release, so the header can say when a newer one exists.
         # Without this the page reads an empty cache and stays quiet forever.
