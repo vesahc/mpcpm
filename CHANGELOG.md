@@ -18,6 +18,16 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
   platform's build is not reported as an update the pin is holding back. The prefetch
   warms the list for pinned recipes.
 
+### Fixed
+
+- **Parallel lookups no longer erase each other's cache entries.** `releases.json`,
+  `watch.json` and `stats.json` were written with a read-modify-write from the
+  prefetch's thread pool: a lookup that read the file before a sibling wrote put its own
+  snapshot back and dropped the sibling's entry, so a refreshed repo kept its old
+  `release read` timestamp sweep after sweep (HS Boot's pinned tag sat at six days beside
+  fresh neighbours). Every write now takes a lock, re-reads the file, sets only its own
+  key and replaces the file atomically.
+
 ## [0.6.0] - 2026-12-16
 
 Per-firmware build steps, HS Boot verified, the boot menus on the Card page, and the

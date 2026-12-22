@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import threading
 import time
 
 
@@ -3930,3 +3931,101 @@ def test_a_manual_os_installs_from_a_hand_downloaded_archive(tmp_path, card):
     assert not (card.root / "windows-10-usb-fix.cmd").exists()
     state = json.loads((card.root / ".mpcpm/state.json").read_text())
     assert state["installed"]["mpc-simple"]["version"] == "1.0 Beta 17"
+
+
+# ------------------------------------------ the prefetch fills the caches in parallel
+def test_concurrent_release_cache_writes_merge_instead_of_erasing_each_other(tmp_path, monkeypatch):
+    """A lookup that read releases.json before a sibling wrote must not put its old
+    snapshot back: the prefetch runs these from a pool, and a dropped entry kept a
+    pinned tag's reading six days old while its neighbours refreshed."""
+    from mpcpm import source
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+
+    class Resp:
+        status_code = 200
+        text = "{}"
+
+        def __init__(self, payload):
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def payload(tag):
+        return {"tag_name": tag, "published_at": "2026-12-01T00:00:00Z",
+                "assets": [{"name": f"{tag}.zip",
+                            "browser_download_url": f"https://example/{tag}.zip",
+                            "size": 1}]}
+
+    started = threading.Event()
+    release_first = threading.Event()
+
+    def fake_get(url, **kwargs):
+        tag = url.rsplit("/", 1)[-1]
+        if tag == "vA":
+            started.set()
+            assert release_first.wait(5)
+        return Resp(payload(tag))
+
+    monkeypatch.setattr(source.httpx, "get", fake_get)
+    gh = source.GitHub(token="test-token")
+    errors: list = []
+
+    def first():
+        try:
+            gh.release_at("o/r", "vA")
+        except Exception as exc:      # noqa: BLE001 - surfaced by the assertion
+            errors.append(exc)
+
+    worker = threading.Thread(target=first)
+    worker.start()
+    assert started.wait(5)
+    gh.release_at("o/r", "vB")        # lands while the first lookup is still in flight
+    release_first.set()
+    worker.join(5)
+    assert not errors
+
+    cache = source.GitHub(token="test-token")._cache_read()
+    assert "o/r@vA" in cache and "o/r@vB" in cache
+    assert cache["o/r@vA"]["tag"] == "vA" and cache["o/r@vB"]["tag"] == "vB"
+
+
+def test_concurrent_watch_writes_keep_both_pages(tmp_path, monkeypatch):
+    """watch.json has the same read-modify-write shape and the same pool writers."""
+    from mpcpm import source
+
+    monkeypatch.setattr(source, "CACHE", tmp_path / "cache")
+
+    started = threading.Event()
+    release_first = threading.Event()
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, text):
+            self.text = text
+
+    def fake_get(url, **kwargs):
+        if url.endswith("/a"):
+            started.set()
+            assert release_first.wait(5)
+        return Resp(f"build 1.0 at {url}")
+
+    monkeypatch.setattr(source.httpx, "get", fake_get)
+    out: dict = {}
+
+    def first():
+        out["a"] = source.watch_token("https://shop.example/a", pattern=r"build ([0-9.]+)")
+
+    worker = threading.Thread(target=first)
+    worker.start()
+    assert started.wait(5)
+    source.watch_token("https://shop.example/b", pattern=r"build ([0-9.]+)")
+    release_first.set()
+    worker.join(5)
+
+    cache = source._read_watch_cache(source.CACHE / "watch.json")
+    assert "https://shop.example/a" in cache and "https://shop.example/b" in cache
+    assert cache["https://shop.example/a"]["token"] == "1.0"
+    assert cache["https://shop.example/b"]["token"] == "1.0"
