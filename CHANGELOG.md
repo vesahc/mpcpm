@@ -6,6 +6,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+- **`mpcpm doctor`, the read-only card check.** One command and a Card page
+  `Card check` block list what contradicts the card: clashing path claims, a
+  menu installed with no root `autorun.sh` on 1.4, install records whose files
+  or folder are gone, folders no recipe accounts for, duplicate folders for one
+  package, retired copies still in the menu, a removal pointing at a missing
+  trash folder, a parked flag pointing at a missing folder, `._` sidecars under
+  the menu, trash size, and installed builds the firmware refuses. Each finding
+  names its fix; nothing is written and nothing is fetched.
 - **Pinning one firmware line.** `mpcpm pin <id> --line 1.3 --release v1.6D` sets,
   moves or `unpin`s one line's release in the recipe without touching the other line's
   build; `--latest` picks the newest release that publishes a build for the line. The

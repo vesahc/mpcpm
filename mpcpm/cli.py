@@ -10,8 +10,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import (__version__, catalog, compat, emulate, inspect, install, inventory, park, pins,
-               recognise, resolve, shapes, stock)
+from . import (__version__, catalog, compat, doctor, emulate, inspect, install, inventory, park,
+               pins, recognise, resolve, shapes, stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Recipe, Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, TOKEN_FILE, compare_versions, download,
@@ -261,6 +261,25 @@ def _select(rows: list[resolve.Row], only: str | None,
     if new_only:
         selected = [r for r in selected if not r.installed]
     return selected
+
+
+def cmd_doctor(args) -> int:
+    """Read-only card check. No network, nothing written."""
+    registry = Registry.load(Path(args.registry) if args.registry else None)
+    card = pick_card(args)
+    found = recognise.scan(card, registry)
+    items = doctor.findings(card, registry, found=found)
+    if args.json:
+        print(json.dumps(items, indent=2))
+        return 0
+    if not items:
+        print("  no problems found")
+        return 0
+    print(f"  {len(items)} finding(s):")
+    for item in items:
+        print(f"  - {item['text']}")
+        print(c(f"    fix: {item['fix']}", DIM))
+    return 0
 
 
 def cmd_plan(args) -> int:
@@ -1506,6 +1525,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--firmware", metavar="FW",
                    help="preview against this firmware without changing the card")
     s.set_defaults(func=cmd_check)
+
+    s = sub.add_parser("doctor", help="read-only card check: what is wrong and how to fix it")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_doctor)
 
     s = sub.add_parser("plan", help="show the releases that would be installed")
     s.add_argument("--only")
