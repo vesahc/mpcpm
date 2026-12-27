@@ -407,6 +407,7 @@
     <div class="filters">
     <span id="checks">
     <label class="check"><input type="checkbox" id="cardonly"> installs to the card</label>
+    <label class="check"><input type="checkbox" id="standalone"> runs with no boot menu</label>
     <label class="check"><input type="checkbox" id="deskonly"> runs on a computer</label>
     <label class="check"><input type="checkbox" id="webonly"> opens in a browser</label>
 
@@ -517,7 +518,7 @@ const SORT_KEYS = ["stars", "released", "kind", "where", "status", "name"];
 const ui = Object.assign(
   { view: "card", kind: "all", sort: "stars", deskOnly: false, webOnly: false,
   showAllFirmware: false,
-    cardOnly: false, hideOnCard: false,
+    cardOnly: false, standalone: false, hideOnCard: false,
     dismissedLauncher: false, q: "", limit: 50 },
   SAVED_UI);
 if (!SORT_KEYS.includes(ui.sort)) ui.sort = "stars";
@@ -814,6 +815,9 @@ function renderTabs() {
   // The footer's Catalogue link sets `ui.cardOnly` before this runs, so the box has
   // to follow the state and not merely be cleared when it is disabled.
   cardcb.checked = cardcb.disabled ? false : !!ui.cardOnly;
+  const solocb = document.getElementById("standalone");
+  solocb.disabled = ui.view !== "catalogue";
+  solocb.checked = solocb.disabled ? false : !!ui.standalone;
   const checks = document.getElementById("checks");
   checks.hidden = ui.view !== "catalogue";
   document.getElementById("reimport").hidden = ui.view !== "catalogue";
@@ -881,6 +885,7 @@ function catalogueRows({ ignoreKind = false, ignoreFilters = false } = {}) {
     // is the card block, so a stock-app patch that also lands on the card is not
     // counted twice.
     if (ui.cardOnly) rows = rows.filter(r => whereOf(r) === "card");
+    if (ui.standalone) rows = rows.filter(r => r.standalone);
     if (ui.deskOnly) rows = rows.filter(r => whereOf(r) === "desktop");
     if (ui.webOnly) rows = rows.filter(r => whereOf(r) === "browser");
     // "hide installed" drops what mpcpm has a record of. There is no separate
@@ -921,6 +926,7 @@ function renderCatalogue(searching = false) {
     // Name what emptied it. A filter that leaves an empty list looked like a fault
     // ("nothing in this view") rather than like the answer to a question.
     const on = [ui.cardOnly ? "installs to the card" : "",
+                ui.standalone ? "runs with no boot menu" : "",
                 ui.deskOnly ? "runs on a computer" : "",
                 ui.webOnly ? "opens in a browser" : "",
                 ui.hideOnCard ? "not installed" : ""].filter(Boolean);
@@ -1427,9 +1433,18 @@ function renderLauncherBanner() {
       + `${plural ? "them" : "it"} first, then install ${menus} from the list below.`;
   } else if (ready.length) {
     const names = ready.map(r => r.name).join(" or ");
+    const solo = provisioning()
+      ? (s.rows || []).filter(r => r.standalone && r.kind !== "launcher"
+                                  && r.state === "new" && !r.clash)
+      : [];
+    const soloNames = solo.slice(0, 3).map(r => r.name).join(", ");
     text.textContent = provisioning()
-      ? `Empty card: install a boot menu first (${names}) from the list below - the `
-        + `alternatives want the same root files.`
+      ? (solo.length
+        ? `Empty card: install a boot menu first (${names}) or run one thing without a `
+          + `menu (${soloNames}${solo.length > 3 ? ` and ${solo.length - 3} more` : ""})`
+          + ` from the list below - only one can own the boot slot.`
+        : `Empty card: install a boot menu first (${names}) from the list below - the `
+          + `alternatives want the same root files.`)
       : `Without one the MPC boots the stock app, and any system you install here will `
         + `never appear. Install that first: ${names} below.`;
   } else {
@@ -1966,8 +1981,16 @@ function render() {
   // the boot slot); once one is installed the list goes back to card contents.
   const noMenu = !s.card.launcher;
   const menuRows = noMenu ? visibleRows().filter(r => r.kind === "launcher") : [];
+  // Without a menu, a standalone build (one that claims the boot slot itself)
+  // is the other way to provision the card: either put a menu in the slot or
+  // run one thing without one. Blocked rows stay in the group, dimmed, with
+  // the clash reason the server already put on them.
+  const soloRows = noMenu
+    ? visibleRows().filter(r => r.standalone && r.kind !== "launcher"
+                                && r.state === "new" && !r.on_card)
+    : [];
   const cardRows = visibleRows().filter(r => r.on_card && r.kind !== "launcher");
-  const allRows = menuRows.concat(cardRows);
+  const allRows = menuRows.concat(soloRows, cardRows);
   const rows = limitRows(allRows);
   shownRows = rows;
   const sharedRead = sharedReading(rows);
@@ -1985,13 +2008,17 @@ function render() {
     // recorded as having been taken off it. Side by side they read as one list
     // of card contents, so say which is which - under every sort, including type.
     const isMenu = noMenu && r.kind === "launcher";
-    const bucket = isMenu ? "menu" : r.state === "removed" ? "off" : "on";
+    const isSolo = noMenu && r.standalone && r.kind !== "launcher";
+    const bucket = isMenu ? "menu" : isSolo ? "solo"
+      : r.state === "removed" ? "off" : "on";
     if (bucket !== lastBucket) {
       box.append(el("div", "group", bucket === "menu"
         ? `Boot menu · pick one`
-        : bucket === "on"
-          ? `On this card · ${rows.filter(x => x.state !== "removed" && !(noMenu && x.kind === "launcher")).length}`
-          : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
+        : bucket === "solo"
+          ? `Without a menu · pick one`
+          : bucket === "on"
+            ? `On this card · ${rows.filter(x => x.state !== "removed" && !(noMenu && x.kind === "launcher") && !(noMenu && x.standalone && x.state === "new" && !x.on_card)).length}`
+            : `Taken off this card · ${rows.filter(x => x.state === "removed").length}`));
       lastBucket = bucket;
       lastKind = null;
     }
@@ -2075,6 +2102,11 @@ function render() {
       name.append(p);
     }
     if (required) name.append(el("span", "tag req", "boot menu · required"));
+    if (isSolo) {
+      const solo = el("span", "tag", "no boot menu");
+      solo.title = "claims the boot slot itself: it runs without a menu, and only one owner of the slot can be installed at a time";
+      name.append(solo);
+    }
     if (r.kind) name.append(el("span", "tag", KIND_LABEL[r.kind] || r.kind));
     (r.tags || []).slice(0, 3).forEach(t => name.append(el("span", "tag topic", t)));
     // What the thing is, then what state it is in. A row that only says "current"
@@ -2963,6 +2995,7 @@ document.getElementById("subcopy").onclick = () => {
 };
 
 document.getElementById("hideoncard").onchange = e => { ui.hideOnCard = e.target.checked; saveUi(); render(); };
+document.getElementById("standalone").onchange = e => { ui.standalone = e.target.checked; saveUi(); render(); };
 document.getElementById("q").oninput = e => { ui.q = e.target.value; saveUi(); render(); };
 // Wired here as well as in the banner: a dead Import button is worse than none.
 document.getElementById("importcatalogue").onclick = importCatalogue;
@@ -3071,6 +3104,7 @@ document.getElementById("sort").value = ui.sort;
 document.getElementById("q").value = ui.q || "";
 document.getElementById("limit").value = String(ui.limit ?? 50);
 document.getElementById("cardonly").checked = ui.cardOnly && ui.view === "catalogue";
+document.getElementById("standalone").checked = ui.standalone && ui.view === "catalogue";
 document.getElementById("deskonly").checked = ui.deskOnly && ui.view === "catalogue";
 document.getElementById("webonly").checked = ui.webOnly && ui.view === "catalogue";
 document.querySelectorAll("#viewswitch button").forEach(
