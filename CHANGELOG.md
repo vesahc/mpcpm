@@ -6,6 +6,13 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+- **The standalone option: running one thing with no boot menu.** The catalogue
+  carries a `standalone` flag for verified card packages that claim the boot slot
+  themselves when no menu is present (launchers excluded), a `runs with no boot
+  menu` filter beside `installs to the card`, and a launcherless Card page lists
+  them in a `Without a menu · pick one` group after the boot menus, dimmed and
+  with the clash reason when another package already owns the slot. The no-menu
+  banner names both routes on an empty card.
 - **Pinning one firmware line.** `mpcpm pin <id> --line 1.3 --release v1.6D` sets,
   moves or `unpin`s one line's release in the recipe without touching the other line's
   build; `--latest` picks the newest release that publishes a build for the line. The

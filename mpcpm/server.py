@@ -556,6 +556,8 @@ class App:
                 "watch": bool(r.recipe.watch_url),
                 "stock": "stock" in {h.lower() for h in r.recipe.hosts},
                 "hosts": r.recipe.hosts,
+                # Runs with no boot menu: claims the boot slot itself.
+                "standalone": self._standalone(r.recipe),
                 "stars": r.stars,
                 "pushed": r.pushed,
                 "released": r.released,
@@ -586,6 +588,18 @@ class App:
         return (f"{count} hand-verified packages are here. Run `mpcpm import` to add "
                 f"the community catalogue from samplemods.com (about 130 more, "
                 f"unverified, install steps still missing).")
+
+    def _standalone(self, recipe) -> bool:
+        """Whether this recipe would own the boot slot with no menu on the card.
+
+        The launcherless option: a verified card package that claims the boot
+        slot when no boot menu is present. A launcher is excluded because it is
+        the menu itself, and a package that only nests under a menu has no
+        @boot claim to make.
+        """
+        if not recipe.verified or not recipe.card_installable or recipe.kind == "launcher":
+            return False
+        return "@boot" in recipe.claims_for(None, self.card.firmware)
 
     def _inventoried(self) -> dict:
         """`registry/layouts.json` - shapes checked in CI, not in this file.
@@ -752,6 +766,7 @@ class App:
                 "paid": recipe.paid,
                 "stock": "stock" in {h.lower() for h in recipe.hosts},
                 "hosts": recipe.hosts,
+                "standalone": self._standalone(recipe),
                 "tags": recipe.tags,
                 "firmware": [str(f) for f in recipe.firmware_claims],
                 "target": target,

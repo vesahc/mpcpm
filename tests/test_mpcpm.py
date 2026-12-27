@@ -559,6 +559,33 @@ def test_catalogue_marks_and_explains_a_boot_slot_clash(tmp_path, card):
     assert "the boot slot" in cat["gridzilla"]["clash_reason"]
     assert "remove MP Selector first" in cat["gridzilla"]["clash_reason"]
 
+def test_catalogue_marks_standalone_rows_and_excludes_launchers(tmp_path, card):
+    from mpcpm import server
+
+    steps = ["  - {mode: file, from: '*/autorun.sh', to: 'autorun.sh', claims: ['autorun.sh']}"]
+    write_recipe(tmp_path, id="mpselector", name="MP Selector", kind="launcher",
+                 repo="c/d", steps=steps)
+    write_recipe(tmp_path, id="gridzilla", name="GRIDZILLA", kind="os",
+                 repo="a/b", steps=steps)
+    write_recipe(tmp_path, id="needsmenu", name="Needs Menu", kind="mod", repo="e/f",
+                 extra="hosted:\n  mpselector:\n    base: 'firmware/{id}'\n",
+                 steps=["  - {mode: tree, from: '*/autorun', to: 'autorun', claims: ['autorun']}"])
+
+    app = server.App(Registry.load(tmp_path), card,
+                     github=FakeGitHub({"a/b": "1.4.0", "c/d": "1.3.1", "e/f": "0.1.0"}))
+    st = app.state()
+    cat = {c["id"]: c for c in st["catalogue"]}
+    rows = {r["id"]: r for r in st["rows"]}
+    # A launcher is the menu itself; a root-installing system is the option
+    # that runs without one. A hosted recipe with no menu present would still
+    # install at the card root, so it counts too.
+    assert cat["mpselector"]["standalone"] is False
+    assert cat["gridzilla"]["standalone"] is True
+    assert cat["needsmenu"]["standalone"] is True   # no launcher named, so it would install root
+    assert rows["mpselector"]["standalone"] is False
+    assert rows["gridzilla"]["standalone"] is True
+
+
 def test_a_folder_the_card_will_not_give_up_keeps_its_row(tmp_path, card, monkeypatch):
     """rmtree reports nothing, so a survivor has to be looked for, not assumed."""
     recipe = write_recipe(tmp_path)
