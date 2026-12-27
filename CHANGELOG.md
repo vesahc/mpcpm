@@ -6,6 +6,14 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Added
 
+- **Boot-time hygiene: what the menu scan walks, and the cleanups.** `mpcpm check`
+  and a `Boot scan` row on the Card page report how many folders (and how many
+  hidden ones), files, `._` AppleDouble sidecars and trash folders the boot menu
+  scans (`hygiene.footprint`). `mpcpm tidy` deletes only the `._` files under the
+  menu folder (never a package file), `--all` also clears the trash and retired
+  copies, and the page offers the same sidecar cleanup at `POST /api/sidecars`.
+  The report says plainly that these are the only levers: boot time is the
+  launcher's own scan.
 - **Pinning one firmware line.** `mpcpm pin <id> --line 1.3 --release v1.6D` sets,
   moves or `unpin`s one line's release in the recipe without touching the other line's
   build; `--latest` picks the newest release that publishes a build for the line. The

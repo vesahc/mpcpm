@@ -559,6 +559,72 @@ def test_catalogue_marks_and_explains_a_boot_slot_clash(tmp_path, card):
     assert "the boot slot" in cat["gridzilla"]["clash_reason"]
     assert "remove MP Selector first" in cat["gridzilla"]["clash_reason"]
 
+def test_hygiene_counts_what_the_menu_scans_and_deletes_only_sidecars(tmp_path, card):
+    from mpcpm import hygiene
+
+    marker = card.root / "autorun/sampleboot/sampleboot.sh"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("#!/bin/sh\n")
+    mods = card.root / "autorun/mods"
+    (mods / "Thing-1.0").mkdir(parents=True)
+    (mods / "Thing-1.0/real.bin").write_bytes(b"payload")
+    (mods / "_Hidden-1.0").mkdir()
+    (mods / "._real.bin").write_bytes(b"\0" * 10)
+
+    info = hygiene.footprint(card)
+    assert info["menu"] == "autorun/mods"
+    assert (info["folders"], info["hidden"], info["sidecars"]) == (2, 1, 1)
+    assert info["stale"] == 1
+    assert hygiene.line(info) == ("menu scans 2 folders (1 hidden), 2 files, 1 stale "
+                                  "(1 sidecar, 0 in the trash)")
+
+    dry = hygiene.remove_sidecars(card, dry_run=True)
+    assert dry["removed"] == 1 and (mods / "._real.bin").exists()
+    out = hygiene.remove_sidecars(card)
+    assert out["removed"] == 1 and not (mods / "._real.bin").exists()
+    # Never a package file, and the hidden folder is untouched.
+    assert (mods / "Thing-1.0/real.bin").read_bytes() == b"payload"
+    assert (mods / "_Hidden-1.0").is_dir()
+    assert hygiene.footprint(card)["sidecars"] == 0
+
+
+def test_tidy_dry_run_and_the_page_sidecar_route(tmp_path, card, capsys):
+    import threading
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from mpcpm import cli, server
+
+    write_recipe(tmp_path, id="thing", name="Thing", repo="a/b")
+    marker = card.root / "autorun/sampleboot/sampleboot.sh"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("#!/bin/sh\n")
+    mods = card.root / "autorun/mods"
+    mods.mkdir(parents=True)
+    (mods / "._Thing-1.0").write_bytes(b"\0" * 8)
+
+    assert cli.main(["--registry", str(tmp_path), "--card", str(card.root),
+                     "tidy", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "would delete 1 ._ file(s)" in out
+    assert (mods / "._Thing-1.0").exists()
+
+    app = server.App(Registry.load(tmp_path), card, github=FakeGitHub({"a/b": "1.0"}))
+    assert app.state()["hygiene"]["sidecars"] == 1
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{httpd.server_address[1]}/api/sidecars", method="POST",
+            data=b"{}", headers={"Content-Type": "application/json"})
+        body = json.load(urllib.request.urlopen(req, timeout=10))
+        assert body["ok"] is True and body["removed"] == 1
+    finally:
+        httpd.shutdown()
+    assert not (mods / "._Thing-1.0").exists()
+    assert app.state()["hygiene"]["sidecars"] == 0
+
+
 def test_a_folder_the_card_will_not_give_up_keeps_its_row(tmp_path, card, monkeypatch):
     """rmtree reports nothing, so a survivor has to be looked for, not assumed."""
     recipe = write_recipe(tmp_path)

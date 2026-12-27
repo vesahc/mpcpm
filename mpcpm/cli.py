@@ -10,8 +10,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import (__version__, catalog, compat, emulate, inspect, install, inventory, park, pins,
-               recognise, resolve, shapes, stock)
+from . import (__version__, catalog, compat, emulate, hygiene, inspect, install, inventory,
+               park, pins, recognise, resolve, shapes, stock)
 from .card import Card, CardError, find_mounted_cards
 from .registry import Recipe, Registry, RegistryError
 from .source import (CACHE, GitHub, SourceError, TOKEN_FILE, compare_versions, download,
@@ -237,6 +237,13 @@ def cmd_check(args) -> int:
                 f"lists them", DIM))
     for problem in resolve.conflicts(rows, card):
         print(c(f"  clash: {problem}", RED))
+    info = hygiene.footprint(card)
+    if info["menu"]:
+        text = "  " + hygiene.line(info)
+        print(c(text, YELLOW if info["stale"] else DIM))
+        if info["stale"]:
+            print(c("  'mpcpm tidy' deletes the ._ sidecars; 'mpcpm empty-trash --all' "
+                    "clears the trash", DIM))
     newest = self_update(github)
     if newest:
         print(c(f"  mpcpm {__version__} is installed, {newest} is out: "
@@ -261,6 +268,37 @@ def _select(rows: list[resolve.Row], only: str | None,
     if new_only:
         selected = [r for r in selected if not r.installed]
     return selected
+
+
+def cmd_tidy(args) -> int:
+    """Shrink what the menu scan walks: ._ sidecars, and optionally the trash."""
+    card = pick_card(args)
+    out = hygiene.remove_sidecars(card, dry_run=args.dry_run)
+    if out["removed"]:
+        verb = "would delete" if args.dry_run else "deleted"
+        print(f"  {verb} {out['removed']} ._ file(s), {out['bytes'] / 1000:.1f} kB")
+    else:
+        print("  no ._ files under the menu folder")
+    if args.all:
+        if args.dry_run:
+            info = hygiene.footprint(card)
+            print(f"  would clear {info['trash_folders']} trash folder(s), "
+                  f"{info['trash_bytes'] / 1e6:.1f} MB")
+        else:
+            result = install.empty_trash(card, everything=True)
+            if result["purged"]:
+                print(f"  deleted {', '.join(result['purged'])} - "
+                      f"freed {result['bytes'] / 1e6:.1f} MB")
+            for miss in result.get("failed") or []:
+                print(c(f"  {miss['left']} files under {miss['trash']} would not delete",
+                        YELLOW))
+    info = hygiene.footprint(card)
+    if info["menu"]:
+        print("  " + hygiene.line(info))
+        print(c("  these are the only levers: boot time is the launcher's scan of the "
+                "card, and the stock boot before any card code runs is firmware's own",
+                DIM))
+    return 0
 
 
 def cmd_plan(args) -> int:
@@ -1506,6 +1544,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--firmware", metavar="FW",
                    help="preview against this firmware without changing the card")
     s.set_defaults(func=cmd_check)
+
+    s = sub.add_parser("tidy", help="shrink what the boot menu scans: ._ sidecars, trash")
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--all", action="store_true",
+                   help="also clear the trash, including retired old copies")
+    s.set_defaults(func=cmd_tidy)
 
     s = sub.add_parser("plan", help="show the releases that would be installed")
     s.add_argument("--only")
