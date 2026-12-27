@@ -32,6 +32,9 @@ All notable changes to `mpcpm`. Versions are `MAJOR.MINOR.PATCH`.
 
 ### Changed
 
+- **License is MITNC-1.1.** The exclusion is now conduct-based instead of one named
+  company: AI labs that train on public work and then restrict public research or gate
+  frontier access lose their rights until 30 days after the conduct stops.
 - **The release-reading age is printed once, beside `Check app updates`, instead of on
   every row.** One warm sweep stamps every release within seconds of itself, so
   `release read 156 h ago` on each row said one fact N times. When every row shown is
