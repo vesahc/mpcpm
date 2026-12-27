@@ -1524,6 +1524,45 @@ function renderParkBanner() {
   }
 }
 
+// Boot time is the menu's own scan of the card. The page cannot make that scan
+// faster, so it says what the scan walks and offers the two cleanups that
+// shrink it: the `._` files a Finder copy leaves, and the trash rows above.
+function renderHygiene(box) {
+  const h = (state && state.hygiene) || {};
+  if (!h.menu || (!h.stale && !h.hidden)) return;
+  const row = el("div", "row");
+  const left = el("div");
+  const name = el("div", "name", "Boot scan");
+  left.append(name);
+  left.append(el("div", "meta",
+    `${h.menu} holds ${h.folders} folders (${h.hidden} hidden) and ${h.files} files · `
+    + `${h.stale} stale (${h.sidecars} ._ files, ${h.trash_folders} in the trash)`));
+  left.append(el("div", "meta",
+    "These are the only levers: the stock boot before any card code runs is the firmware's own."));
+  const act = el("div", "act");
+  if (h.sidecars) {
+    const b = el("button", "", `Delete ${h.sidecars} ._ files`);
+    b.title = "AppleDouble files a Finder copy leaves behind. Only files named ._ are removed; no package file is touched";
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const res = await fetch("/api/sidecars", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+        });
+        const data = await res.json();
+        if (!data.ok) log("✗ " + ((data.errors || ["unknown error"]).join("; ")), true);
+        else log(`deleted ${data.removed} ._ file(s)`);
+      } catch (e) {
+        log("✗ " + e, true);
+      }
+      await refresh();
+    };
+    act.append(b);
+  }
+  row.append(left, el("div", "ver"), el("div"), act);
+  box.append(row);
+}
+
 // Parked systems are installed but off the menu, so they belong *under* the list,
 // not above it: the page's first job is what this card can run now. They keep
 // tracking their release - a build that runs on this firmware turns into
@@ -2271,6 +2310,7 @@ function render() {
   renderParked(box);
   renderCarried(box);
   renderTrash(box);
+  renderHygiene(box);
 
   const ready = updatable(rows);
   const fresh = installable(rows);

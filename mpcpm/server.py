@@ -24,7 +24,7 @@ from pathlib import Path
 
 from concurrent.futures import Future, wait
 
-from . import catalog, install, park, recognise, resolve, stock
+from . import catalog, hygiene, install, park, recognise, resolve, stock
 from . import __version__
 from .card import (STATE_DIR, Card, CardError, find_mounted_cards, forget_card,
                    remember_card, remembered_cards)
@@ -499,6 +499,8 @@ class App:
             "import_job": dict(self.import_job),
             "sync_job": dict(self.sync_job),
             "trash": self.trash_summary(),
+            # What the boot menu scans, and what of it is stale.
+            "hygiene": hygiene.footprint(self.card),
             "hidden": len(rows) - len(visible),
             "rows": [{
                 "id": r.recipe.id,
@@ -1119,6 +1121,12 @@ class App:
                              "trash": i["trash"],
                              "path": i.get("path") or ""} for i in items]}
 
+    def remove_sidecars(self) -> dict:
+        """Delete the `._` AppleDouble files the menu walks; never a package file."""
+        out = hygiene.remove_sidecars(self.card)
+        self._card_changed()
+        return {"ok": True, **out, "hygiene": hygiene.footprint(self.card)}
+
     def trash_delete(self, key: str) -> dict:
         """Delete one row of the trash for good, by the folder it lists.
 
@@ -1549,6 +1557,8 @@ def make_handler(app: App):
                         self._json({"ok": False, "errors": ["no trash folder"]}, 400)
                         return
                     self._json(app.trash_delete(key))
+                elif self.path == "/api/sidecars":
+                    self._json(app.remove_sidecars())
                 elif self.path == "/api/reveal":
                     rid = str(body.get("id") or "")
                     if not rid:
