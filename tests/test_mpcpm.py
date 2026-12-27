@@ -559,6 +559,66 @@ def test_catalogue_marks_and_explains_a_boot_slot_clash(tmp_path, card):
     assert "the boot slot" in cat["gridzilla"]["clash_reason"]
     assert "remove MP Selector first" in cat["gridzilla"]["clash_reason"]
 
+def test_doctor_names_the_fix_for_a_record_whose_files_are_gone(tmp_path, card):
+    from mpcpm import doctor
+
+    write_recipe(tmp_path, id="thing", name="Thing", repo="a/b")
+    archive = make_zip(tmp_path / "r.zip", {"thing-1.0/autorun/a.bin": b"x"})
+    install.apply(archive=archive, recipe=Recipe.load(tmp_path / "thing.yaml"),
+                  sha256="deadbeef", card=card, version="1.0")
+    (card.root / "autorun/a.bin").unlink()
+    (card.root / "autorun/._a.bin").write_bytes(b"\0")
+
+    registry = Registry.load(tmp_path)
+    found = doctor.findings(card, registry)
+    codes = {f["code"]: f for f in found}
+    assert codes["record-files-missing"]["fix"] == "mpcpm remove thing"
+    assert codes["sidecars"]["text"].startswith("1 ._")
+
+    # The same findings ride in /api/state for the page's "Card check" block.
+    from mpcpm import server
+    app = server.App(registry, card, github=FakeGitHub({"a/b": "1.0"}))
+    assert {f["code"] for f in app.state()["doctor"]} >= {"record-files-missing"}
+
+
+def test_doctor_flags_a_menu_with_no_root_entry_and_an_unowned_folder(tmp_path, card):
+    from mpcpm import doctor
+
+    recipe = write_recipe(tmp_path, id="sampleboot", name="SampleBoot", kind="launcher",
+                          repo="a/b")
+    marker = card.root / "autorun/sampleboot/sampleboot.sh"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("#!/bin/sh\n")
+    (card.root / "autorun/mods/Mystery-1.0").mkdir(parents=True)
+    st = card.state()
+    st.setdefault("installed", {})["sampleboot"] = {
+        "version": "1.0.6", "sha256": "a" * 64, "files": [], "claims": ["@boot"]}
+    card.save_state(st)
+
+    found = doctor.findings(card, Registry.load(tmp_path))
+    codes = {f["code"]: f for f in found}
+    assert "root-entry" in codes
+    assert codes["root-entry"]["fix"] == "mpcpm sync --only sampleboot"
+    assert codes["unrecognised"]["text"].startswith("folder autorun/mods/Mystery-1.0")
+    assert recipe.id == "sampleboot"
+
+
+def test_doctor_runs_from_the_terminal_and_writes_nothing(tmp_path, card, capsys):
+    from mpcpm import cli
+
+    write_recipe(tmp_path, id="thing", name="Thing", repo="a/b")
+    marker = card.root / "autorun/sampleboot/sampleboot.sh"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("#!/bin/sh\n")
+    (card.root / "autorun/mods/Ghost-1.0").mkdir(parents=True)
+    before = sorted(p.relative_to(card.root) for p in card.root.rglob("*"))
+    assert cli.main(["--registry", str(tmp_path), "--card", str(card.root), "doctor"]) == 0
+    out = capsys.readouterr().out
+    assert "matches no recipe" in out and "fix:" in out
+    after = sorted(p.relative_to(card.root) for p in card.root.rglob("*"))
+    assert before == after
+
+
 def test_a_folder_the_card_will_not_give_up_keeps_its_row(tmp_path, card, monkeypatch):
     """rmtree reports nothing, so a survivor has to be looked for, not assumed."""
     recipe = write_recipe(tmp_path)

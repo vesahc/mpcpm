@@ -1529,6 +1529,23 @@ function renderParkBanner() {
 // tracking their release - a build that runs on this firmware turns into
 // "Update & unpark" - and one that does not is shown only under "all firmware",
 // because on this card the only honest instruction is to wait.
+// A card can contradict itself in ways no row shows: a record whose files are
+// gone, a retired folder still in the menu, a parked flag pointing at nothing.
+// The server computes them read-only; each one names the fix.
+function renderDoctor(box) {
+  const items = (state && state.doctor) || [];
+  if (!items.length) return;
+  box.append(el("div", "group", `Card check · ${items.length}`));
+  items.forEach(f => {
+    const row = el("div", "row");
+    const left = el("div");
+    left.append(el("div", "name", f.text));
+    left.append(el("div", "meta", "fix: " + f.fix));
+    row.append(left);
+    box.append(row);
+  });
+}
+
 function renderParked(box) {
   const all = (state.rows || []).filter(r => r.parked);
   if (!all.length) return;
@@ -2271,6 +2288,7 @@ function render() {
   renderParked(box);
   renderCarried(box);
   renderTrash(box);
+  renderDoctor(box);
 
   const ready = updatable(rows);
   const fresh = installable(rows);

@@ -24,7 +24,7 @@ from pathlib import Path
 
 from concurrent.futures import Future, wait
 
-from . import catalog, install, park, recognise, resolve, stock
+from . import catalog, doctor, install, park, recognise, resolve, stock
 from . import __version__
 from .card import (STATE_DIR, Card, CardError, find_mounted_cards, forget_card,
                    remember_card, remembered_cards)
@@ -499,6 +499,8 @@ class App:
             "import_job": dict(self.import_job),
             "sync_job": dict(self.sync_job),
             "trash": self.trash_summary(),
+            # Read-only findings: what contradicts the disk, and the fix.
+            "doctor": doctor.findings(self.card, self.registry, rows=rows, found=found),
             "hidden": len(rows) - len(visible),
             "rows": [{
                 "id": r.recipe.id,
